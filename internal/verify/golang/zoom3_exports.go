@@ -192,6 +192,19 @@ func checkExports(label, dir string, declared []spore.Export) verify.Result {
 		}
 	}
 
+	// check implements assertions
+	for _, exp := range declared {
+		if exp.Kind != "struct" || len(exp.Implements) == 0 {
+			continue
+		}
+		for _, iface := range exp.Implements {
+			if !hasImplementsAssertion(pkgs, exp.Name, iface) {
+				r.OK = false
+				r.Issues = append(r.Issues, fmt.Sprintf("%s: no compile-time assertion for %s (want: var _ %s = %s{})", exp.Name, iface, iface, exp.Name))
+			}
+		}
+	}
+
 	return r
 }
 
@@ -288,4 +301,49 @@ func collectVarConstTypes(pkgs map[string]*ast.Package) map[string]string {
 		}
 	}
 	return types
+}
+
+func hasImplementsAssertion(pkgs map[string]*ast.Package, structName, ifaceName string) bool {
+	for _, pkg := range pkgs {
+		for _, file := range pkg.Files {
+			for _, decl := range file.Decls {
+				gd, ok := decl.(*ast.GenDecl)
+				if !ok || gd.Tok != token.VAR {
+					continue
+				}
+				for _, spec := range gd.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok || vs.Type == nil {
+						continue
+					}
+					isBlank := false
+					for _, name := range vs.Names {
+						if name.Name == "_" {
+							isBlank = true
+						}
+					}
+					if !isBlank || exprString(vs.Type) != ifaceName {
+						continue
+					}
+					for _, val := range vs.Values {
+						if exprMentionsIdent(val, structName) {
+							return true
+						}
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+func exprMentionsIdent(expr ast.Expr, name string) bool {
+	found := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id.Name == name {
+			found = true
+		}
+		return !found
+	})
+	return found
 }

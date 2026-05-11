@@ -178,16 +178,16 @@ enforce it, but it makes the architectural link visible in the spec:
 `imports` is enforced by the compiler and the checker. `dispatches_to` is
 documentation only — it records an architectural link the compiler cannot see.
 
-### workflow — cross-package call sequences
+### flow — cross-package call sequences
 
-When the collaboration between packages is non-obvious, add a `workflow` block
+When the collaboration between packages is non-obvious, add a `flow` block
 to describe the sequence of calls at the package-boundary level. Omit for
 trivial flow; include when a new contributor would struggle to trace the path
 through the spec alone:
 
 ```yaml
 - name: verify
-  workflow:
+  flow:
     - main reads the spec path from CLI args
     - main calls loader.Load to parse the spec
     - main selects the Checker for the declared language

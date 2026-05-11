@@ -74,8 +74,14 @@ func (c Checker) Run(s *spore.Spore, root string) []verify.Result {
 		results = append(results, checkCLICommands(s.Core.Name+" (core)", corePath, s.ExternalChannels)...)
 	}
 
-	if s.ErrorHandling.TerminatesAt == "main" {
+	if s.ErrorHandling.TerminatesAt != "" {
+		if corePkg != s.ErrorHandling.TerminatesAt && dirExists(corePath) {
+			results = append(results, checkNoOsExit(s.Core.Name+" (core)", corePath))
+		}
 		for _, pkg := range s.Packages {
+			if leafName(pkg.Name) == s.ErrorHandling.TerminatesAt {
+				continue
+			}
 			pkgPath := resolvePkgPath(s, pkg, root)
 			if dirExists(pkgPath) {
 				results = append(results, checkNoOsExit(pkg.Name, pkgPath))

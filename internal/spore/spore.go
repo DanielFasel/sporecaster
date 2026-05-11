@@ -34,22 +34,26 @@ type Export struct {
 	Signature   string   `yaml:"signature"   json:"signature"`
 	Fields      []Field  `yaml:"fields"      json:"fields"`
 	Methods     []Method `yaml:"methods"     json:"methods"`
+	Implements  []string `yaml:"implements"  json:"implements"`
 }
 
 type Package struct {
-	Name        string   `yaml:"name"        json:"name"`
-	Parent      string   `yaml:"parent"      json:"parent"`
-	Kind        string   `yaml:"kind"        json:"kind"`
-	GoPath      string   `yaml:"go_path"     json:"go_path"`
-	Description string   `yaml:"description" json:"description"`
-	Files       []File   `yaml:"files"       json:"files"`
-	Imports     []string `yaml:"imports"     json:"imports"`
-	Exports     []Export `yaml:"exports"     json:"exports"`
+	Name         string   `yaml:"name"          json:"name"`
+	Parent       string   `yaml:"parent"        json:"parent"`
+	Kind         string   `yaml:"kind"          json:"kind"`
+	GoPath       string   `yaml:"go_path"       json:"go_path"`
+	Description  string   `yaml:"description"   json:"description"`
+	Files        []File   `yaml:"files"         json:"files"`
+	Imports      []string `yaml:"imports"       json:"imports"`
+	Exports      []Export `yaml:"exports"       json:"exports"`
+	DispatchesTo []string `yaml:"dispatches_to" json:"dispatches_to"`
+	Flow         []string `yaml:"flow"          json:"flow"`
 }
 
 type ErrorHandling struct {
 	TerminatesAt         string `yaml:"terminates_at"          json:"terminates_at"`
 	SentinelsAreExported bool   `yaml:"sentinels_are_exported" json:"sentinels_are_exported"`
+	Strategy             string `yaml:"strategy"               json:"strategy"`
 }
 
 type Command struct {
@@ -58,11 +62,18 @@ type Command struct {
 	Description string `yaml:"description" json:"description"`
 }
 
+type Route struct {
+	Method  string `yaml:"method"  json:"method"`
+	Path    string `yaml:"path"    json:"path"`
+	Handler string `yaml:"handler" json:"handler"`
+}
+
 type ExternalChannel struct {
 	Name        string    `yaml:"name"        json:"name"`
 	Type        string    `yaml:"type"        json:"type"`
 	Description string    `yaml:"description" json:"description"`
 	Commands    []Command `yaml:"commands"    json:"commands"`
+	Routes      []Route   `yaml:"routes"      json:"routes"`
 }
 
 type Goroutine struct {

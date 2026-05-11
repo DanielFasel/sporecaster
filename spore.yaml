@@ -79,6 +79,9 @@ packages:
       - name: AgentBuilder
         kind: var
         type: "[]byte"
+      - name: AgentGolangBuilder
+        kind: var
+        type: "[]byte"
       - name: AgentDebugger
         kind: var
         type: "[]byte"
@@ -126,14 +129,16 @@ packages:
       - name: Package
         kind: struct
         fields:
-          - { name: Name,        type: string }
-          - { name: Parent,      type: string }
-          - { name: Kind,        type: string }
-          - { name: GoPath,      type: string }
-          - { name: Description, type: string }
-          - { name: Files,       type: "[]File" }
-          - { name: Imports,     type: "[]string" }
-          - { name: Exports,     type: "[]Export" }
+          - { name: Name,         type: string }
+          - { name: Parent,       type: string }
+          - { name: Kind,         type: string }
+          - { name: GoPath,       type: string }
+          - { name: Description,  type: string }
+          - { name: Files,        type: "[]File" }
+          - { name: Imports,      type: "[]string" }
+          - { name: Exports,      type: "[]Export" }
+          - { name: DispatchesTo, type: "[]string" }
+          - { name: Flow,         type: "[]string" }
       - name: Field
         kind: struct
         fields:
@@ -154,17 +159,25 @@ packages:
           - { name: Signature,   type: string }
           - { name: Fields,      type: "[]Field" }
           - { name: Methods,     type: "[]Method" }
+          - { name: Implements,  type: "[]string" }
       - name: ErrorHandling
         kind: struct
         fields:
           - { name: TerminatesAt,         type: string }
           - { name: SentinelsAreExported, type: bool }
+          - { name: Strategy,             type: string }
       - name: Command
         kind: struct
         fields:
           - { name: Name,        type: string }
           - { name: Usage,       type: string }
           - { name: Description, type: string }
+      - name: Route
+        kind: struct
+        fields:
+          - { name: Method,  type: string }
+          - { name: Path,    type: string }
+          - { name: Handler, type: string }
       - name: ExternalChannel
         kind: struct
         fields:
@@ -172,6 +185,7 @@ packages:
           - { name: Type,        type: string }
           - { name: Description, type: string }
           - { name: Commands,    type: "[]Command" }
+          - { name: Routes,      type: "[]Route" }
       - name: Goroutine
         kind: struct
         fields:
