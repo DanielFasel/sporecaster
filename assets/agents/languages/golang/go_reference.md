@@ -1,14 +1,18 @@
 # Go + Spore Reference
 
-This file explains standard Go project structure and maps each concept to its representation in `spore.yaml`. Read it alongside `about_spore.md`.
+This file explains standard Go project structure and maps each concept to its
+representation in `spore.yaml`. Read it alongside `about_spore.md`.
 
 ---
 
 ## Standard Go project structure
 
-A Go project is organised around a **module** — declared in `go.mod` at the project root. The module path (e.g. `github.com/acme/myapp`) is the import prefix for every package in the project.
+A Go project is organised around a **module** — declared in `go.mod` at the
+project root. The module path (e.g. `github.com/acme/myapp`) is the import
+prefix for every package in the project.
 
-Packages are directories containing `.go` files. All files in a directory share the same `package` declaration.
+Packages are directories containing `.go` files. All files in a directory
+share the same `package` declaration.
 
 **Conventional layout for applications:**
 
@@ -23,12 +27,13 @@ internal/
   verify/
     verify.go
     golang/
-      checks.go     ← sub-package, package golang
+      checker.go    ← sub-package, package golang
 ```
 
 - `cmd/<name>/` holds the binary entry point. Only this package may call `os.Exit`.
-- `internal/` makes packages importable only within this module. Nothing outside the module can import them.
-- Sub-packages are just nested directories. `verify/golang` is a separate package from `verify`; they share a name prefix but have no automatic relationship.
+- `internal/` makes packages importable only within this module.
+- Sub-packages are nested directories. `verify/golang` is a separate package
+  from `verify`; they share a name prefix but have no automatic relationship.
 
 ---
 
@@ -38,10 +43,11 @@ internal/
 
 ```yaml
 language: golang
-go_layout: internal   # all packages live under internal/
+go_layout: internal   # packages resolve to internal/<name> by default
 ```
 
-`go_layout: internal` tells the checker to resolve package paths as `internal/<name>`. If a package lives elsewhere, declare its exact location with `go_path`.
+`go_layout: internal` tells the checker to resolve package paths as
+`internal/<name>`. Override for individual packages with `go_path`.
 
 ### Entry point (`core`)
 
@@ -49,38 +55,46 @@ go_layout: internal   # all packages live under internal/
 core:
   name: myapp
   go_path: cmd/myapp    # path relative to project root
-  go_package: main      # expected package declaration
+  go_package: main      # expected package declaration in all .go files
+  imports:
+    - loader
+    - verify
+  exports: []           # main rarely exports; leave empty
 ```
-
-The `core` block maps to the `cmd/` entry point. `go_package: main` lets the checker verify the `package main` declaration in every `.go` file in that directory.
 
 ### Packages
 
 ```yaml
 packages:
-  - name: loader         # resolves to internal/loader
+  - name: loader         # resolves to internal/loader with go_layout: internal
     kind: internal
+    description: Reads and parses the spec file
     files:
       - name: loader.go
         role: YAML parsing and validation
     imports:
-      - spore            # compile-time dependency on internal/spore
+      - spore             # internal packages only; not stdlib or third-party
+    exports:
+      - name: Load
+        kind: func
+        signature: "(path string) (*spore.Spore, error)"
 ```
 
 - `kind: internal` — a private library package
-- `kind: shared` — a data-contract package; by convention it has few or no imports and exports mainly types
+- `kind: shared` — data-contract package; few or no imports, exports mainly types
 - `kind: entry` — reserved for the core entry point
 
-`files` lists the `.go` files the checker verifies exist on disk. `imports` lists the internal packages this package imports — the checker verifies the import graph in both directions.
+`imports` lists internal packages this package imports. The checker verifies the
+import graph in both directions — declared but not imported is a failure, and
+imported but not declared is a failure.
 
 ### Non-internal packages
 
-If a package lives outside `internal/` (e.g. a public API package at the module root), declare it with `go_path`:
+If a package lives outside `internal/`, declare its exact location with `go_path`:
 
 ```yaml
-packages:
-  - name: api
-    go_path: api          # resolves to <root>/api, not internal/api
+- name: assets
+  go_path: assets       # resolves to <root>/assets, not internal/assets
 ```
 
 ### Exports
@@ -103,107 +117,152 @@ exports:
   - name: Checker
     kind: interface
     methods:
-      - name: Run
-        signature: "(s *spore.Spore, root string) []Result"
+      - { name: Run, signature: "(s *spore.Spore, root string) []Result" }
+
+  - name: ErrNotFound
+    kind: var             # sentinel errors: no type field needed
+                          # use type field for non-error vars, e.g. type: "[]byte"
 
   - name: DefaultTimeout
     kind: const
     type: "time.Duration"
-
-  - name: ErrNotFound
-    kind: var
-    type: "[]byte"        # for embedded assets; for errors: no type field needed
 ```
 
 Supported kinds: `func`, `struct`, `interface`, `var`, `const`.
 
-The checker verifies names, kinds, signatures, fields, and method signatures — in both directions. An exported symbol present in code but absent from the spec is a failure, and vice versa.
+The checker verifies names, kinds, signatures, fields, and method signatures in
+both directions. A symbol in code but absent from the spec is a failure, and
+vice versa.
+
+To document that a struct satisfies an interface, add an `implements` field:
+
+```yaml
+- name: Checker
+  kind: struct
+  implements:
+    - verify.Checker    # documents the compile-time var _ verify.Checker = Checker{} assertion
+```
 
 ### Error handling
 
 ```yaml
 error_handling:
   terminates_at: main       # only this package may call os.Exit
-  sentinels_are_exported: true  # var ErrFoo = errors.New(...) must be exported
+  sentinels_are_exported: true
   strategy: >
     All packages return errors to callers, wrapping with %w.
     main converts errors to stderr + exit code 1.
 ```
 
-The checker enforces `terminates_at` (no `os.Exit` outside that package) and `sentinels_are_exported` (any `var Err... = errors.New(...)` must be capitalised).
+The checker enforces `terminates_at` (no `os.Exit` outside that package) and
+`sentinels_are_exported` (any `var Err... = errors.New(...)` must be exported).
+
+### dispatches_to — runtime-only dependencies
+
+Some packages call methods on an interface implemented by another package,
+without importing it directly. The wiring happens in `main`. Use
+`dispatches_to` to document this runtime relationship — the checker doesn't
+enforce it, but it makes the architectural link visible in the spec:
+
+```yaml
+- name: verify
+  kind: internal
+  imports:
+    - spore               # compile-time: verify imports spore directly
+  dispatches_to:
+    - verify/golang       # runtime-only: verify holds a Checker interface;
+    - verify/rails        # main wires the concrete implementation. verify
+                          # does NOT import these packages.
+```
+
+`imports` is enforced by the compiler and the checker. `dispatches_to` is
+documentation only — it records an architectural link the compiler cannot see.
+
+### workflow — cross-package call sequences
+
+When the collaboration between packages is non-obvious, add a `workflow` block
+to describe the sequence of calls at the package-boundary level. Omit for
+trivial flow; include when a new contributor would struggle to trace the path
+through the spec alone:
+
+```yaml
+- name: verify
+  workflow:
+    - main reads the spec path from CLI args
+    - main calls loader.Load to parse the spec
+    - main selects the Checker for the declared language
+    - main calls verify.Run with the Checker and parsed spec
+    - verify.Run invokes Checker.Run and aggregates the results
+```
+
+Describe package-boundary steps only. Do not describe internal algorithms —
+that belongs in the code.
 
 ---
 
-## Go concepts declared but not used in this project
+## Goroutines
 
-These fields exist in the spec format and have checker support planned or in progress. They are documented here so agents know to use them when the project grows.
-
-### Interfaces and implementation
-
-An interface is declared as an export with `kind: interface`. To document that a struct satisfies an interface, add an `implements` field:
+Long-running goroutines with non-trivial lifecycles are declared at the
+top level under `goroutines`. `started_by` and `stopped_by` name the package
+responsible for each:
 
 ```yaml
-- name: Checker
-  kind: struct
-  implements:
-    - verify.Checker    # documents the compile-time assertion
+goroutines:
+  - name: workerLoop
+    started_by: worker    # package that calls go ...
+    stopped_by: worker    # package that signals shutdown
 ```
 
-In Go code this is backed by a `var _ verify.Checker = Checker{}` assertion. The spec makes the relationship visible without the reader needing to find the assertion.
+Only declare goroutines that cross a package boundary, run for a meaningful
+duration, or have a subtle shutdown condition. Ad-hoc `go func()` calls for
+quick parallel work don't need to be listed.
 
-### Goroutines (`routines`)
+The checker verifies that the `started_by` package contains a `go` statement
+and that the `stopped_by` package contains a `close()` call.
 
-When a package spawns goroutines, declare them under `routines`:
+---
 
-```yaml
-packages:
-  - name: worker
-    routines:
-      - name: checkWorker
-        spawned_by: Start         # which function calls `go ...`
-        count: configurable       # single | N | configurable
-        purpose: >
-          Reads jobs from the jobs channel, runs each check,
-          sends the result on the results channel.
-        reads_from: [jobs]
-        writes_to:  [results]
-        terminates_when: >
-          The jobs channel is closed and drained, or ctx is cancelled.
-```
+## Internal channels
 
-Documenting termination conditions is important — an undocumented goroutine that never exits is a leak.
-
-### Go channels (`channels`)
-
-Internal Go channels that cross package boundaries are declared under the top-level `channels` section with `type: go_channel`:
+Go channels that cross package boundaries are declared under
+`internal_channels`. Channels used only within a single function do not need
+to be declared. Exactly one package owns and closes each channel — this
+prevents double-close panics:
 
 ```yaml
-channels:
+internal_channels:
   - name: jobs
-    type: go_channel
-    element_type: Check
-    buffered: true
-    capacity: 16
-    direction: one_way
-    producers: [verify]
-    consumers: [worker]
-    closed_by: verify     # exactly one owner prevents double-close panics
+    type: "chan Check"
+    owned_by: verify      # creates the channel with make(chan ...)
+    senders: [verify]     # packages that send on the channel
+    receivers: [worker]   # packages that receive from the channel
+    closed_by: verify     # exactly one owner
 ```
 
-Channels used only within a single function do not need to be declared.
+The checker verifies that `owned_by` contains a `make(chan ...)` call, senders
+contain a send statement, receivers contain a receive expression, and
+`closed_by` contains a `close()` call.
 
-### CLI, HTTP, and other external surfaces
+---
 
-The `channels` section also covers external interfaces:
+## External channels
+
+How the app communicates with the outside world. Declared under
+`external_channels`. Common types: `cli`, `http`, `websocket`, `grpc`,
+`file`, `stdin_stdout`, `message_queue`:
 
 ```yaml
-channels:
+external_channels:
   - name: cli
     type: cli
+    description: User-facing command-line interface
     commands:
       - name: verify
         usage: "myapp verify [path]"
-        description: Run checks against the spec.
+        description: Run checks against the spec at the given path
+      - name: init
+        usage: "myapp init --new|--existing --language <lang>"
+        description: Scaffold or convert a project
 
   - name: api
     type: http
@@ -213,7 +272,8 @@ channels:
         handler: visualizer/server
 ```
 
-Supported types: `cli`, `http`, `websocket`, `grpc`, `go_channel`, `file`, `stdin_stdout`, `message_queue`.
+The checker verifies that each CLI command named here has a corresponding
+`case` clause in a switch statement in the core package.
 
 ---
 
@@ -225,4 +285,5 @@ Supported types: `cli`, `http`, `websocket`, `grpc`, `go_channel`, `file`, `stdi
 - **Third-party dependencies** — only internal package relationships are declared.
 - **Test files** — test coverage is a planned future zoom level.
 
-If a detail would look the same across two independent implementations of the spec, it does not belong in the spec.
+If a detail would look the same across two independent implementations of the
+same spec, it does not belong in the spec.

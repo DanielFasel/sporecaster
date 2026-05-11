@@ -62,25 +62,6 @@ core:
 packages: []
 
 
-# ── Flows ──────────────────────────────────────────────────────────────────────
-# User-visible actions traced through the packages that handle them. Flows are
-# verifiable against the import graph and are the natural source for integration
-# tests — the test is the executable version of the flow.
-#
-# - name: verify-project
-#   trigger: "myapp verify [path]"
-#   steps:
-#     - package: my-app (core)
-#       action: parses path argument, defaults to ./spore.yaml
-#     - package: loader
-#       action: reads and parses spec file
-#     - package: verify
-#       action: runs checker, collects results, prints report
-#   outcome: exits 0 if all checks pass, exits 1 on any failure
-
-flows: []
-
-
 # ── External channels ──────────────────────────────────────────────────────────
 # How the app communicates with the outside world.
 # Common types: cli, http, websocket, grpc, file, stdin_stdout, message_queue
@@ -124,3 +105,23 @@ goroutines: []
 #   closed_by: verify
 
 internal_channels: []
+
+
+
+# ── Flows ──────────────────────────────────────────────────────────────────────
+# User-visible actions traced through the packages that handle them. Flows are
+# verifiable against the import graph and are the natural source for integration
+# tests — the test is the executable version of the flow.
+#
+# - name: verify-project
+#   trigger: "myapp verify [path]"
+#   steps:
+#     - package: my-app (core)
+#       action: parses path argument, defaults to ./spore.yaml
+#     - package: loader
+#       action: reads and parses spec file
+#     - package: verify
+#       action: runs checker, collects results, prints report
+#   outcome: exits 0 if all checks pass, exits 1 on any failure
+
+flows: []
