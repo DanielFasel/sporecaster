@@ -91,6 +91,60 @@ That's why the structure includes per-language verify packages: each one
 knows how to inspect its language's source code and compare it against
 the generic claims the spec makes.
 
+# Verification has three layers
+
+Structural verification is one layer of a three-part system.
+
+The first layer is structural: `sporecaster verify` confirms that the
+architecture matches the spec. Packages exist on disk, exports have the
+declared shapes, imports follow the declared graph. A green verify means
+the architecture is intact — not that the code does what it should. Two
+packages with identical signatures can have completely different behaviour;
+the structural check cannot tell them apart.
+
+The second layer is descriptive: the `description` fields in the spec
+tell agents what a package is *for*. No script can verify that a package
+named `loader` actually loads anything — this layer depends on agents
+reading descriptions and reasoning from them honestly. It is also the
+layer most likely to rot, because nothing enforces it. Updating
+descriptions when structure changes is an architectural responsibility,
+not optional documentation.
+
+The third layer is behavioural: tests confirm that the code actually does
+what the spec implies it should. Neither descriptions nor structural
+checks can substitute for this. A green verify with no tests is a system
+that knows its shape but not whether it works.
+
+A package is complete when all three layers are satisfied: the structure
+matches, the description is honest, and the behaviour is tested.
+
+# Flows describe what users experience
+
+Packages describe the system from the inside — components, their
+contracts, their connections. Flows describe it from the outside: when a
+user does X, this chain of events produces Y.
+
+A flow is a user-visible action traced through the packages that handle
+it: which packages are involved in order, what each does at that step,
+and what the observable outcome is.
+
+Flows belong in the spec for two reasons. First, the package topology a
+flow names can be verified against the import graph — if the packages in
+a flow cannot reach each other through the declared dependency graph, the
+flow is architecturally impossible. Second, a flow is the natural source
+for an integration test. The test is the executable version of the flow:
+trigger the action, assert the outcome.
+
+Package tests verify that individual exports behave correctly in
+isolation. Flow tests verify that the combination of packages produces
+the right user-visible result. Both are necessary; neither replaces the
+other.
+
+The rule for what belongs in a flow is the same as for the spec
+generally: capture what a human reviewer would notice or care about if it
+changed silently. The trigger, the packages involved, and the outcome
+belong in a flow. The internal implementation of each step does not.
+
 # Evolving the spec itself
 
 The shape of `spore.yaml` is not a fixed standard. It is a working

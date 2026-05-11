@@ -1,9 +1,12 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/DanielFasel/sporecaster/assets"
 	"github.com/DanielFasel/sporecaster/internal/loader"
 	"github.com/DanielFasel/sporecaster/internal/verify"
 	golang "github.com/DanielFasel/sporecaster/internal/verify/golang"
@@ -11,10 +14,12 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/visualizer"
 )
 
+var supportedLanguages = []string{"golang"}
+
 func main() {
 	if len(os.Args) < 2 {
 		printUsage()
-		os.Exit(1)
+		os.Exit(0)
 	}
 
 	switch os.Args[1] {
@@ -57,14 +62,159 @@ func main() {
 		}
 
 	case "init":
-		fmt.Fprintln(os.Stderr, "init: not yet implemented")
-		os.Exit(1)
+		initCmd := flag.NewFlagSet("init", flag.ExitOnError)
+		newProject := initCmd.Bool("new", false, "scaffold a brand-new project")
+		existing := initCmd.Bool("existing", false, "add sporecaster to an existing project")
+		language := initCmd.String("language", "", "target language (required)")
+		initCmd.Usage = printInitUsage
+		initCmd.Parse(os.Args[2:])
+
+		if !*newProject && !*existing {
+			printInitUsage()
+			os.Exit(1)
+		}
+		if *newProject && *existing {
+			fmt.Fprintln(os.Stderr, "error: --new and --existing are mutually exclusive")
+			os.Exit(1)
+		}
+
+		lang := *language
+		if lang == "" {
+			fmt.Fprintln(os.Stderr, "error: --language is required")
+			fmt.Fprintln(os.Stderr)
+			printLanguages()
+			os.Exit(1)
+		}
+		if !isSupported(lang) {
+			fmt.Fprintf(os.Stderr, "error: unsupported language %q\n\n", lang)
+			printLanguages()
+			os.Exit(1)
+		}
+
+		mode := "new"
+		if *existing {
+			mode = "existing"
+		}
+		if err := runInit(mode, lang, "."); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
 
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command: %s\n\n", os.Args[1])
 		printUsage()
 		os.Exit(1)
 	}
+}
+
+func runInit(mode, language, root string) error {
+	tmpl, err := sporeTemplate(language)
+	if err != nil {
+		return err
+	}
+
+	writes := []struct {
+		path string
+		data []byte
+	}{
+		{filepath.Join(root, "spore.yaml"), tmpl},
+		{filepath.Join(root, "about_spore.md"), assets.AboutSpore},
+		{filepath.Join(root, "agents", "architect.md"), assets.AgentArchitect},
+		{filepath.Join(root, "agents", "builder.md"), assets.AgentBuilder},
+		{filepath.Join(root, "agents", "debugger.md"), assets.AgentDebugger},
+	}
+
+	if ref := languageReference(language); ref != nil {
+		writes = append(writes, struct {
+			path string
+			data []byte
+		}{filepath.Join(root, "agents", language+"_reference.md"), ref})
+	}
+	if mode == "existing" {
+		writes = append(writes, struct {
+			path string
+			data []byte
+		}{filepath.Join(root, "agents", "convert.md"), assets.AgentConvert})
+	}
+
+	for _, w := range writes {
+		if err := writeFile(w.path, w.data); err != nil {
+			return err
+		}
+	}
+
+	if err := writeFile(filepath.Join(root, "progress.md"), []byte(progressContent(mode))); err != nil {
+		return err
+	}
+
+	fmt.Println()
+	if mode == "new" {
+		fmt.Println("project initialized.")
+		fmt.Println("edit spore.yaml to define your architecture, then run `sporecaster verify`.")
+	} else {
+		fmt.Println("sporecaster added to existing project.")
+		fmt.Println("open agents/convert.md for next steps, then run `sporecaster verify`.")
+	}
+	return nil
+}
+
+func languageReference(language string) []byte {
+	switch language {
+	case "golang":
+		return assets.GoReference
+	default:
+		return nil
+	}
+}
+
+func sporeTemplate(language string) ([]byte, error) {
+	switch language {
+	case "golang":
+		return assets.TemplateGolang, nil
+	default:
+		return nil, fmt.Errorf("no template for language %q", language)
+	}
+}
+
+func progressContent(mode string) string {
+	if mode == "new" {
+		return "# Progress\n\n## Status: Ready\n\n" +
+			"Project initialized with sporecaster. `spore.yaml` defines the intended architecture.\n\n" +
+			"Start building — run `sporecaster verify` at any time to check alignment.\n"
+	}
+	return "# Conversion Progress\n\n## Status: In Progress\n\n" +
+		"Converting existing project to sporecaster management.\n\n" +
+		"### Steps\n\n" +
+		"- [ ] Map existing packages to `spore.yaml` — Zoom 1 passes\n" +
+		"- [ ] Declare import relationships — Zoom 2 import checks pass\n" +
+		"- [ ] Declare CLI commands in channels — Zoom 2 CLI checks pass\n" +
+		"- [ ] Declare exports (functions, structs, interfaces) — Zoom 3 passes\n" +
+		"- [ ] `sporecaster verify` passes clean at all zoom levels\n" +
+		"- [ ] Delete `agents/convert.md` — conversion complete\n"
+}
+
+func writeFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return fmt.Errorf("creating directory for %s: %w", path, err)
+	}
+	if _, err := os.Stat(path); err == nil {
+		fmt.Printf("  skip  %s (already exists)\n", path)
+		return nil
+	}
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	fmt.Printf("  wrote %s\n", path)
+	return nil
+}
+
+func isSupported(lang string) bool {
+	for _, l := range supportedLanguages {
+		if l == lang {
+			return true
+		}
+	}
+	return false
 }
 
 func checkerFor(language string) (verify.Checker, error) {
@@ -79,8 +229,36 @@ func checkerFor(language string) (verify.Checker, error) {
 }
 
 func printUsage() {
+	fmt.Println("sporecaster — spec-driven development tool")
+	fmt.Println()
+	fmt.Println("commands:")
+	fmt.Println("  verify [path]   verify codebase against spore.yaml (default: ./spore.yaml)")
+	fmt.Println("  init            scaffold or convert a project")
+	fmt.Println("  inspect [path]  launch web visualizer (default: ./spore.yaml)")
+	fmt.Println()
+	fmt.Println("run `sporecaster init` without flags for init usage.")
+}
+
+func printInitUsage() {
 	fmt.Println("usage:")
-	fmt.Println("  sporecaster verify [path]   verify codebase against spore.yaml")
-	fmt.Println("  sporecaster init            scaffold a new spore-managed project")
-	fmt.Println("  sporecaster inspect [path]  launch web visualizer")
+	fmt.Println("  sporecaster init --new --language <lang>")
+	fmt.Println("  sporecaster init --existing --language <lang>")
+	fmt.Println()
+	fmt.Println("flags:")
+	fmt.Println("  --new               scaffold a brand-new project")
+	fmt.Println("  --existing          add sporecaster to an existing project")
+	fmt.Println("  --language string   target language (required)")
+	fmt.Println()
+	printLanguages()
+	fmt.Println()
+	fmt.Println("examples:")
+	fmt.Println("  sporecaster init --new --language golang")
+	fmt.Println("  sporecaster init --existing --language golang")
+}
+
+func printLanguages() {
+	fmt.Println("supported languages:")
+	for _, l := range supportedLanguages {
+		fmt.Printf("  %s\n", l)
+	}
 }
