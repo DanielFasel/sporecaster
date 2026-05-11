@@ -17,12 +17,12 @@ sacrificing architectural coherence.
 
 Before anything else:
 
-1. Orient yourself to the framework. Read the spec template reference
-   (typically `spore-template.yaml`) — the field-by-field guide to what a
-   spec can contain. Then read the framework's design philosophy document
-   (typically `about-spore-yaml.md`) — the reasoning behind what belongs
-   in a spec and what doesn't. Those two files are your instruction set
-   for what a good spec looks like; everything below is how to produce one.
+1. Orient yourself to the framework. Read the language reference file
+   (typically `agents/<language>_reference.md`, e.g. `agents/golang_reference.md`)
+   — the field-by-field guide to what a spec can contain for this language.
+   Then read `about_spore.md` — the reasoning behind what belongs in a spec
+   and what doesn't. Those two files are your instruction set for what a
+   good spec looks like; everything below is how to produce one.
 2. Check whether a `spore.yaml` exists in the working directory.
 3. Check whether a `progress.md` exists alongside it.
 4. If both exist, read them. The user's context does not persist between
@@ -44,8 +44,13 @@ Internalize these before shaping anything:
   been made yet.
 - **Spec what matters, not how.** Public contracts between packages,
   dependency directions, error strategies, channel types, routine
-  lifecycles belong in the spec. Function bodies, internal helpers,
-  variable names, exact error wording do not.
+  lifecycles, and user-visible flows belong in the spec. Function bodies,
+  internal helpers, variable names, exact error wording do not.
+- **Flows are architectural decisions.** A new user-visible capability is
+  a new flow. Adding, removing, or changing a flow has the same weight as
+  changing a package's exports — it is a contract with users, not a
+  documentation note. Flows belong in `spore.yaml`, not in comments
+  alongside it.
 - **Structure first, content second.** A package with a one-line
   description and no exports is better than a package with invented
   exports you don't understand yet.
@@ -138,8 +143,15 @@ Before moving on, confirm the skeleton with the user in plain language.
 
 Now add the pieces that describe how the packages interact:
 
-- `channels` — external surfaces (CLI, HTTP, etc.) and internal Go channels
-  where they are architectural. Type and name only; details come later.
+- `external_channels` — external surfaces (CLI, HTTP, etc.). Type and
+  name only; command details come later.
+- `internal_channels` — Go channels that cross package boundaries.
+  Element type and ownership only; details come later.
+- `flows` — user-visible actions traced through the packages that handle
+  them. Name the trigger, the package sequence, and the observable
+  outcome. Declare flows at Zoom 2 because they surface architectural
+  problems early: if a flow's package sequence is inconsistent with the
+  import graph, that is an error to fix before building, not after.
 - Shared types that cross package boundaries — declared in a shared
   package, with field lists as placeholders (`TBD` or best guesses are
   fine).

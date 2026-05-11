@@ -33,6 +33,7 @@ core:
     - name: main.go
       role: Program entry, subcommand dispatch, dependency wiring, asset embedding
   imports:
+    - assets
     - loader
     - verify
     - verify/golang
@@ -40,6 +41,57 @@ core:
     - visualizer
 
 packages:
+  - name: assets
+    kind: internal
+    go_path: assets
+    description: >
+      Embeds the shipped assets (agent markdown files, spore templates, about_spore.md)
+      into the binary and exports them as byte slices for the init command to write to
+      disk. Declared at the module root rather than under internal/ so it can be a
+      standalone embeddable package without the internal path constraint.
+    files:
+      - name: embed.go
+        role: Embedded asset byte slice exports
+      - name: about_spore.md
+        role: About sporecaster, shipped to user projects on init
+      - name: agents/base/architect.md
+        role: Architect agent instructions
+      - name: agents/base/builder.md
+        role: Builder agent instructions
+      - name: agents/base/debugger.md
+        role: Debugger agent instructions
+      - name: agents/base/convert.md
+        role: Conversion guide for existing projects
+      - name: agents/languages/golang/go_reference.md
+        role: Go project structure and spore.yaml field reference for golang projects
+      - name: agents/languages/golang/builder.md
+        role: Go-specific builder instructions (placeholder)
+      - name: templates/golang/spore.yaml
+        role: Golang project starter template
+    imports: []
+    exports:
+      - name: AboutSpore
+        kind: var
+        type: "[]byte"
+      - name: AgentArchitect
+        kind: var
+        type: "[]byte"
+      - name: AgentBuilder
+        kind: var
+        type: "[]byte"
+      - name: AgentDebugger
+        kind: var
+        type: "[]byte"
+      - name: AgentConvert
+        kind: var
+        type: "[]byte"
+      - name: TemplateGolang
+        kind: var
+        type: "[]byte"
+      - name: GoReference
+        kind: var
+        type: "[]byte"
+
   - name: spore
     kind: shared
     description: >
@@ -50,6 +102,9 @@ packages:
       the parser, the verifier, and the language checkers all depend on spore, not on
       each other. All exported fields carry both yaml and json struct tags so this
       package also serves as the JSON wire format for the visualizer API.
+    files:
+      - name: spore.go
+        role: All shared type declarations, no logic
     imports: []
     exports:
       - name: File
@@ -65,12 +120,16 @@ packages:
           - { name: Description, type: string }
           - { name: Files,       type: "[]File" }
           - { name: Imports,     type: "[]string" }
+          - { name: GoPath,      type: string }
+          - { name: GoPackage,   type: string }
+          - { name: Exports,     type: "[]Export" }
       - name: Package
         kind: struct
         fields:
           - { name: Name,        type: string }
           - { name: Parent,      type: string }
           - { name: Kind,        type: string }
+          - { name: GoPath,      type: string }
           - { name: Description, type: string }
           - { name: Files,       type: "[]File" }
           - { name: Imports,     type: "[]string" }
@@ -88,11 +147,13 @@ packages:
       - name: Export
         kind: struct
         fields:
-          - { name: Name,      type: string }
-          - { name: Kind,      type: string }
-          - { name: Signature, type: string }
-          - { name: Fields,    type: "[]Field" }
-          - { name: Methods,   type: "[]Method" }
+          - { name: Name,        type: string }
+          - { name: Kind,        type: string }
+          - { name: Type,        type: string }
+          - { name: Description, type: string }
+          - { name: Signature,   type: string }
+          - { name: Fields,      type: "[]Field" }
+          - { name: Methods,     type: "[]Method" }
       - name: ErrorHandling
         kind: struct
         fields:
@@ -104,23 +165,41 @@ packages:
           - { name: Name,        type: string }
           - { name: Usage,       type: string }
           - { name: Description, type: string }
-      - name: Channel
+      - name: ExternalChannel
         kind: struct
         fields:
           - { name: Name,        type: string }
           - { name: Type,        type: string }
           - { name: Description, type: string }
           - { name: Commands,    type: "[]Command" }
+      - name: Goroutine
+        kind: struct
+        fields:
+          - { name: Name,      type: string }
+          - { name: StartedBy, type: string }
+          - { name: StoppedBy, type: string }
+      - name: InternalChannel
+        kind: struct
+        fields:
+          - { name: Name,      type: string }
+          - { name: Type,      type: string }
+          - { name: OwnedBy,   type: string }
+          - { name: Senders,   type: "[]string" }
+          - { name: Receivers, type: "[]string" }
+          - { name: ClosedBy,  type: string }
       - name: Spore
         kind: struct
         fields:
-          - { name: App,           type: string }
-          - { name: Description,   type: string }
-          - { name: Language,      type: string }
-          - { name: ErrorHandling, type: ErrorHandling }
-          - { name: Core,          type: Core }
-          - { name: Packages,      type: "[]Package" }
-          - { name: Channels,      type: "[]Channel" }
+          - { name: App,              type: string }
+          - { name: Description,      type: string }
+          - { name: Language,         type: string }
+          - { name: GoLayout,         type: string }
+          - { name: ErrorHandling,    type: ErrorHandling }
+          - { name: Core,             type: Core }
+          - { name: Packages,         type: "[]Package" }
+          - { name: ExternalChannels, type: "[]ExternalChannel" }
+          - { name: Goroutines,       type: "[]Goroutine" }
+          - { name: InternalChannels, type: "[]InternalChannel" }
 
   - name: loader
     kind: internal
@@ -129,11 +208,15 @@ packages:
       parsing and basic structural validation — required fields present, language
       declared, and so on. Knows nothing about what the spec means semantically; it only
       converts text into the shared type tree.
+    files:
+      - name: loader.go
+        role: YAML parsing, structural validation, spore.Spore construction
     imports:
       - spore
     exports:
       - name: Load
         kind: func
+        description: Reads and parses the spore.yaml at path, validates required fields, and returns the populated Spore. Returns an error for missing files, invalid YAML, or absent required fields.
         signature: "(path string) (*spore.Spore, error)"
 
   - name: verify
@@ -145,6 +228,9 @@ packages:
       aggregates results into a Report, and prints the report to the terminal.
       Individual check logic lives in the language packages; this package owns the
       contract and the output.
+    files:
+      - name: verify.go
+        role: Checker interface, Result and Report types, orchestration, terminal output
     imports:
       - spore
     exports:
@@ -157,21 +243,41 @@ packages:
           - { name: Issues, type: "[]string" }
       - name: Checker
         kind: interface
+        description: Implemented by each language-specific verify package. main selects the concrete Checker and passes it to Run.
         methods:
           - name: Run
             signature: "(s *spore.Spore, root string) []Result"
       - name: Run
         kind: func
+        description: Runs checker against s rooted at root, prints the grouped results to stdout, and returns true if all checks passed.
         signature: "(checker Checker, s *spore.Spore, root string) bool"
 
   - name: verify/golang
     parent: verify
     kind: internal
     description: >
-      Go-specific implementation of verify.Checker. Inspects Go source code against the
-      spec: package directories, exported symbols, import graph, interface assertions,
-      sentinel errors, and any other structural invariants the spec can declare. This is
-      where new Go checks are added as the verification suite grows.
+      Go-specific implementation of verify.Checker. Checks are organised by zoom level:
+      Zoom 1 (structure) verifies that declared package directories exist, required files
+      are present, parent references resolve, and Go package declarations match the spec.
+      Zoom 2 (connections) verifies the import graph, CLI command dispatch, os.Exit
+      restriction, and exported sentinel errors. Zoom 3 (exports) verifies exported
+      symbol names, kinds, func signatures, interface methods, struct fields, and
+      var/const types. New checks belong in the file whose zoom matches their granularity.
+    files:
+      - name: checker.go
+        role: Checker struct, Run orchestrator, path resolution (resolveCorePath, resolvePkgPath, buildKnownImportPaths, resolveImportPath)
+      - name: zoom1_structure.go
+        role: "Zoom 1 checks: checkDir (directory and declared file presence), checkPkgDecl (Go package declaration matches spec)"
+      - name: zoom2_connections.go
+        role: "Zoom 2 checks: checkImports (import graph vs spec), checkCLICommands (CLI switch cases via caseHandled), checkNoOsExit (os.Exit restriction), checkExportedSentinels (sentinel errors must be exported)"
+      - name: zoom2_concurrency.go
+        role: "Zoom 2 checks: checkSpawnsGoroutines (go statement present), checkMakesChannel (make(chan ...) present), checkSendsToChannel (send statement present), checkReceivesFromChannel (receive expression present), checkClosesChannel (close() call present)"
+      - name: zoom3_exports.go
+        role: "Zoom 3 checks: checkExports (symbol existence, kinds, func signatures, interface methods via collectInterfaceMethods, struct fields via collectStructFields, var/const types via collectVarConstTypes)"
+      - name: ast.go
+        role: AST-to-string helpers shared by zoom checks (exprString, funcTypeString, fieldListString, returnString)
+      - name: helpers.go
+        role: File system and spec utilities (dirExists, leafName, packageExists, readModulePath, readPkgDecl, noTestFiles)
     imports:
       - spore
       - verify
@@ -187,6 +293,9 @@ packages:
       interface is satisfied but no checks are implemented yet. Will grow to cover
       Rails conventions (models, controllers, services, routes) as that language target
       is developed.
+    files:
+      - name: checks.go
+        role: Checker stub, Rails-specific zoom checks (placeholder)
     imports:
       - spore
       - verify
@@ -200,12 +309,16 @@ packages:
       Entry point for the local web UI. Exports Serve, which starts an HTTP
       server on the given address and blocks until interrupted. Wires the
       spore data to the visualizer/server handler.
+    files:
+      - name: visualizer.go
+        role: Serve entry point, wires spore data to the HTTP handler
     imports:
       - spore
       - visualizer/server
     exports:
       - name: Serve
         kind: func
+        description: Starts an HTTP server at addr serving the visualizer UI and blocks until interrupted.
         signature: "(s *spore.Spore, addr string) error"
 
   - name: visualizer/server
@@ -215,28 +328,39 @@ packages:
       HTTP handler for the visualizer UI. Embeds static assets (index.html,
       style.css, viz.js) and serves a /api/spore JSON endpoint that the
       frontend reads to render the package tree.
+    files:
+      - name: server.go
+        role: HTTP mux, /api/spore JSON endpoint, embedded static file server
     imports:
       - spore
     exports:
       - name: Handler
         kind: func
+        description: Returns an http.Handler that serves the embedded static UI and the /api/spore JSON endpoint.
         signature: "(s *spore.Spore) http.Handler"
 
-assets:
-  agents:
-    base:
-      - architect.md
-      - builder.md
-      - debugger.md
-    languages:
-      golang:
-        - architect.md
-        - builder.md
-  templates:
-    golang:
-      - spore.yaml
+flows: []
+# Each flow describes a user-visible action traced through the packages
+# that handle it: trigger, package sequence, and observable outcome.
+# Verify checks flows against the import graph (if the packages named in
+# a flow cannot reach each other, the flow is architecturally impossible).
+# Flows are also the natural source for integration tests — the test is
+# the executable version of the flow.
+#
+# Example:
+# flows:
+#   - name: verify-project
+#     trigger: "sporecaster verify [path]"
+#     steps:
+#       - package: sporecaster (core)
+#         action: parses path argument, defaults to ./spore.yaml
+#       - package: loader
+#         action: reads and parses spore.yaml
+#       - package: verify
+#         action: runs checker, collects results, prints report
+#     outcome: exits 0 if all checks pass, exits 1 on any failure
 
-channels:
+external_channels:
   - name: cli
     type: cli
     description: >
@@ -250,12 +374,12 @@ channels:
           path. Defaults to ./spore.yaml if path is omitted. Exits 0 on success, 1 on
           any check failure.
       - name: init
-        usage: "sporecaster init"
+        usage: "sporecaster init --new|--existing --language <lang>"
         description: >
-          Scaffold a new spore-managed project in the current directory: writes a
-          starter spore.yaml from the built-in template, copies the agent markdown
-          files (architect, builder, debugger), and adds about_spore.md. Prompts for
-          target language if not specified via a flag.
+          Scaffold or convert a project. --new writes spore.yaml, about_spore.md,
+          and the base agent files (architect, builder, debugger). --existing does
+          the same and also adds agents/convert.md with conversion instructions.
+          --language is required for both modes.
       - name: inspect
         usage: "sporecaster inspect [path]"
         description: >
