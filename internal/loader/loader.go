@@ -15,13 +15,16 @@ func Load(path string) (*spore.Spore, error) {
 	}
 
 	var raw struct {
-		App           string               `yaml:"app"`
-		Description   string               `yaml:"description"`
-		Language      string               `yaml:"language"`
-		ErrorHandling spore.ErrorHandling  `yaml:"error_handling"`
-		Core          spore.Core           `yaml:"core"`
-		Packages      []spore.Package      `yaml:"packages"`
-		Channels      []spore.Channel      `yaml:"channels"`
+		App              string                   `yaml:"app"`
+		Description      string                   `yaml:"description"`
+		Language         string                   `yaml:"language"`
+		GoLayout         string                   `yaml:"go_layout"`
+		ErrorHandling    spore.ErrorHandling      `yaml:"error_handling"`
+		Core             spore.Core               `yaml:"core"`
+		Packages         []spore.Package          `yaml:"packages"`
+		ExternalChannels []spore.ExternalChannel  `yaml:"external_channels"`
+		Goroutines       []spore.Goroutine        `yaml:"goroutines"`
+		InternalChannels []spore.InternalChannel  `yaml:"internal_channels"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", path, err)
@@ -34,12 +37,15 @@ func Load(path string) (*spore.Spore, error) {
 	}
 
 	return &spore.Spore{
-		App:           raw.App,
-		Description:   raw.Description,
-		Language:      raw.Language,
-		ErrorHandling: raw.ErrorHandling,
-		Core:          raw.Core,
-		Packages:      raw.Packages,
-		Channels:      raw.Channels,
+		App:              raw.App,
+		Description:      raw.Description,
+		Language:         raw.Language,
+		GoLayout:         raw.GoLayout,
+		ErrorHandling:    raw.ErrorHandling,
+		Core:             raw.Core,
+		Packages:         raw.Packages,
+		ExternalChannels: raw.ExternalChannels,
+		Goroutines:       raw.Goroutines,
+		InternalChannels: raw.InternalChannels,
 	}, nil
 }
