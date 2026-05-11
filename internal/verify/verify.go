@@ -35,6 +35,7 @@ func Run(checker Checker, s *spore.Spore, root string) bool {
 	pass := true
 	for _, z := range zoomOrder {
 		fmt.Printf("Zoom %d — %s\n", z, zoomLabel(z))
+		fmt.Printf("  %s\n\n", zoomDescription(z))
 		for _, r := range results {
 			if r.Zoom != z {
 				continue
@@ -70,5 +71,18 @@ func zoomLabel(z int) string {
 		return "exports"
 	default:
 		return fmt.Sprintf("zoom %d", z)
+	}
+}
+
+func zoomDescription(z int) string {
+	switch z {
+	case 1:
+		return "Checking that all declared package directories exist, declared files are present, parent references resolve, and Go package declarations match the spec."
+	case 2:
+		return "Checking that the import graph matches the spec, CLI commands are handled, os.Exit is restricted to the declared package, and sentinel errors are exported."
+	case 3:
+		return "Checking that exported symbols exist with the correct kind, signatures match, struct fields match, interface methods match, and var/const types match."
+	default:
+		return ""
 	}
 }
