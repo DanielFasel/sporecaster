@@ -1,0 +1,185 @@
+# sporecaster
+
+## Intent
+
+Sporecaster keeps an AI-assisted codebase from eroding. It gives a project a
+**spore** — a spec in two files, `spore.md` for intent and behaviour and
+`spore.yaml` for shape — checks that the code still matches it, and ships
+agent instructions that make the spore the first thing every agent reads.
+
+It is for developers who build with AI agents and want the design to stay
+something they decided, rather than something that accumulated.
+
+**Non-goals.**
+- It does not check behaviour. Verify checks shape and the links between
+  the two halves of the spore; tests check behaviour.
+- It does not generate code. Agents generate code from the spore;
+  sporecaster tells them, and the human, when the result has drifted.
+- It does not run agents or depend on one agent tool. It ships their
+  instructions as plain markdown, found through `AGENTS.md`.
+
+## Components
+
+Sporecaster is a single CLI binary. `spore.yaml` covers every part of it.
+
+`sporecaster` is the entry point. It parses the subcommand, selects the
+language checker for the spore's `language`, combines it with the intent
+checker, and dispatches. It is the only package allowed to call `os.Exit`;
+everything else returns errors.
+
+`spore` is the shared vocabulary: every struct that represents a parsed
+`spore.yaml` field, and `Result`, the output of a check. It has no logic
+and no imports. Every other package depends on it rather than on each
+other, which keeps the dependency graph a star rather than a web. Its JSON
+tags make it the wire format for the visualiser as well.
+
+`loader` turns a `spore.yaml` on disk into a `*spore.Spore` and rejects
+files missing required fields. It knows nothing about what the fields mean.
+
+`verify` owns the `Checker` interface — the extension point for new
+languages — and the report: it runs a checker, groups results by zoom
+level, and prints them. Its implementations:
+
+- `verify/intent` checks the links between `spore.md` and `spore.yaml`
+  (zoom 0). It is language-independent and does nothing unless
+  `spore.yaml` names an intent file.
+- `verify/golang` checks Go code against `spore.yaml`, by zoom level:
+  skeleton (1), connections (2), contracts (3).
+- `verify/rails` is a placeholder. It checks nothing and says so, as a
+  failing result, so verify never claims success for a Rails project.
+
+`visualizer` and `visualizer/server` serve a local web page that draws
+the packages, their imports, exports and flows, coloured by the latest
+verification results.
+
+`assets` embeds everything `init` writes into a project: the templates for
+`spore.md`, `spore.yaml` and `AGENTS.md`, the method document, the agents
+and the language references. It lives at the module root rather than under
+`internal/` so that the files it embeds sit next to it.
+
+## Features
+
+### verify-project: Verify a project against its spore
+
+The core loop. The developer, or an agent after each change, runs verify
+to learn whether the code and the spore still agree.
+
+**Flow.** `sporecaster verify [path]` reads `spore.yaml` (default
+`./spore.yaml`), runs the intent checks and the language checks against
+the current directory, and prints every check grouped by zoom level, with
+the issues under each failure.
+
+**Acceptance criteria.**
+- Given a spore and code that agree, verify prints every check as `ok`,
+  ends with `spore verified: all checks passed`, and exits 0.
+- Given any failing check, verify prints `FAIL` with each issue beneath
+  it, ends with `spore verification failed`, and exits 1.
+- Given a `spore.yaml` that cannot be read or lacks `app` or `language`,
+  verify prints the error to stderr and exits 1 without running checks.
+- Given a `spore.yaml` without `intent`, no zoom 0 checks are reported.
+- Given a `spore.yaml` with `intent`, zoom 0 fails when `spore.md` lacks a
+  required section, a package is not named under *Components*, or a
+  command, route or flow names no declared feature.
+- Given `language: rails`, verify fails with "structural checks not
+  implemented" rather than passing.
+
+### inspect-project: Explore the spore visually
+
+**Flow.** `sporecaster inspect [path]` loads `spore.yaml`, runs the same
+checks as verify, and serves a page at `http://localhost:7171` showing the
+package graph. Selecting a package shows its exports and verification
+issues; selecting a flow highlights its packages in order.
+
+**Acceptance criteria.**
+- The page loads with every package drawn, coloured pass or fail from the
+  current verification results.
+- A failing verification does not prevent the page from being served.
+- The command blocks until interrupted.
+
+### init-project: Start, adopt or refresh a project
+
+A project owns `spore.md`, `spore.yaml`, `AGENTS.md` and `progress.md`.
+Sporecaster owns everything under `.sporecaster/`: the method document,
+the agents and the language reference.
+
+**Flow.**
+- `sporecaster init --new --language <lang>` writes the four project files
+  from templates, and the sporecaster files under `.sporecaster/`.
+- `--existing` writes the same plus `.sporecaster/agents/convert.md`,
+  which guides an agent through describing code that already exists.
+- `--update` rewrites the files under `.sporecaster/` with the versions in
+  the current binary, reading the language from `./spore.yaml` unless
+  `--language` is given.
+
+**Acceptance criteria.**
+- Exactly one of `--new`, `--existing` and `--update` is required.
+- `--language` is required for `--new` and `--existing`, and must be
+  supported (today: `golang`); otherwise the supported languages are
+  listed and it exits 1.
+- `--new` and `--existing` never overwrite an existing file; it is
+  reported as skipped. When `AGENTS.md` already exists, init says to add a
+  pointer to `.sporecaster/agents/` by hand.
+- `--update` never touches the four project files, and rewrites
+  `.sporecaster/agents/convert.md` only if it still exists, so a finished
+  conversion stays finished.
+
+### agent-guidance: Instructions for agents working in the project
+
+Not a command: the agent files are a feature in their own right, because
+they are how the spore reaches the agents. This feature has no
+`spore.yaml` entry — it is the clearest example in this project of a part
+`spore.md` covers alone.
+
+`AGENTS.md` is the entry point every agent tool can find. It names the two
+halves of the spore, the rules that always apply, and which instructions
+under `.sporecaster/agents/` to follow for which task:
+
+- **Architect** shapes the spore, zoom level by zoom level, starting from
+  intent.
+- **Builder** implements one package at a time against `spore.yaml` and
+  the feature's acceptance criteria in `spore.md`.
+- **Debugger** fixes failures without drifting from the spore.
+- **Reviewer** checks every change for drift between intent, shape and
+  behaviour that verify cannot see.
+- **Convert** brings an existing codebase under a spore, then is deleted.
+
+**Acceptance criteria.**
+- Each agent tells the reader which files to read first and what it must
+  not change.
+- The agents use the vocabulary of the glossary in `method.md` and agree
+  with it on where each kind of fact lives.
+
+## Decisions
+
+- **The spore is authoritative; the code is derived.** When they disagree,
+  the code is wrong. Rejected: documentation that trails the code, which
+  goes stale by construction.
+- **Two halves, each authoritative for different things.** `spore.yaml`
+  wins on shape, `spore.md` on intent and behaviour, and each fact has one
+  home. Rejected: putting flows and descriptions only in `spore.yaml` —
+  package-sequence flows do not fit convention-driven frameworks such as
+  Rails, and `description` strings in YAML rot unreviewed.
+- **"Spore" names the whole spec; the files are `spore.md` and
+  `spore.yaml`.** Rejected: calling the intent file `architecture.md`,
+  because "architecture" was already used to mean the shape, and readers
+  could not tell which was meant.
+- **Agents stay tool-neutral, found through `AGENTS.md`.** Rejected:
+  shipping them as one tool's subagents, which would tie the method to
+  that tool.
+- **Project files and sporecaster files are kept apart.** The project's
+  files are never overwritten; `.sporecaster/` is replaced by
+  `init --update`. Rejected: writing everything into the project root,
+  where shipped guidance could never be updated without clobbering the
+  user's edits.
+- **Check failures are data, not errors.** A failing check is a `Result`
+  with `OK: false`; errors are reserved for setup failures. This lets one
+  run report every problem instead of stopping at the first.
+- **The intent checks are opt-in and one-directional.** They run only when
+  `spore.yaml` names an intent file, so existing spores keep working.
+  Every package must appear in `spore.md`, but not the reverse, because
+  intent-only components and features are how a mixed project records
+  the parts `spore.yaml` does not cover.
+- **A placeholder language checker fails, it does not pass.** A checker
+  with no checks would otherwise report success for code nobody looked at.
+- **One shared type package.** `spore` holds every shared type so that
+  `loader`, `verify` and the checkers depend on it and not on each other.

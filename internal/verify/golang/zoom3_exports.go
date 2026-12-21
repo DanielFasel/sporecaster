@@ -89,7 +89,7 @@ func checkExports(label, dir string, declared []spore.Export) spore.Result {
 	for name := range actual {
 		if _, declared := want[name]; !declared {
 			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("%s: exported but not declared in spec", name))
+			r.Issues = append(r.Issues, fmt.Sprintf("%s: exported but not declared in spore.yaml", name))
 		}
 	}
 
@@ -142,7 +142,7 @@ func checkExports(label, dir string, declared []spore.Export) spore.Result {
 		for mname := range actualMethods {
 			if _, ok := wantMethods[mname]; !ok {
 				r.OK = false
-				r.Issues = append(r.Issues, fmt.Sprintf("%s.%s: method present but not declared in spec", exp.Name, mname))
+				r.Issues = append(r.Issues, fmt.Sprintf("%s.%s: method present but not declared in spore.yaml", exp.Name, mname))
 			}
 		}
 	}
@@ -170,7 +170,7 @@ func checkExports(label, dir string, declared []spore.Export) spore.Result {
 		for fname := range actualFields {
 			if _, ok := wantFields[fname]; !ok {
 				r.OK = false
-				r.Issues = append(r.Issues, fmt.Sprintf("%s.%s: field present but not declared in spec", exp.Name, fname))
+				r.Issues = append(r.Issues, fmt.Sprintf("%s.%s: field present but not declared in spore.yaml", exp.Name, fname))
 			}
 		}
 	}

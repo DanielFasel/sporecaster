@@ -1,12 +1,12 @@
-# my-app — architecture
+# my-app
 
 <!--
-The architecture document is the half of the spec a human reviews. It
-records intent: what the app is for, what it is made of, what it does for
-the people who use it, and why it is built the way it is. spore.yaml
-records shape. Read about_spore.md for the reasoning; this comment lists
-only the rules `sporecaster verify` enforces once spore.yaml sets
-`architecture: architecture.md`:
+spore.md is the intent half of the spore, the half a human reviews: what
+the app is for, what it is made of, what it does for the people who use
+it, and why it is built the way it is. spore.yaml is the shape half. Read
+.sporecaster/method.md for the reasoning; this comment lists only the
+rules `sporecaster verify` enforces while spore.yaml sets
+`intent: spore.md`:
 
 - The sections "## Intent", "## Components" and "## Features" exist.
 - Every package in spore.yaml, and the core, is named in `backticks`
@@ -16,11 +16,11 @@ only the rules `sporecaster verify` enforces once spore.yaml sets
 - Every command, route and flow in spore.yaml names one of these ids in
   its `feature:` field.
 
-Features and components may exist here without any spore entry: that is
-how the parts of the app the spore does not cover are recorded.
+Features and components may exist here without any spore.yaml entry:
+that is how the parts of the app spore.yaml does not cover are recorded.
 
 Keep it short enough to read in one sitting. Delete this comment once the
-document is filled in.
+file is filled in.
 -->
 
 ## Intent
@@ -33,9 +33,9 @@ or agent — builds it by accident.
 
 ## Components
 
-How the app is put together, as prose. Name each spore package in
-backticks where you describe it, and say for each part whether the spore
-covers it or this document alone does.
+How the app is put together, as prose. Name each spore.yaml package in
+backticks where you describe it, and say for each part whether spore.yaml
+covers it or this file alone does.
 
 - `my-app` — the entry point. What it receives and where it hands off.
 
@@ -45,7 +45,7 @@ covers it or this document alone does.
 One "### <id>: <Title>" heading per feature: a capability someone would
 notice if it disappeared. The id is stable — spore.yaml and the tests
 refer to it — so change the title freely, and treat renaming the id as a
-spec change. Write behaviour from the outside: what triggers it, what the
+change to the spore. Write behaviour from the outside: what triggers it, what the
 user sees, which edge cases matter. Leave implementation to the code.
 -->
 
@@ -64,7 +64,7 @@ outside.
 <!--
 A short log of why things are the way they are. One entry per decision:
 what was decided, why, and what was rejected. Add an entry whenever a
-change to the spec involved a real choice.
+change to the spore involved a real choice.
 -->
 
 - **Decision.** Why. Rejected: the alternative, and why not.

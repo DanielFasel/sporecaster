@@ -117,7 +117,7 @@ type Spore struct {
 	Description      string            `yaml:"description"       json:"description"`
 	Language         string            `yaml:"language"          json:"language"`
 	GoLayout         string            `yaml:"go_layout"         json:"go_layout"`
-	Architecture     string            `yaml:"architecture"      json:"architecture"`
+	Intent           string            `yaml:"intent"            json:"intent"`
 	ErrorHandling    ErrorHandling     `yaml:"error_handling"    json:"error_handling"`
 	Core             Core              `yaml:"core"              json:"core"`
 	Packages         []Package         `yaml:"packages"          json:"packages"`

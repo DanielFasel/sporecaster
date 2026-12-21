@@ -1,7 +1,7 @@
-# Go + Spore Reference
+# spore.yaml reference: Go
 
 This file explains standard Go project structure and maps each concept to its
-representation in `spore.yaml`. Read it alongside `about_spore.md`.
+representation in `spore.yaml`. Read it alongside `.sporecaster/method.md`.
 
 ---
 
@@ -131,7 +131,7 @@ exports:
 Supported kinds: `func`, `struct`, `interface`, `var`, `const`.
 
 The checker verifies names, kinds, signatures, fields, and method signatures in
-both directions. A symbol in code but absent from the spec is a failure, and
+both directions. A symbol in code but absent from `spore.yaml` is a failure, and
 vice versa.
 
 To declare that a struct satisfies an interface, add an `implements` field:
@@ -235,19 +235,19 @@ external_channels:
 The checker verifies that each CLI command named here has a corresponding
 `case` clause in a switch statement in the core package.
 
-When `architecture` is set, every command and route also carries
-`feature: <id>`, naming the feature in `architecture.md` that it serves.
+When `intent` is set, every command and route also carries
+`feature: <id>`, naming the feature in `spore.md` that it serves.
 Zoom 0 fails for any entry point without one.
 
 ---
 
-## The architecture document (`architecture`)
+## The intent half (`intent`)
 
 ```yaml
-architecture: architecture.md   # path relative to the project root
+intent: spore.md   # path relative to the project root
 ```
 
-Names the intent half of the spec. When set, `sporecaster verify` adds a
+Names the intent half of the spore. When set, `sporecaster verify` adds a
 zoom 0 ("intent") level that checks the document has `## Intent`,
 `## Components` and `## Features` sections, that every package and the
 core are named in backticks under *Components*, that feature headings read
@@ -260,12 +260,12 @@ Go spore and a Rails spore.
 ## Flows (`flows`)
 
 The checkable half of a feature's flow. The behaviour lives under the
-feature in `architecture.md`:
+feature in `spore.md`:
 
 ```yaml
 flows:
   - name: verify-project
-    feature: verify-project      # required when architecture is set
+    feature: verify-project      # required when intent is set
     trigger: "myapp verify [path]"
     steps:                       # optional: omit when the sequence proves nothing
       - package: my-app
@@ -282,14 +282,14 @@ user-visible detail belong in the document.
 
 ## What spore.yaml deliberately does not capture
 
-- **Function bodies** — implementation is the code's job, not the spec's.
+- **Function bodies** — implementation is the code's job, not the spore's.
 - **Unexported helpers** — private functions, internal variables, unexported types.
 - **Exact error messages** — wording belongs in the code.
 - **Third-party dependencies** — only internal package relationships are declared.
 - **Test files** — test coverage is a planned future zoom level.
 - **Intent and behaviour** — why a package exists, what a feature does for
-  the user, edge cases and decisions belong in `architecture.md`.
+  the user, edge cases and decisions belong in `spore.md`.
 
-The test for everything else is the one in `about_spore.md`: if a reviewer
+The test for everything else is the one in `.sporecaster/method.md`: if a reviewer
 would notice the detail changing silently between two regenerations, it belongs
-in the spec; if not, it belongs in the code.
+in the spore; if not, it belongs in the code.

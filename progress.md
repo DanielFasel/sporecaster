@@ -6,22 +6,23 @@
 ## Completed
 
 ### Verify
-- Zoom 0 — intent: the intent document has its sections, names every package as a component, and every command, route and flow names a documented feature (opt-in)
+- Zoom 0 — intent: spore.md has its sections, names every package as a component, and every command, route and flow names a documented feature (opt-in)
 - Zoom 1 — skeleton: package directories exist, declared files present, parent references resolve, Go package declarations correct
 - Zoom 2 — connections: import graph (declared vs actual, both directions), CLI commands handled in core, os.Exit only in `terminates_at`, sentinel errors exported, goroutines started/stopped and internal channels made/sent/received/closed where declared
-- Zoom 3 — exports: symbols by name and kind in both directions; func signatures; struct fields; interface methods; var/const types; `implements` assertions present
+- Zoom 3 — contracts: symbols by name and kind in both directions; func signatures; struct fields; interface methods; var/const types; `implements` assertions present
 - Rails: placeholder checker reports "not implemented" instead of passing
 
-### Spec model
+### Spore model
 - Packages, core, exports (func, struct, interface, var, const), error handling, external channels (commands, routes), goroutines, internal channels, flows
-- `feature:` on commands, routes and flows; top-level field naming the intent document
+- `feature:` on commands, routes and flows; top-level `intent` field naming spore.md
 
 ### Commands
-- `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing`
+- `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing|--update`
 
 ### Agents and docs
-- Architect, builder, debugger, reviewer, convert; Go field reference; method document; templates for spore.yaml and the intent document
-- Sporecaster's own spec: spore.yaml and the intent document
+- Architect, builder, debugger, reviewer, convert; Go field reference; method document with glossary; templates for spore.md, spore.yaml and AGENTS.md
+- Project layout: the project owns spore.md, spore.yaml, AGENTS.md and progress.md; sporecaster owns .sporecaster/ and refreshes it with `init --update`
+- Sporecaster's own spore (spore.md, spore.yaml) and AGENTS.md
 
 ---
 
@@ -37,7 +38,7 @@
 
 ### HTTP and web
 - Verify that declared routes have handlers wired to the declared handler package
-- Visualiser: route table; show features from the intent document
+- Visualiser: route table; show features from spore.md
 
 ### Rails
 - Real checks for Rails conventions: routes, models and associations, service objects
@@ -46,10 +47,9 @@
 
 ## Known gaps
 
-- External dependencies (`gopkg.in/yaml.v3` etc.) not declared in the spec
+- External dependencies (`gopkg.in/yaml.v3` etc.) not declared in spore.yaml
 - `verify <path>` reads the spore at path but always checks the code in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
-- Spore `description` fields in this repo repeat explanations that live in the intent document — trim to a line each
 
 ## Deferred
-- `visualizer` HTTP server goroutine — blocks in `http.ListenAndServe`; needs graceful shutdown and a goroutine declaration in the spec
+- `visualizer` HTTP server goroutine — blocks in `http.ListenAndServe`; needs graceful shutdown and a goroutine declaration in spore.yaml

@@ -13,7 +13,7 @@ type Checker interface {
 
 // Combine returns a Checker that runs each of checkers in order and
 // concatenates their results. main uses it to run the language checker
-// alongside the language-independent architecture checker.
+// alongside the language-independent intent checker.
 func Combine(checkers ...Checker) Checker {
 	return combined(checkers)
 }
@@ -80,7 +80,7 @@ func zoomLabel(z int) string {
 	case 2:
 		return "connections"
 	case 3:
-		return "exports"
+		return "contracts"
 	default:
 		return fmt.Sprintf("zoom %d", z)
 	}
@@ -89,13 +89,13 @@ func zoomLabel(z int) string {
 func zoomDescription(z int) string {
 	switch z {
 	case 0:
-		return "Checking that the architecture document has its required sections, names every spore package as a component, and that every entry point and flow belongs to a documented feature."
+		return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, and that every entry point and flow belongs to a documented feature."
 	case 1:
-		return "Checking that all declared package directories exist, declared files are present, parent references resolve, and Go package declarations match the spec."
+		return "Checking that all declared package directories exist, declared files are present, parent references resolve, and Go package declarations match spore.yaml."
 	case 2:
-		return "Checking that the import graph matches the spec, CLI commands are handled, os.Exit is restricted to the declared package, sentinel errors are exported, and declared goroutines and channels are started, used and closed where the spec says."
+		return "Checking that the import graph matches spore.yaml, CLI commands are handled, os.Exit is restricted to the declared package, sentinel errors are exported, and declared goroutines and channels are started, used and closed where spore.yaml says."
 	case 3:
-		return "Checking that exported symbols exist with the correct kind, signatures match, struct fields match, interface methods match, and var/const types match."
+		return "Checking the public contracts: that exported symbols exist with the correct kind, signatures match, struct fields match, interface methods match, and var/const types match."
 	default:
 		return ""
 	}

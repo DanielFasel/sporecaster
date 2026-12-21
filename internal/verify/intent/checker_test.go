@@ -1,6 +1,6 @@
-package architecture
+package intent
 
-// feature: verify-project — zoom 0 acceptance criteria in architecture.md.
+// feature: verify-project — zoom 0 acceptance criteria in spore.md.
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-const goodDoc = `# app — architecture
+const goodDoc = `# app
 
 <!--
 ### commented-out: Must not count as a feature
@@ -45,9 +45,9 @@ Loads it.
 
 func baseSpore() *spore.Spore {
 	return &spore.Spore{
-		Architecture: "architecture.md",
-		Core:         spore.Core{Name: "app"},
-		Packages:     []spore.Package{{Name: "loader"}},
+		Intent:   "spore.md",
+		Core:     spore.Core{Name: "app"},
+		Packages: []spore.Package{{Name: "loader"}},
 		ExternalChannels: []spore.ExternalChannel{{
 			Name:     "cli",
 			Commands: []spore.Command{{Name: "load", Feature: "load-file"}},
@@ -61,7 +61,7 @@ func run(t *testing.T, doc string, s *spore.Spore) map[string][]string {
 	t.Helper()
 	root := t.TempDir()
 	if doc != "" {
-		if err := os.WriteFile(filepath.Join(root, "architecture.md"), []byte(doc), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "spore.md"), []byte(doc), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -83,9 +83,9 @@ func TestPassesWhenSporeAndDocumentAgree(t *testing.T) {
 	}
 }
 
-func TestSkippedWithoutArchitectureField(t *testing.T) {
+func TestSkippedWithoutIntentField(t *testing.T) {
 	s := baseSpore()
-	s.Architecture = ""
+	s.Intent = ""
 	if got := (Checker{}).Run(s, t.TempDir()); got != nil {
 		t.Fatalf("want no results, got %v", got)
 	}

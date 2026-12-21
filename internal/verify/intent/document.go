@@ -1,11 +1,11 @@
-package architecture
+package intent
 
 import (
 	"regexp"
 	"strings"
 )
 
-// document is the parsed shape of an architecture document. Only the parts
+// document is the parsed form of an intent document (spore.md). Only the parts
 // that can be cross-referenced against the spore are extracted; the prose
 // itself is for humans and is never interpreted.
 type document struct {

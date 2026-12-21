@@ -24,10 +24,10 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 		if !packageExists(s.Packages, pkg.Parent) {
 			results = append(results, spore.Result{
 				Zoom:        1,
-				Label:       fmt.Sprintf("%s — parent %q declared but not found in spec", pkg.Name, pkg.Parent),
+				Label:       fmt.Sprintf("%s — parent %q declared but not found in spore.yaml", pkg.Name, pkg.Parent),
 				PackageName: pkg.Name,
 				OK:          false,
-				Issues:      []string{fmt.Sprintf("declared parent %q not found in spec", pkg.Parent)},
+				Issues:      []string{fmt.Sprintf("declared parent %q not found in spore.yaml", pkg.Parent)},
 			})
 		}
 	}

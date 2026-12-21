@@ -1,11 +1,8 @@
 app: sporecaster
-description: >
-  Sporecaster is a spec-driven development tool for AI-assisted codebases. It
-  verifies that a project's code still matches its spec, and ships the templates
-  and agent instructions that make the spec the first thing every agent reads.
+description: Verifies that a project's code still matches its spore, and ships the templates and agent instructions that make the spore the first thing every agent reads.
 language: golang
 go_layout: internal             # packages (other than core) live under internal/
-architecture: architecture.md   # intent half of the spec; enables zoom 0 checks
+intent: spore.md                # intent half of the spore; enables zoom 0 checks
 
 error_handling:
   terminates_at: main           # The named package MAY call os.Exit; all others MUST NOT.
@@ -22,11 +19,7 @@ core:
   kind: entry
   go_path: cmd/sporecaster      # directory containing the entry package, relative to root
   go_package: main              # Go package declaration expected in those files
-  description: >
-    CLI entry point. Parses subcommands and flags, selects the appropriate language
-    checker, wires dependencies, and dispatches to the relevant command handler.
-    Also embeds the shipped assets (agent markdown files, spore templates,
-    about_spore.md) and writes them to disk for the init command.
+  description: CLI entry point; dispatches subcommands and wires the language checker with the intent checker.
   files:
     - name: main.go
       role: Program entry, subcommand dispatch, dependency wiring, asset embedding
@@ -35,7 +28,7 @@ core:
     - loader
     - spore
     - verify
-    - verify/architecture
+    - verify/intent
     - verify/golang
     - verify/rails
     - visualizer
@@ -44,35 +37,33 @@ packages:
   - name: assets
     kind: internal
     go_path: assets
-    description: >
-      Embeds the shipped assets (agent markdown files, spore templates, about_spore.md)
-      into the binary and exports them as byte slices for the init command to write to
-      disk. Declared at the module root rather than under internal/ so it can be a
-      standalone embeddable package without the internal path constraint.
+    description: Embeds the templates, method document, agents and references that init writes into a project.
     files:
       - name: embed.go
         role: Embedded asset byte slice exports
-      - name: about_spore.md
-        role: About sporecaster, shipped to user projects on init
-      - name: agents/base/architect.md
+      - name: method.md
+        role: The method and glossary; shipped as .sporecaster/method.md
+      - name: agents/architect.md
         role: Architect agent instructions
-      - name: agents/base/builder.md
+      - name: agents/builder.md
         role: Builder agent instructions
-      - name: agents/base/debugger.md
+      - name: agents/debugger.md
         role: Debugger agent instructions
-      - name: agents/base/convert.md
-        role: Conversion guide for existing projects
-      - name: agents/base/reviewer.md
+      - name: agents/reviewer.md
         role: Reviewer agent instructions — what to check on every change, and why
-      - name: templates/architecture.md
-        role: Language-independent architecture document starter template
-      - name: agents/languages/golang/go_reference.md
-        role: Go project structure and spore.yaml field reference for golang projects
+      - name: agents/convert.md
+        role: Conversion guide for existing projects
+      - name: reference/golang.md
+        role: spore.yaml field reference for Go projects
+      - name: templates/spore.md
+        role: spore.md starter template (language-independent)
+      - name: templates/AGENTS.md
+        role: AGENTS.md starter that points agents at the spore and .sporecaster/agents
       - name: templates/golang/spore.yaml
-        role: Golang project starter template
+        role: spore.yaml starter template for Go
     imports: []
     exports:
-      - name: AboutSpore
+      - name: Method
         kind: var
         type: "[]byte"
       - name: AgentArchitect
@@ -84,33 +75,28 @@ packages:
       - name: AgentDebugger
         kind: var
         type: "[]byte"
-      - name: AgentConvert
-        kind: var
-        type: "[]byte"
       - name: AgentReviewer
         kind: var
         type: "[]byte"
-      - name: TemplateArchitecture
+      - name: AgentConvert
+        kind: var
+        type: "[]byte"
+      - name: ReferenceGolang
+        kind: var
+        type: "[]byte"
+      - name: TemplateIntent
+        kind: var
+        type: "[]byte"
+      - name: TemplateAgents
         kind: var
         type: "[]byte"
       - name: TemplateGolang
         kind: var
         type: "[]byte"
-      - name: GoReference
-        kind: var
-        type: "[]byte"
 
   - name: spore
     kind: shared
-    description: >
-      The shared type vocabulary for the entire system. Owns every struct that
-      represents a parsed spec field — Spore, Package, Export, Channel, Routine, and
-      so on — as well as Result, the verification output type produced by checkers and
-      consumed by the visualizer. Contains no logic; it is the data contract that all
-      other packages pass around. Having a dedicated shared package keeps the dependency
-      graph clean: the parser, the verifier, and the language checkers all depend on
-      spore, not on each other. All exported fields carry both yaml and json struct tags
-      so this package also serves as the JSON wire format for the visualizer API.
+    description: Shared types for every parsed spore.yaml field and for check results; no logic. Doubles as the JSON format of the visualiser API.
     files:
       - name: spore.go
         role: All shared type declarations, no logic
@@ -235,7 +221,7 @@ packages:
           - { name: Description,      type: string }
           - { name: Language,         type: string }
           - { name: GoLayout,         type: string }
-          - { name: Architecture,     type: string }
+          - { name: Intent,           type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
           - { name: Core,             type: Core }
           - { name: Packages,         type: "[]Package" }
@@ -246,11 +232,7 @@ packages:
 
   - name: loader
     kind: internal
-    description: >
-      Reads a spore.yaml from disk and returns a fully parsed *spore.Spore. Owns YAML
-      parsing and basic structural validation — required fields present, language
-      declared, and so on. Knows nothing about what the spec means semantically; it only
-      converts text into the shared type tree.
+    description: Reads spore.yaml into a *spore.Spore and rejects files missing required fields.
     files:
       - name: loader.go
         role: YAML parsing, structural validation, spore.Spore construction
@@ -264,11 +246,7 @@ packages:
 
   - name: verify
     kind: internal
-    description: >
-      Defines the Checker interface — the extension point that lets new language
-      checkers be added without changing this package. Runs a Checker, groups the
-      results by zoom level, and prints the report. Individual check logic lives in
-      the checker packages; this package owns the contract and the output.
+    description: Owns the Checker interface, Combine, and the report verify prints.
     files:
       - name: verify.go
         role: Checker interface, Combine, orchestration, terminal output
@@ -283,23 +261,20 @@ packages:
             signature: "(s *spore.Spore, root string) []spore.Result"
       - name: Combine
         kind: func
-        description: Returns a Checker that runs each checker in order and concatenates their results. main uses it to run a language checker alongside the architecture checker.
+        description: Returns a Checker that runs each checker in order and concatenates their results. main uses it to run a language checker alongside the intent checker.
         signature: "(checkers ...Checker) Checker"
       - name: Run
         kind: func
         description: Runs checker against s rooted at root, prints the grouped results to stdout, and returns true if all checks passed.
         signature: "(checker Checker, s *spore.Spore, root string) bool"
 
-  - name: verify/architecture
+  - name: verify/intent
     parent: verify
     kind: internal
-    description: >
-      Language-independent implementation of verify.Checker for the architecture
-      document named in spore.architecture. Reports zoom 0 (intent). Does nothing
-      when the field is empty.
+    description: "Language-independent Checker for zoom 0: the links between spore.md and spore.yaml."
     files:
       - name: checker.go
-        role: "Checker struct and Run; zoom 0 checks: document present, required sections, feature ids, components cover every package, entry points and flows name documented features"
+        role: "Checker struct and Run; zoom 0 checks: spore.md present, required sections, feature ids, components cover every package, entry points and flows name documented features"
       - name: document.go
         role: Markdown parsing into sections, feature headings and inline code spans; skips fenced code and HTML comments
     imports:
@@ -311,21 +286,14 @@ packages:
   - name: verify/golang
     parent: verify
     kind: internal
-    description: >
-      Go-specific implementation of verify.Checker. Checks are organised by zoom level:
-      Zoom 1 (structure) verifies that declared package directories exist, required files
-      are present, parent references resolve, and Go package declarations match the spec.
-      Zoom 2 (connections) verifies the import graph, CLI command dispatch, os.Exit
-      restriction, and exported sentinel errors. Zoom 3 (exports) verifies exported
-      symbol names, kinds, func signatures, interface methods, struct fields, and
-      var/const types. New checks belong in the file whose zoom matches their granularity.
+    description: Go Checker for zoom 1 (skeleton), 2 (connections) and 3 (contracts). New checks go in the file for their zoom level.
     files:
       - name: checker.go
         role: Checker struct, Run orchestrator, path resolution (resolveCorePath, resolvePkgPath, buildKnownImportPaths, resolveImportPath), result helpers (withPkg, withPkgSlice)
       - name: zoom1_structure.go
-        role: "Zoom 1 checks: checkDir (directory and declared file presence), checkPkgDecl (Go package declaration matches spec)"
+        role: "Zoom 1 checks: checkDir (directory and declared file presence), checkPkgDecl (Go package declaration matches spore.yaml)"
       - name: zoom2_connections.go
-        role: "Zoom 2 checks: checkImports (import graph vs spec), checkCLICommands (CLI switch cases via caseHandled), checkNoOsExit (os.Exit restriction), checkExportedSentinels (sentinel errors must be exported)"
+        role: "Zoom 2 checks: checkImports (import graph vs spore.yaml), checkCLICommands (CLI switch cases via caseHandled), checkNoOsExit (os.Exit restriction), checkExportedSentinels (sentinel errors must be exported)"
       - name: zoom2_concurrency.go
         role: "Zoom 2 checks: checkSpawnsGoroutines (go statement present), checkMakesChannel (make(chan ...) present), checkSendsToChannel (send statement present), checkReceivesFromChannel (receive expression present), checkClosesChannel (close() call present)"
       - name: zoom3_exports.go
@@ -333,7 +301,7 @@ packages:
       - name: ast.go
         role: AST-to-string helpers shared by zoom checks (exprString, funcTypeString, fieldListString, returnString)
       - name: helpers.go
-        role: File system and spec utilities (dirExists, leafName, packageExists, readModulePath, readPkgDecl, noTestFiles)
+        role: File system and spore utilities (dirExists, leafName, packageExists, readModulePath, readPkgDecl, noTestFiles)
     imports:
       - spore
     exports:
@@ -343,10 +311,7 @@ packages:
   - name: verify/rails
     parent: verify
     kind: internal
-    description: >
-      Rails-specific implementation of verify.Checker. Placeholder for now: it reports
-      a single failing result saying the checks are not implemented, so verify never
-      claims success for a Rails project.
+    description: Rails Checker placeholder; reports a single "not implemented" failure.
     files:
       - name: checks.go
         role: Checker stub, Rails-specific zoom checks (placeholder)
@@ -358,10 +323,7 @@ packages:
 
   - name: visualizer
     kind: internal
-    description: >
-      Entry point for the local web UI. Exports Serve, which starts an HTTP
-      server on the given address and blocks until interrupted. Wires the
-      spore data and verify results to the visualizer/server handler.
+    description: Starts the local web UI and blocks until interrupted.
     files:
       - name: visualizer.go
         role: Serve entry point, wires spore data and verify results to the HTTP handler
@@ -377,10 +339,7 @@ packages:
   - name: visualizer/server
     parent: visualizer
     kind: internal
-    description: >
-      HTTP handler for the visualizer UI. Embeds static assets (index.html,
-      style.css, viz.js) and serves /api/spore and /api/verify JSON endpoints
-      that the frontend reads to render the package tree and verification status.
+    description: "HTTP handler for the web UI: embedded static files plus /api/spore and /api/verify."
     files:
       - name: server.go
         role: HTTP mux, /api/spore and /api/verify JSON endpoints, embedded static file server
@@ -421,7 +380,7 @@ flows:
         action: start HTTP server with spore data and verify results
       - package: visualizer/server
         action: serve embedded static UI and /api/spore + /api/verify JSON endpoints
-    outcome: interactive architecture graph available at http://localhost:7171
+    outcome: interactive package graph available at http://localhost:7171
 
   - name: init-new-project
     feature: init-project
@@ -430,8 +389,8 @@ flows:
       - package: sporecaster
         action: parse flags, validate language, select template
       - package: assets
-        action: provide embedded spore.yaml and architecture.md templates, about_spore.md, and base agent markdown files
-    outcome: writes spore.yaml, architecture.md, about_spore.md, and agents/ to the current directory; exits 0
+        action: provide the spore.md, spore.yaml and AGENTS.md templates, the method document, agents and language reference
+    outcome: writes spore.md, spore.yaml, AGENTS.md and progress.md, plus method.md, agents/ and reference/ under .sporecaster/; never overwrites; exits 0
 
   - name: init-existing-project
     feature: init-project
@@ -440,35 +399,33 @@ flows:
       - package: sporecaster
         action: parse flags, validate language, select template
       - package: assets
-        action: provide embedded templates plus agents/convert.md with conversion instructions
-    outcome: writes spore.yaml, architecture.md, about_spore.md, agents/, and agents/convert.md; exits 0
+        action: provide the same files as --new plus the convert agent
+    outcome: writes the same files as --new plus .sporecaster/agents/convert.md; exits 0
+
+  - name: update-guidance
+    feature: init-project
+    trigger: "sporecaster init --update"
+    steps:
+      - package: sporecaster
+        action: read the language from ./spore.yaml unless --language is given
+      - package: assets
+        action: provide the current method document, agents and language reference
+    outcome: overwrites the files under .sporecaster/ (convert.md only if still present); leaves spore.md, spore.yaml, AGENTS.md and progress.md untouched; exits 0
 
 external_channels:
   - name: cli
     type: cli
-    description: >
-      User-facing command-line interface. All user interaction happens through this
-      surface; there is no daemon or interactive mode.
+    description: User-facing command-line interface; the only way to use sporecaster.
     commands:
       - name: verify
         usage: "sporecaster verify [path]"
-        description: >
-          Verify the codebase in the current directory against the spore at the given
-          path. Defaults to ./spore.yaml if path is omitted. Exits 0 on success, 1 on
-          any check failure.
+        description: Verify the code in the current directory against the spore at path (default ./spore.yaml). Exits 1 on any failure.
         feature: verify-project
       - name: init
-        usage: "sporecaster init --new|--existing --language <lang>"
-        description: >
-          Scaffold or convert a project. --new writes spore.yaml, architecture.md,
-          about_spore.md, and the base agent files (architect, builder, debugger,
-          reviewer). --existing does the same and also adds agents/convert.md with
-          conversion instructions. --language is required for both modes.
+        usage: "sporecaster init --new|--existing --language <lang> | --update"
+        description: Scaffold a project (--new), adopt an existing one (--existing), or refresh the files under .sporecaster/ (--update).
         feature: init-project
       - name: inspect
         usage: "sporecaster inspect [path]"
-        description: >
-          Launch a local web visualizer for the spore at the given path. Serves an
-          interactive view of packages, their connections, and current verification
-          status.
+        description: Serve a local web view of the packages, their connections and the current verification status.
         feature: inspect-project

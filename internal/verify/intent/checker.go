@@ -1,11 +1,12 @@
-// Package architecture verifies the architecture document against the spore.
+// Package intent verifies the intent half of the spore (spore.md) against
+// the shape half (spore.yaml).
 //
-// The document's prose cannot be checked by a script, but its edges can: the
-// sections it must have, the feature IDs it declares, the components it names,
-// and whether every entry point and flow in the spore belongs to a documented
-// feature. These checks keep the two artifacts linked so neither can drift far
-// without verify failing.
-package architecture
+// The prose cannot be checked by a script, but its edges can: the sections it
+// must have, the feature IDs it declares, the components it names, and whether
+// every entry point and flow in spore.yaml belongs to a documented feature.
+// These checks keep the two halves linked so neither can drift far without
+// verify failing.
+package intent
 
 import (
 	"fmt"
@@ -15,22 +16,22 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-// zoom is the level reported for architecture checks: intent sits above the
+// zoom is the level reported for these checks: intent sits above the
 // skeleton (zoom 1), because it is what the skeleton is derived from.
 const zoom = 0
 
 var requiredSections = []string{"intent", "components", "features"}
 
-// Checker implements verify.Checker for the architecture document named in
-// spore.architecture. When that field is empty it reports nothing, so projects
-// without an architecture document are unaffected.
+// Checker implements verify.Checker for the intent document named in the
+// spore's `intent` field. When that field is empty it reports nothing, so
+// projects without one are unaffected.
 type Checker struct{}
 
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
-	if s.Architecture == "" {
+	if s.Intent == "" {
 		return nil
 	}
-	name := s.Architecture
+	name := s.Intent
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 	if err != nil {
 		return []spore.Result{result(name+" — document present", []string{err.Error()})}
@@ -92,7 +93,7 @@ func checkComponents(name string, s *spore.Spore, doc document) spore.Result {
 			issues = append(issues, fmt.Sprintf("package %q is not named in \"## Components\"", pkg.Name))
 		}
 	}
-	return result(name+" — every spore package is described as a component", issues)
+	return result(name+" — every package in spore.yaml is described as a component", issues)
 }
 
 // checkEntryPoints requires every command and route to name a feature the
