@@ -1,39 +1,77 @@
 // Package assets embeds everything `sporecaster init` writes into a project.
 //
-// Templates seed the files the project owns (spore.md, spore.yaml,
-// AGENTS.md). The method document, agents and references are owned by
-// sporecaster and written under .sporecaster/, where `init --update` can
-// refresh them.
+// The sporecaster/ directory mirrors a project's .sporecaster/ exactly, apart
+// from reference.md, which is chosen per language from reference/. The
+// templates seed the files the project owns: spore.md, spore.yaml, and the
+// pointer block added to AGENTS.md.
 package assets
 
-import _ "embed"
+import (
+	"embed"
+	"fmt"
+	"io/fs"
+	"path"
+)
 
-//go:embed method.md
-var Method []byte
-
-//go:embed agents/architect.md
-var AgentArchitect []byte
-
-//go:embed agents/builder.md
-var AgentBuilder []byte
-
-//go:embed agents/debugger.md
-var AgentDebugger []byte
-
-//go:embed agents/reviewer.md
-var AgentReviewer []byte
-
-//go:embed agents/convert.md
-var AgentConvert []byte
+//go:embed sporecaster
+var tool embed.FS
 
 //go:embed reference/golang.md
-var ReferenceGolang []byte
+var referenceGolang []byte
+
+//go:embed templates/golang/spore.yaml
+var templateGolang []byte
 
 //go:embed templates/spore.md
 var TemplateIntent []byte
 
-//go:embed templates/AGENTS.md
-var TemplateAgents []byte
+//go:embed templates/agents-pointer.md
+var AgentsPointer []byte
 
-//go:embed templates/golang/spore.yaml
-var TemplateGolang []byte
+const convertAgent = "agents/convert.md"
+
+// ToolFiles returns the contents of a project's .sporecaster/ directory for
+// language, keyed by slash-separated path relative to that directory. The
+// convert agent is included only when withConvert is set.
+func ToolFiles(language string, withConvert bool) (map[string][]byte, error) {
+	ref, err := reference(language)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{"reference.md": ref}
+	err = fs.WalkDir(tool, "sporecaster", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel := p[len("sporecaster/"):]
+		if rel == convertAgent && !withConvert {
+			return nil
+		}
+		data, err := tool.ReadFile(p)
+		files[path.Clean(rel)] = data
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return files, nil
+}
+
+// SporeTemplate returns the starter spore.yaml for language.
+func SporeTemplate(language string) ([]byte, error) {
+	switch language {
+	case "golang":
+		return templateGolang, nil
+	default:
+		return nil, fmt.Errorf("no spore.yaml template for language %q", language)
+	}
+}
+
+func reference(language string) ([]byte, error) {
+	switch language {
+	case "golang":
+		return referenceGolang, nil
+	default:
+		return nil, fmt.Errorf("no reference for language %q", language)
+	}
+}

@@ -19,12 +19,12 @@ sacrificing architectural coherence.
 
 Before anything else:
 
-1. Orient yourself to the framework. Read the language reference file
-   (typically `.sporecaster/reference/<language>.md`, e.g. `.sporecaster/reference/golang.md`)
-   — the field-by-field guide to what `spore.yaml` can contain for this language.
-   Then read `.sporecaster/method.md` — the reasoning behind what belongs in a spore
-   and what doesn't. Those two files are your instruction set for what a
-   good spore looks like; everything below is how to produce one.
+1. Orient yourself. Read `.sporecaster/reference.md` — the field-by-field
+   guide to what `spore.yaml` can contain in this language — and
+   `.sporecaster/method.md` in full: what belongs in the spore, how to
+   choose between the halves per component, and how to write `spore.md`.
+   Those two files define a good spore; everything below is how to produce
+   one.
 2. Check whether `spore.md` and `spore.yaml` exist in the working
    directory.
 3. Check whether a `progress.md` exists alongside it.

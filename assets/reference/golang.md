@@ -1,7 +1,7 @@
 # spore.yaml reference: Go
 
 This file explains standard Go project structure and maps each concept to its
-representation in `spore.yaml`. Read it alongside `.sporecaster/method.md`.
+representation in `spore.yaml`. Read `.sporecaster/README.md` first.
 
 ---
 
@@ -247,15 +247,11 @@ Zoom 0 fails for any entry point without one.
 intent: spore.md   # path relative to the project root
 ```
 
-Names the intent half of the spore. When set, `sporecaster verify` adds a
-zoom 0 ("intent") level that checks the document has `## Intent`,
-`## Components` and `## Features` sections, that every package and the
-core are named in backticks under *Components*, that feature headings read
-`### <id>: <title>` with unique ids, and that every command, route and
-flow names a declared feature. When omitted, zoom 0 is skipped.
-
-The checks are language-independent: the same document format works for a
-Go spore and a Rails spore.
+Names the intent half of the spore. When set, verify reports zoom 0, which
+checks that `spore.md` and `spore.yaml` link up; when omitted, zoom 0 is
+skipped. What it checks, and how to write `spore.md`, is in
+`.sporecaster/method.md` ("Writing spore.md"). It is the same for every
+language.
 
 ## Flows (`flows`)
 

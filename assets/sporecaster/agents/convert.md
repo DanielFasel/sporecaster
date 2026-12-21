@@ -10,7 +10,7 @@ Delete this file when the conversion is complete.
 
 Before anything else:
 
-1. Read `.sporecaster/method.md` — the design philosophy behind what belongs in a spore and what doesn't.
+1. Read `.sporecaster/method.md` — what belongs in the spore, how to choose between the halves, and how to write `spore.md` — and `.sporecaster/reference.md` for the fields `spore.yaml` can hold.
 2. Read `spore.yaml` and `spore.md` — the starter templates written during `init`. They have placeholders; your job is to replace them with what actually exists. Comment out the `intent: spore.md` line in `spore.yaml` for now, so zoom 0 failures do not drown out the earlier levels; you restore it at Zoom 0 below.
 3. Read `progress.md` — the conversion checklist. Work through it in order, updating each item as you complete it.
 4. Survey the codebase: list the top-level directories, identify the entry point, and note the main packages.
@@ -57,7 +57,7 @@ Run `sporecaster verify` after each package. Fix Zoom 3 failures before moving t
 
 Once Zoom 3 passes, write `spore.md` from what you have learned, and restore the `intent: spore.md` line in `spore.yaml`.
 
-- **Intent** — draft it from the README and the entry point, then ask the user to correct it. You can infer what the code does; only the user knows what it is *for*.
+- **Intent** — draft it from the project's own README and the entry point, then ask the user to correct it. You can infer what the code does; only the user knows what it is *for*.
 - **Components** — one paragraph per area, naming every `spore.yaml` package in backticks.
 - **Features** — one `### <id>: <title>` heading per capability a user can reach. Add `feature: <id>` to every command, route and flow in `spore.yaml`.
 - **Decisions** — leave it empty rather than inventing reasons. Ask the user about anything that looks deliberate but unexplained.

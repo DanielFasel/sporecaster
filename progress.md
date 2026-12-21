@@ -20,9 +20,9 @@
 - `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing|--update`
 
 ### Agents and docs
-- Architect, builder, debugger, reviewer, convert; Go field reference; method document with glossary; templates for spore.md, spore.yaml and AGENTS.md
-- Project layout: the project owns spore.md, spore.yaml, AGENTS.md and progress.md; sporecaster owns .sporecaster/ and refreshes it with `init --update`
-- Sporecaster's own spore (spore.md, spore.yaml) and AGENTS.md
+- Shipped: `.sporecaster/README.md` (rules, words, commands, agent table — read by every agent), `method.md` (reasoning, read by architect/reviewer/convert), `reference.md` (spore.yaml fields for the project's language), five agents; templates for spore.md and spore.yaml
+- Project layout: the project owns spore.md, spore.yaml, progress.md and AGENTS.md; sporecaster owns `.sporecaster/` and one marked block in AGENTS.md, both refreshed by `init --update`
+- This repo is set up by `init` like any project: its `.sporecaster/` is generated from `assets/`, committed, and checked by a test
 
 ---
 

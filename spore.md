@@ -52,10 +52,13 @@ level, and prints them. Its implementations:
 the packages, their imports, exports and flows, coloured by the latest
 verification results.
 
-`assets` embeds everything `init` writes into a project: the templates for
-`spore.md`, `spore.yaml` and `AGENTS.md`, the method document, the agents
-and the language references. It lives at the module root rather than under
-`internal/` so that the files it embeds sit next to it.
+`assets` embeds everything `init` writes into a project. Its
+`sporecaster/` directory mirrors a project's `.sporecaster/`, and its
+`ToolFiles` function is the one definition of what that directory holds,
+used by `init` and by the test that keeps this repo's own copy current. It
+also holds the language references and the templates for `spore.md`,
+`spore.yaml` and the `AGENTS.md` block. It lives at the module root rather
+than under `internal/` so that the files it embeds sit next to it.
 
 ## Features
 
@@ -98,30 +101,33 @@ issues; selecting a flow highlights its packages in order.
 
 ### init-project: Start, adopt or refresh a project
 
-A project owns `spore.md`, `spore.yaml`, `AGENTS.md` and `progress.md`.
-Sporecaster owns everything under `.sporecaster/`: the method document,
-the agents and the language reference.
+A project owns `spore.md`, `spore.yaml`, `progress.md` and `AGENTS.md`.
+Sporecaster owns `.sporecaster/` — `README.md`, `method.md`,
+`reference.md` (the reference for the project's language) and `agents/` —
+and one marked block inside `AGENTS.md` that points to it.
 
 **Flow.**
-- `sporecaster init --new --language <lang>` writes the four project files
-  from templates, and the sporecaster files under `.sporecaster/`.
-- `--existing` writes the same plus `.sporecaster/agents/convert.md`,
-  which guides an agent through describing code that already exists.
-- `--update` rewrites the files under `.sporecaster/` with the versions in
-  the current binary, reading the language from `./spore.yaml` unless
-  `--language` is given.
+- `sporecaster init --new --language <lang>` writes the project files from
+  templates, writes `.sporecaster/`, and adds the block to `AGENTS.md`,
+  creating that file if needed.
+- `--existing` does the same plus `.sporecaster/agents/convert.md`, which
+  guides an agent through describing code that already exists.
+- `--update` rewrites `.sporecaster/` from the current binary, removes
+  files no longer shipped, and refreshes the block in `AGENTS.md`. It reads
+  the language from `./spore.yaml` unless `--language` is given.
 
 **Acceptance criteria.**
 - Exactly one of `--new`, `--existing` and `--update` is required.
 - `--language` is required for `--new` and `--existing`, and must be
   supported (today: `golang`); otherwise the supported languages are
   listed and it exits 1.
-- `--new` and `--existing` never overwrite an existing file; it is
-  reported as skipped. When `AGENTS.md` already exists, init says to add a
-  pointer to `.sporecaster/agents/` by hand.
-- `--update` never touches the four project files, and rewrites
-  `.sporecaster/agents/convert.md` only if it still exists, so a finished
-  conversion stays finished.
+- `spore.md`, `spore.yaml` and `progress.md` are written only when missing
+  and never by `--update`.
+- In `AGENTS.md`, only the text between `<!-- sporecaster -->` and
+  `<!-- /sporecaster -->` is ever written; everything else is left as it
+  was. Running init twice leaves the file unchanged.
+- `--update` rewrites `.sporecaster/agents/convert.md` only if it still
+  exists, so a finished conversion stays finished.
 
 ### agent-guidance: Instructions for agents working in the project
 
@@ -130,9 +136,12 @@ they are how the spore reaches the agents. This feature has no
 `spore.yaml` entry — it is the clearest example in this project of a part
 `spore.md` covers alone.
 
-`AGENTS.md` is the entry point every agent tool can find. It names the two
-halves of the spore, the rules that always apply, and which instructions
-under `.sporecaster/agents/` to follow for which task:
+Agents are reached in three steps, so each reads only what it needs.
+`AGENTS.md`, which every agent tool reads, carries one block pointing to
+`.sporecaster/README.md`. That README — short, read by every agent — holds
+the rules, the words, the commands and which instructions to follow for
+which task. `method.md`, the reasoning and the format of `spore.md`, is
+read only by the agents that shape or review the spore:
 
 - **Architect** shapes the spore, zoom level by zoom level, starting from
   intent.
@@ -146,8 +155,10 @@ under `.sporecaster/agents/` to follow for which task:
 **Acceptance criteria.**
 - Each agent tells the reader which files to read first and what it must
   not change.
-- The agents use the vocabulary of the glossary in `method.md` and agree
+- The agents use the words defined in `.sporecaster/README.md` and agree
   with it on where each kind of fact lives.
+- Something every agent needs is in `README.md`; `method.md` holds only
+  what the architect, reviewer and convert agents need.
 
 ## Decisions
 
@@ -166,6 +177,15 @@ under `.sporecaster/agents/` to follow for which task:
 - **Agents stay tool-neutral, found through `AGENTS.md`.** Rejected:
   shipping them as one tool's subagents, which would tie the method to
   that tool.
+- **`AGENTS.md` gets a pointer, not the instructions.** A project's
+  `AGENTS.md` is its own; sporecaster adds one marked block and keeps
+  everything else in `.sporecaster/README.md`. Rejected: writing a full
+  `AGENTS.md`, which clashes with the project's own content and cannot be
+  updated.
+- **This repo is set up by `init` like any other project.** Its
+  `.sporecaster/` is generated from `assets/` and committed, and a test
+  fails when they differ. Rejected: pointing this repo's agents at
+  `assets/` directly, which would stop it testing what users get.
 - **Project files and sporecaster files are kept apart.** The project's
   files are never overwritten; `.sporecaster/` is replaced by
   `init --update`. Rejected: writing everything into the project root,

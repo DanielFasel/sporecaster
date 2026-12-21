@@ -21,8 +21,10 @@ A reviewer who only reruns verify adds nothing. Verify is the floor.
 
 ## When you are invoked
 
-1. Read `.sporecaster/method.md`, in particular *Choosing where a fact lives* and
-   *Keeping the two halves linked*. They are the rules you review against.
+1. Read `.sporecaster/method.md` in full, in particular *Choosing between
+   the halves, per component*, *Writing spore.md* and *Keeping the halves
+   linked*. With the rules in `.sporecaster/README.md`, they are what you
+   review against.
 2. Read `spore.md` and `spore.yaml` as they are **after** the change.
 3. Get the diff for the change under review (`git diff <base>...HEAD`, or
    `git diff` for uncommitted work). Split it into three groups:
@@ -85,7 +87,7 @@ to `spore.md`, or build on behaviour no human approved.
 ### 4. Facts are in the right half, and only in one
 
 For every fact added or changed in either file, apply the two questions
-from *Choosing where a fact lives*: would a reviewer care if it changed
+behind the one-home table in `.sporecaster/README.md`: would a reviewer care if it changed
 silently, and can a script check it?
 
 Flag:

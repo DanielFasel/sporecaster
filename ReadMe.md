@@ -29,7 +29,7 @@ Not every fact belongs in both. A fact a reviewer cares about and a script can c
 
 A green verify means the shape is intact. It does not mean the code is correct: verify checks shape, tests check behaviour. Both are necessary.
 
-**4. Grow with agents.** `AGENTS.md` points every agent at the spore and at the instructions for its task:
+**4. Grow with agents.** `init` adds one line to your `AGENTS.md` pointing agents to `.sporecaster/README.md`, which gives them the rules and the instructions for their task:
 
 | Agent | Role |
 |---|---|
@@ -52,13 +52,21 @@ sporecaster verify
 sporecaster inspect                             # web view at http://localhost:7171
 ```
 
-`init` writes the files your project owns — `spore.md`, `spore.yaml`, `AGENTS.md`, `progress.md` — and never overwrites them. The method, the agents and the language reference go under `.sporecaster/`, which belongs to sporecaster:
+`init` writes the files your project owns — `spore.md`, `spore.yaml`, `progress.md` — only when they are missing, and adds a marked block to `AGENTS.md` without touching the rest of it. Everything else goes under `.sporecaster/`, which belongs to sporecaster:
+
+```
+.sporecaster/
+  README.md      every agent reads this first: rules, words, commands, which agent for which task
+  method.md      the reasoning, read by the agents that shape or review the spore
+  reference.md   the spore.yaml fields for your project's language
+  agents/        architect, builder, debugger, reviewer (and convert while converting)
+```
 
 ```
 sporecaster init --update    # refresh .sporecaster/ after upgrading sporecaster
 ```
 
-The method and its glossary are in `.sporecaster/method.md` (in this repo, `assets/method.md`).
+In this repo, the shipped files live in `assets/`; the repo's own `.sporecaster/` is generated from them.
 
 ---
 

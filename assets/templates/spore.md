@@ -1,26 +1,9 @@
 # my-app
 
 <!--
-spore.md is the intent half of the spore, the half a human reviews: what
-the app is for, what it is made of, what it does for the people who use
-it, and why it is built the way it is. spore.yaml is the shape half. Read
-.sporecaster/method.md for the reasoning; this comment lists only the
-rules `sporecaster verify` enforces while spore.yaml sets
-`intent: spore.md`:
-
-- The sections "## Intent", "## Components" and "## Features" exist.
-- Every package in spore.yaml, and the core, is named in `backticks`
-  somewhere under "## Components".
-- Every feature heading reads "### <feature-id>: <Title>", with a
-  lower-case kebab-case id that is unique in this file.
-- Every command, route and flow in spore.yaml names one of these ids in
-  its `feature:` field.
-
-Features and components may exist here without any spore.yaml entry:
-that is how the parts of the app spore.yaml does not cover are recorded.
-
-Keep it short enough to read in one sitting. Delete this comment once the
-file is filled in.
+The intent half of the spore, written for a human reviewer. Its format and
+the rules verify enforces are in .sporecaster/method.md, "Writing
+spore.md". Delete this comment once the file is filled in.
 -->
 
 ## Intent

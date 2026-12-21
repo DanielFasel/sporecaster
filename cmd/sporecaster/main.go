@@ -3,8 +3,11 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 
 	"github.com/DanielFasel/sporecaster/assets"
 	"github.com/DanielFasel/sporecaster/internal/loader"
@@ -130,95 +133,159 @@ func main() {
 }
 
 // toolDir holds the files sporecaster owns in a project. `init --update`
-// overwrites them; nothing outside it is ever overwritten.
+// replaces its contents; nothing outside it is overwritten.
 const toolDir = ".sporecaster"
 
-type output struct {
-	path string
-	data []byte
-}
+const (
+	pointerStart = "<!-- sporecaster -->"
+	pointerEnd   = "<!-- /sporecaster -->"
+)
 
 // runInit writes a project's files. The project owns spore.md, spore.yaml,
-// AGENTS.md and progress.md: they are written only when missing and never by
-// --update. Sporecaster owns everything under .sporecaster/: --new and
-// --existing write those files when missing, --update rewrites them.
+// progress.md and AGENTS.md: the first three are written only when missing,
+// and AGENTS.md only ever gains or refreshes the marked sporecaster block.
+// Sporecaster owns .sporecaster/: --new and --existing write its files when
+// missing, --update rewrites them and removes files no longer shipped.
 func runInit(mode, language, root string) error {
-	tool := []output{
-		{filepath.Join(root, toolDir, "method.md"), assets.Method},
-		{filepath.Join(root, toolDir, "agents", "architect.md"), assets.AgentArchitect},
-		{filepath.Join(root, toolDir, "agents", "builder.md"), assets.AgentBuilder},
-		{filepath.Join(root, toolDir, "agents", "debugger.md"), assets.AgentDebugger},
-		{filepath.Join(root, toolDir, "agents", "reviewer.md"), assets.AgentReviewer},
-	}
-	if ref := languageReference(language); ref != nil {
-		tool = append(tool, output{filepath.Join(root, toolDir, "reference", language+".md"), ref})
-	}
-	convert := filepath.Join(root, toolDir, "agents", "convert.md")
-	if mode == "existing" || (mode == "update" && fileExists(convert)) {
-		// convert.md is deleted once a conversion is complete; --update must
-		// not bring it back.
-		tool = append(tool, output{convert, assets.AgentConvert})
-	}
-
-	if mode == "update" {
-		for _, o := range tool {
-			if err := writeFile(o.path, o.data, true); err != nil {
-				return err
-			}
-		}
-		fmt.Println()
-		fmt.Println("refreshed the files under " + toolDir + "/. spore.md, spore.yaml, AGENTS.md and progress.md were not touched.")
-		return nil
-	}
-
-	tmpl, err := sporeTemplate(language)
+	dir := filepath.Join(root, toolDir)
+	// convert.md is deleted once a conversion is complete; --update must not
+	// bring it back.
+	withConvert := mode == "existing" ||
+		(mode == "update" && fileExists(filepath.Join(dir, "agents", "convert.md")))
+	files, err := assets.ToolFiles(language, withConvert)
 	if err != nil {
 		return err
 	}
-	agentsPath := filepath.Join(root, "AGENTS.md")
-	agentsExisted := fileExists(agentsPath)
-	owned := []output{
-		{filepath.Join(root, "spore.md"), assets.TemplateIntent},
-		{filepath.Join(root, "spore.yaml"), tmpl},
-		{agentsPath, assets.TemplateAgents},
-		{filepath.Join(root, "progress.md"), []byte(progressContent(mode))},
-	}
-	for _, o := range append(owned, tool...) {
-		if err := writeFile(o.path, o.data, false); err != nil {
+
+	if mode != "update" {
+		tmpl, err := assets.SporeTemplate(language)
+		if err != nil {
 			return err
+		}
+		for _, o := range []struct {
+			path string
+			data []byte
+		}{
+			{filepath.Join(root, "spore.md"), assets.TemplateIntent},
+			{filepath.Join(root, "spore.yaml"), tmpl},
+			{filepath.Join(root, "progress.md"), []byte(progressContent(mode))},
+		} {
+			if err := writeFile(o.path, o.data, false); err != nil {
+				return err
+			}
 		}
 	}
 
-	fmt.Println()
-	if agentsExisted {
-		fmt.Println("AGENTS.md already exists: add a pointer to " + toolDir + "/agents/ and to spore.md and spore.yaml so agents find them.")
+	paths := make([]string, 0, len(files))
+	for p := range files {
+		paths = append(paths, p)
 	}
-	if mode == "new" {
+	sort.Strings(paths)
+	for _, p := range paths {
+		if err := writeFile(filepath.Join(dir, filepath.FromSlash(p)), files[p], mode == "update"); err != nil {
+			return err
+		}
+	}
+	if mode == "update" {
+		if err := removeUnshipped(dir, files); err != nil {
+			return err
+		}
+	}
+	if err := writeAgentsPointer(filepath.Join(root, "AGENTS.md")); err != nil {
+		return err
+	}
+
+	fmt.Println()
+	switch mode {
+	case "new":
 		fmt.Println("project initialized.")
 		fmt.Println("describe the app in spore.md, define its shape in spore.yaml, then run `sporecaster verify`.")
-	} else {
+	case "existing":
 		fmt.Println("sporecaster added to existing project.")
 		fmt.Println("open " + toolDir + "/agents/convert.md for next steps, then run `sporecaster verify`.")
+	case "update":
+		fmt.Println("refreshed " + toolDir + "/ and the sporecaster block in AGENTS.md. spore.md, spore.yaml and progress.md were not touched.")
 	}
 	return nil
 }
 
-func languageReference(language string) []byte {
-	switch language {
-	case "golang":
-		return assets.ReferenceGolang
-	default:
+// removeUnshipped deletes files under dir that keep is not shipping, and
+// directories left empty, so .sporecaster/ holds exactly the current set.
+func removeUnshipped(dir string, keep map[string][]byte) error {
+	var stale, dirs []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			dirs = append(dirs, p)
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		if _, ok := keep[filepath.ToSlash(rel)]; !ok {
+			stale = append(stale, p)
+		}
 		return nil
+	})
+	if err != nil {
+		return err
 	}
+	for _, p := range stale {
+		if err := os.Remove(p); err != nil {
+			return fmt.Errorf("removing %s: %w", p, err)
+		}
+		fmt.Printf("  %-7s %s\n", "removed", p)
+	}
+	for i := len(dirs) - 1; i > 0; i-- { // deepest first; never dir itself
+		if entries, err := os.ReadDir(dirs[i]); err == nil && len(entries) == 0 {
+			os.Remove(dirs[i])
+		}
+	}
+	return nil
 }
 
-func sporeTemplate(language string) ([]byte, error) {
-	switch language {
-	case "golang":
-		return assets.TemplateGolang, nil
-	default:
-		return nil, fmt.Errorf("no template for language %q", language)
+// writeAgentsPointer makes AGENTS.md carry the current sporecaster block:
+// it creates the file if missing, replaces the block between the markers if
+// present, and otherwise appends the block. The rest of the file is the
+// project's and is never changed.
+func writeAgentsPointer(path string) error {
+	block := strings.TrimRight(string(assets.AgentsPointer), "\n")
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return writeFile(path, []byte(block+"\n"), false)
 	}
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+	s := string(data)
+	var updated, verb string
+	if i := strings.Index(s, pointerStart); i >= 0 {
+		j := strings.Index(s[i:], pointerEnd)
+		if j < 0 {
+			return fmt.Errorf("%s: %q has no closing %q", path, pointerStart, pointerEnd)
+		}
+		updated = s[:i] + block + s[i+j+len(pointerEnd):]
+		verb = "updated"
+	} else {
+		sep := "\n"
+		if !strings.HasSuffix(s, "\n") {
+			sep = "\n\n"
+		}
+		updated = s + sep + block + "\n"
+		verb = "added"
+	}
+	if updated == s {
+		fmt.Printf("  %-7s %s (sporecaster block current)\n", "ok", path)
+		return nil
+	}
+	if err := os.WriteFile(path, []byte(updated), 0644); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	fmt.Printf("  %-7s %s (sporecaster block)\n", verb, path)
+	return nil
 }
 
 func progressContent(mode string) string {
@@ -247,7 +314,7 @@ func writeFile(path string, data []byte, overwrite bool) error {
 	}
 	existed := fileExists(path)
 	if existed && !overwrite {
-		fmt.Printf("  skip  %s (already exists)\n", path)
+		fmt.Printf("  %-7s %s (already exists)\n", "skip", path)
 		return nil
 	}
 	if err := os.WriteFile(path, data, 0644); err != nil {
@@ -257,7 +324,7 @@ func writeFile(path string, data []byte, overwrite bool) error {
 	if existed {
 		verb = "updated"
 	}
-	fmt.Printf("  %-6s %s\n", verb, path)
+	fmt.Printf("  %-7s %s\n", verb, path)
 	return nil
 }
 

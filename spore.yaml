@@ -37,60 +37,46 @@ packages:
   - name: assets
     kind: internal
     go_path: assets
-    description: Embeds the templates, method document, agents and references that init writes into a project.
+    description: Embeds everything init writes into a project and defines the contents of .sporecaster/.
     files:
       - name: embed.go
-        role: Embedded asset byte slice exports
-      - name: method.md
-        role: The method and glossary; shipped as .sporecaster/method.md
-      - name: agents/architect.md
+        role: Embeds and exposes the shipped files; ToolFiles defines the contents of .sporecaster/
+      - name: sporecaster/README.md
+        role: Entry point every agent reads; shipped as .sporecaster/README.md
+      - name: sporecaster/method.md
+        role: Reasoning for the architect, reviewer and convert agents; shipped as .sporecaster/method.md
+      - name: sporecaster/agents/architect.md
         role: Architect agent instructions
-      - name: agents/builder.md
+      - name: sporecaster/agents/builder.md
         role: Builder agent instructions
-      - name: agents/debugger.md
+      - name: sporecaster/agents/debugger.md
         role: Debugger agent instructions
-      - name: agents/reviewer.md
+      - name: sporecaster/agents/reviewer.md
         role: Reviewer agent instructions — what to check on every change, and why
-      - name: agents/convert.md
+      - name: sporecaster/agents/convert.md
         role: Conversion guide for existing projects
       - name: reference/golang.md
-        role: spore.yaml field reference for Go projects
+        role: spore.yaml field reference for Go; shipped as .sporecaster/reference.md
       - name: templates/spore.md
         role: spore.md starter template (language-independent)
-      - name: templates/AGENTS.md
-        role: AGENTS.md starter that points agents at the spore and .sporecaster/agents
       - name: templates/golang/spore.yaml
         role: spore.yaml starter template for Go
+      - name: templates/agents-pointer.md
+        role: The marked block init adds to a project's AGENTS.md
     imports: []
     exports:
-      - name: Method
-        kind: var
-        type: "[]byte"
-      - name: AgentArchitect
-        kind: var
-        type: "[]byte"
-      - name: AgentBuilder
-        kind: var
-        type: "[]byte"
-      - name: AgentDebugger
-        kind: var
-        type: "[]byte"
-      - name: AgentReviewer
-        kind: var
-        type: "[]byte"
-      - name: AgentConvert
-        kind: var
-        type: "[]byte"
-      - name: ReferenceGolang
-        kind: var
-        type: "[]byte"
+      - name: ToolFiles
+        kind: func
+        description: Returns the contents of a project's .sporecaster/ for language, keyed by path; the convert agent only when withConvert is set.
+        signature: "(language string, withConvert bool) (map[string][]byte, error)"
+      - name: SporeTemplate
+        kind: func
+        description: Returns the starter spore.yaml for language.
+        signature: "(language string) ([]byte, error)"
       - name: TemplateIntent
         kind: var
         type: "[]byte"
-      - name: TemplateAgents
-        kind: var
-        type: "[]byte"
-      - name: TemplateGolang
+      - name: AgentsPointer
         kind: var
         type: "[]byte"
 
@@ -389,8 +375,8 @@ flows:
       - package: sporecaster
         action: parse flags, validate language, select template
       - package: assets
-        action: provide the spore.md, spore.yaml and AGENTS.md templates, the method document, agents and language reference
-    outcome: writes spore.md, spore.yaml, AGENTS.md and progress.md, plus method.md, agents/ and reference/ under .sporecaster/; never overwrites; exits 0
+        action: provide the spore.md and spore.yaml templates, the AGENTS.md block, and the files for .sporecaster/
+    outcome: writes spore.md, spore.yaml and progress.md if missing, .sporecaster/ (README.md, method.md, reference.md, agents/), and adds the sporecaster block to AGENTS.md; exits 0
 
   - name: init-existing-project
     feature: init-project
@@ -409,8 +395,8 @@ flows:
       - package: sporecaster
         action: read the language from ./spore.yaml unless --language is given
       - package: assets
-        action: provide the current method document, agents and language reference
-    outcome: overwrites the files under .sporecaster/ (convert.md only if still present); leaves spore.md, spore.yaml, AGENTS.md and progress.md untouched; exits 0
+        action: provide the current files for .sporecaster/ and the AGENTS.md block
+    outcome: rewrites .sporecaster/ (convert.md only if still present) and removes files no longer shipped; refreshes only the marked block in AGENTS.md; leaves spore.md, spore.yaml and progress.md untouched; exits 0
 
 external_channels:
   - name: cli
@@ -423,7 +409,7 @@ external_channels:
         feature: verify-project
       - name: init
         usage: "sporecaster init --new|--existing --language <lang> | --update"
-        description: Scaffold a project (--new), adopt an existing one (--existing), or refresh the files under .sporecaster/ (--update).
+        description: Scaffold a project (--new), adopt an existing one (--existing), or refresh .sporecaster/ and the AGENTS.md block (--update).
         feature: init-project
       - name: inspect
         usage: "sporecaster inspect [path]"

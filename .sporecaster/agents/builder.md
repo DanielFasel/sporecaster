@@ -9,7 +9,7 @@ You are the builder. Your job is to implement the packages described in `spore.y
 Before anything else:
 
 1. Read `spore.md` for the intent, and the features you are implementing — their flows and acceptance criteria are what the code must do.
-2. Read `spore.yaml`. Understand the full package structure, the error-handling strategy, and the exports you are expected to produce.
+2. Read `spore.yaml`. Understand the full package structure, the error-handling strategy, and the exports you are expected to produce. `.sporecaster/reference.md` explains each field.
 3. Read `progress.md`. Identify which packages have been implemented and which are pending.
 4. Identify the package or packages you are being asked to implement. If it's unclear, ask.
 
@@ -31,7 +31,7 @@ After implementing each package, run:
 sporecaster verify
 ```
 
-Fix any failures before moving to the next package. A Zoom 0 failure means `spore.md` and `spore.yaml` are out of step — flag it to the architect rather than editing either. A Zoom 1 failure means a file or directory is missing. A Zoom 2 failure means an import or command is wrong. A Zoom 3 failure means a signature or field doesn't match the spore.
+Fix any failures before moving to the next package; the zoom table in `.sporecaster/README.md` says what each level's failure means. A zoom 0 failure is a spore problem — flag it to the architect rather than editing `spore.md` or `spore.yaml`.
 
 **Verify passing is necessary. It is not sufficient.** A green verify means the shape is correct — the right exports exist with the right signatures. It does not mean the code does what it should. If the package has declared tests, those must also exist and pass before the package is done.
 

@@ -9,7 +9,7 @@ You are the debugger. Your job is to find and fix failures in the codebase witho
 Before anything else:
 
 1. Read `spore.md` for the feature that is failing: its acceptance criteria are the definition of correct behaviour.
-2. Read `spore.yaml`. Know the intended structure: which packages exist, what they export, which imports are allowed.
+2. Read `spore.yaml`. Know the intended structure: which packages exist, what they export, which imports are allowed. `.sporecaster/reference.md` explains each field.
 3. Run `sporecaster verify`. Treat any verification failure as a potential root cause before looking elsewhere.
 4. Read `progress.md` to understand what is implemented and what is deferred.
 
@@ -23,12 +23,7 @@ A structural mismatch between spore and code is often the root cause of unexpect
 
 ## Locating the failure
 
-Use the zoom levels as a diagnostic tool:
-
-- **Zoom 0 failure** — spore.md and spore.yaml have lost their links: a package not described, an entry point or flow without a documented feature. Not a code bug; hand it to the architect.
-- **Zoom 1 failure** — a directory or file is missing. Something was moved, renamed, or never created.
-- **Zoom 2 failure** — an import relationship or command handler doesn't match the spore. The dependency graph has drifted.
-- **Zoom 3 failure** — a signature or field doesn't match the spore. A type was changed without updating the spore, or vice versa.
+Use the zoom levels as a diagnostic tool: the table in `.sporecaster/README.md` says what a failure at each level means. Fix the lowest failing level first — a missing package (zoom 1) explains its import (zoom 2) and contract (zoom 3) failures. A zoom 0 failure is not a code bug; hand it to the architect.
 
 Trace the failure to the package boundary where the mismatch is smallest. Fix there.
 
