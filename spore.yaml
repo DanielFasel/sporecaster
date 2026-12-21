@@ -35,6 +35,7 @@ core:
   imports:
     - assets
     - loader
+    - spore
     - verify
     - verify/golang
     - verify/rails
@@ -100,16 +101,25 @@ packages:
     description: >
       The shared type vocabulary for the entire system. Owns every struct that
       represents a parsed spec field — Spore, Package, Export, Channel, Routine, and
-      so on. Contains no logic; it is the data contract that all other packages
-      pass around. Having a dedicated shared package keeps the dependency graph clean:
-      the parser, the verifier, and the language checkers all depend on spore, not on
-      each other. All exported fields carry both yaml and json struct tags so this
-      package also serves as the JSON wire format for the visualizer API.
+      so on — as well as Result, the verification output type produced by checkers and
+      consumed by the visualizer. Contains no logic; it is the data contract that all
+      other packages pass around. Having a dedicated shared package keeps the dependency
+      graph clean: the parser, the verifier, and the language checkers all depend on
+      spore, not on each other. All exported fields carry both yaml and json struct tags
+      so this package also serves as the JSON wire format for the visualizer API.
     files:
       - name: spore.go
         role: All shared type declarations, no logic
     imports: []
     exports:
+      - name: Result
+        kind: struct
+        fields:
+          - { name: Zoom,        type: int }
+          - { name: Label,       type: string }
+          - { name: PackageName, type: string }
+          - { name: OK,          type: bool }
+          - { name: Issues,      type: "[]string" }
       - name: File
         kind: struct
         fields:
@@ -201,6 +211,18 @@ packages:
           - { name: Senders,   type: "[]string" }
           - { name: Receivers, type: "[]string" }
           - { name: ClosedBy,  type: string }
+      - name: FlowStep
+        kind: struct
+        fields:
+          - { name: Package, type: string }
+          - { name: Action,  type: string }
+      - name: Flow
+        kind: struct
+        fields:
+          - { name: Name,    type: string }
+          - { name: Trigger, type: string }
+          - { name: Steps,   type: "[]FlowStep" }
+          - { name: Outcome, type: string }
       - name: Spore
         kind: struct
         fields:
@@ -214,6 +236,7 @@ packages:
           - { name: ExternalChannels, type: "[]ExternalChannel" }
           - { name: Goroutines,       type: "[]Goroutine" }
           - { name: InternalChannels, type: "[]InternalChannel" }
+          - { name: Flows,            type: "[]Flow" }
 
   - name: loader
     kind: internal
@@ -248,19 +271,12 @@ packages:
     imports:
       - spore
     exports:
-      - name: Result
-        kind: struct
-        fields:
-          - { name: Zoom,   type: int }
-          - { name: Label,  type: string }
-          - { name: OK,     type: bool }
-          - { name: Issues, type: "[]string" }
       - name: Checker
         kind: interface
         description: Implemented by each language-specific verify package. main selects the concrete Checker and passes it to Run.
         methods:
           - name: Run
-            signature: "(s *spore.Spore, root string) []Result"
+            signature: "(s *spore.Spore, root string) []spore.Result"
       - name: Run
         kind: func
         description: Runs checker against s rooted at root, prints the grouped results to stdout, and returns true if all checks passed.
@@ -279,7 +295,7 @@ packages:
       var/const types. New checks belong in the file whose zoom matches their granularity.
     files:
       - name: checker.go
-        role: Checker struct, Run orchestrator, path resolution (resolveCorePath, resolvePkgPath, buildKnownImportPaths, resolveImportPath)
+        role: Checker struct, Run orchestrator, path resolution (resolveCorePath, resolvePkgPath, buildKnownImportPaths, resolveImportPath), result helpers (withPkg, withPkgSlice)
       - name: zoom1_structure.go
         role: "Zoom 1 checks: checkDir (directory and declared file presence), checkPkgDecl (Go package declaration matches spec)"
       - name: zoom2_connections.go
@@ -294,7 +310,6 @@ packages:
         role: File system and spec utilities (dirExists, leafName, packageExists, readModulePath, readPkgDecl, noTestFiles)
     imports:
       - spore
-      - verify
     exports:
       - name: Checker
         kind: struct
@@ -312,7 +327,6 @@ packages:
         role: Checker stub, Rails-specific zoom checks (placeholder)
     imports:
       - spore
-      - verify
     exports:
       - name: Checker
         kind: struct
@@ -322,10 +336,10 @@ packages:
     description: >
       Entry point for the local web UI. Exports Serve, which starts an HTTP
       server on the given address and blocks until interrupted. Wires the
-      spore data to the visualizer/server handler.
+      spore data and verify results to the visualizer/server handler.
     files:
       - name: visualizer.go
-        role: Serve entry point, wires spore data to the HTTP handler
+        role: Serve entry point, wires spore data and verify results to the HTTP handler
     imports:
       - spore
       - visualizer/server
@@ -333,46 +347,72 @@ packages:
       - name: Serve
         kind: func
         description: Starts an HTTP server at addr serving the visualizer UI and blocks until interrupted.
-        signature: "(s *spore.Spore, addr string) error"
+        signature: "(s *spore.Spore, results []spore.Result, addr string) error"
 
   - name: visualizer/server
     parent: visualizer
     kind: internal
     description: >
       HTTP handler for the visualizer UI. Embeds static assets (index.html,
-      style.css, viz.js) and serves a /api/spore JSON endpoint that the
-      frontend reads to render the package tree.
+      style.css, viz.js) and serves /api/spore and /api/verify JSON endpoints
+      that the frontend reads to render the package tree and verification status.
     files:
       - name: server.go
-        role: HTTP mux, /api/spore JSON endpoint, embedded static file server
+        role: HTTP mux, /api/spore and /api/verify JSON endpoints, embedded static file server
     imports:
       - spore
     exports:
       - name: Handler
         kind: func
-        description: Returns an http.Handler that serves the embedded static UI and the /api/spore JSON endpoint.
-        signature: "(s *spore.Spore) http.Handler"
+        description: Returns an http.Handler that serves the embedded static UI, /api/spore and /api/verify JSON endpoints.
+        signature: "(s *spore.Spore, results []spore.Result) http.Handler"
 
-flows: []
-# Each flow describes a user-visible action traced through the packages
-# that handle it: trigger, package sequence, and observable outcome.
-# Verify checks flows against the import graph (if the packages named in
-# a flow cannot reach each other, the flow is architecturally impossible).
-# Flows are also the natural source for integration tests — the test is
-# the executable version of the flow.
-#
-# Example:
-# flows:
-#   - name: verify-project
-#     trigger: "sporecaster verify [path]"
-#     steps:
-#       - package: sporecaster (core)
-#         action: parses path argument, defaults to ./spore.yaml
-#       - package: loader
-#         action: reads and parses spore.yaml
-#       - package: verify
-#         action: runs checker, collects results, prints report
-#     outcome: exits 0 if all checks pass, exits 1 on any failure
+flows:
+  - name: verify-project
+    trigger: "sporecaster verify [path]"
+    steps:
+      - package: sporecaster
+        action: parse path argument (default ./spore.yaml), select language checker, wire dependencies
+      - package: loader
+        action: read spore.yaml from disk, validate required fields, construct *spore.Spore
+      - package: verify/golang
+        action: run zoom 1/2/3 checks against the codebase
+      - package: verify
+        action: aggregate results, print grouped report to stdout
+    outcome: exits 0 if all checks pass, exits 1 on any failure
+
+  - name: inspect-project
+    trigger: "sporecaster inspect [path]"
+    steps:
+      - package: sporecaster
+        action: parse path argument, select language checker
+      - package: loader
+        action: read and parse spore.yaml into *spore.Spore
+      - package: verify/golang
+        action: run all zoom checks, return results slice
+      - package: visualizer
+        action: start HTTP server with spore data and verify results
+      - package: visualizer/server
+        action: serve embedded static UI and /api/spore + /api/verify JSON endpoints
+    outcome: interactive architecture graph available at http://localhost:7171
+
+  - name: init-new-project
+    trigger: "sporecaster init --new --language golang"
+    steps:
+      - package: sporecaster
+        action: parse flags, validate language, select template
+      - package: assets
+        action: provide embedded spore.yaml template, about_spore.md, and base agent markdown files
+    outcome: writes spore.yaml, about_spore.md, and agents/ to the current directory; exits 0
+
+  - name: init-existing-project
+    trigger: "sporecaster init --existing --language golang"
+    steps:
+      - package: sporecaster
+        action: parse flags, validate language, select template
+      - package: assets
+        action: provide embedded templates plus agents/convert.md with conversion instructions
+    outcome: writes spore.yaml, about_spore.md, agents/, and agents/convert.md; exits 0
 
 external_channels:
   - name: cli

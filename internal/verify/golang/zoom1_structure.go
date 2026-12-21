@@ -7,15 +7,14 @@ import (
 	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
-	"github.com/DanielFasel/sporecaster/internal/verify"
 )
 
-func checkDir(label, dir string, files []spore.File) verify.Result {
+func checkDir(label, dir string, files []spore.File) spore.Result {
 	suffix := "directory present"
 	if len(files) > 0 {
 		suffix = fmt.Sprintf("directory present, %d file(s) declared", len(files))
 	}
-	r := verify.Result{Zoom: 1, Label: fmt.Sprintf("%s — %s", label, suffix), OK: true}
+	r := spore.Result{Zoom: 1, Label: fmt.Sprintf("%s — %s", label, suffix), OK: true}
 
 	if !dirExists(dir) {
 		r.OK = false
@@ -33,8 +32,8 @@ func checkDir(label, dir string, files []spore.File) verify.Result {
 	return r
 }
 
-func checkPkgDecl(label, dir, want string) verify.Result {
-	r := verify.Result{Zoom: 1, Label: fmt.Sprintf("%s — package declaration: %s", label, want), OK: true}
+func checkPkgDecl(label, dir, want string) spore.Result {
+	r := spore.Result{Zoom: 1, Label: fmt.Sprintf("%s — package declaration: %s", label, want), OK: true}
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {

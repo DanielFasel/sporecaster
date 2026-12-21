@@ -7,6 +7,6 @@ import (
 	vizserver "github.com/DanielFasel/sporecaster/internal/visualizer/server"
 )
 
-func Serve(s *spore.Spore, addr string) error {
-	return http.ListenAndServe(addr, vizserver.Handler(s))
+func Serve(s *spore.Spore, results []spore.Result, addr string) error {
+	return http.ListenAndServe(addr, vizserver.Handler(s, results))
 }

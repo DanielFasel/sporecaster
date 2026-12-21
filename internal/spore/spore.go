@@ -1,5 +1,13 @@
 package spore
 
+type Result struct {
+	Zoom        int      `json:"zoom"`
+	Label       string   `json:"label"`
+	PackageName string   `json:"package_name"`
+	OK          bool     `json:"ok"`
+	Issues      []string `json:"issues"`
+}
+
 type File struct {
 	Name string `yaml:"name" json:"name"`
 	Role string `yaml:"role" json:"role"`
@@ -91,6 +99,18 @@ type InternalChannel struct {
 	ClosedBy  string   `yaml:"closed_by" json:"closed_by"`
 }
 
+type FlowStep struct {
+	Package string `yaml:"package" json:"package"`
+	Action  string `yaml:"action"  json:"action"`
+}
+
+type Flow struct {
+	Name    string     `yaml:"name"    json:"name"`
+	Trigger string     `yaml:"trigger" json:"trigger"`
+	Steps   []FlowStep `yaml:"steps"   json:"steps"`
+	Outcome string     `yaml:"outcome" json:"outcome"`
+}
+
 type Spore struct {
 	App              string            `yaml:"app"               json:"app"`
 	Description      string            `yaml:"description"       json:"description"`
@@ -102,4 +122,5 @@ type Spore struct {
 	ExternalChannels []ExternalChannel `yaml:"external_channels" json:"external_channels"`
 	Goroutines       []Goroutine       `yaml:"goroutines"        json:"goroutines"`
 	InternalChannels []InternalChannel `yaml:"internal_channels" json:"internal_channels"`
+	Flows            []Flow            `yaml:"flows"             json:"flows"`
 }

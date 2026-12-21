@@ -1,224 +1,702 @@
+// ── bootstrap ─────────────────────────────────────────────────────────────────
+
 async function render() {
-  const spore = await fetch('/api/spore').then(r => r.json());
+  const [spore, verifyResults] = await Promise.all([
+    fetch('/api/spore').then(r => r.json()),
+    fetch('/api/verify').then(r => r.json()).catch(() => []),
+  ]);
 
   document.title = spore.app;
   document.getElementById('app-name').textContent = spore.app;
-
   const langBadge = document.getElementById('app-lang');
   langBadge.textContent = spore.language;
-  langBadge.classList.add('badge', 'lang-badge');
+  langBadge.className = 'badge lang-badge';
+  document.getElementById('app-desc').textContent = spore.description?.trim() || '';
 
-  document.getElementById('app-desc').textContent = spore.description || '';
+  populateFlows(spore);
+  showAppDetail(spore, verifyResults);
 
-  // build parent → children map
-  const byParent = {};
-  for (const pkg of spore.packages || []) {
-    const key = pkg.parent || '';
-    if (!byParent[key]) byParent[key] = [];
-    byParent[key].push(pkg);
+  const { nodes, edges } = buildElements(spore);
+  const positions = computePositions(spore);
+
+  const cy = cytoscape({
+    container: document.getElementById('cy'),
+    elements: [...nodes, ...edges],
+    style: buildStyle(),
+    layout: {
+      name: 'preset',
+      positions: node => positions[node.id()] ?? { x: 0, y: 0 },
+      animate: false,
+      fit: true,
+      padding: 60,
+    },
+    wheelSensitivity: 0.2,
+  });
+
+  // HTML labels — file list inside each package node
+  cy.nodeHtmlLabel([{
+    query: 'node[nodeType="package"]',
+    halign: 'center', valign: 'center',
+    halignBox: 'center', valignBox: 'center',
+    tpl(data) {
+      const files = data.files || [];
+      const shown = files.slice(0, MAX_FILES);
+      const kindClass = data.kind ? `kind-${data.kind}` : '';
+      const step = data.flowStep
+        ? `<span class="pkg-step-num">${data.flowStep}</span>` : '';
+      const statusClass = data.status || '';
+      const h = pkgNodeHeight(files);
+      const inds = [];
+      if (data.startsGoroutines) inds.push(`<span class="pkg-ind pkg-ind-gr">⬡</span>`);
+      if (data.usesChannels)     inds.push(`<span class="pkg-ind pkg-ind-ch">◈</span>`);
+      const exportCount = (data.exports || []).length;
+      if (exportCount > 0) inds.push(`<span class="pkg-ind pkg-ind-exp">↑${exportCount}</span>`);
+      const indHtml = inds.length ? `<div class="pkg-indicators">${inds.join('')}</div>` : '';
+      let html = `<div class="pkg-label ${statusClass}" style="width:${PKG_W}px;height:${h}px">
+        <div class="pkg-header">
+          <div class="pkg-name ${kindClass}">${step}${escHtml(data.label)}</div>
+          ${indHtml}
+        </div>`;
+      if (shown.length) {
+        html += `<div class="pkg-files">`;
+        for (const f of shown) html += `<div class="pkg-file">${escHtml(f.name)}</div>`;
+        if (files.length > MAX_FILES)
+          html += `<div class="pkg-file-more">+${files.length - MAX_FILES} more</div>`;
+        html += `</div>`;
+      }
+      html += `</div>`;
+      return html;
+    },
+  }]);
+
+  // Apply verification status to nodes
+  applyVerifyStatus(cy, spore, verifyResults);
+
+  // Mark the error-termination package
+  const terminatesAt = spore.error_handling?.terminates_at;
+  if (terminatesAt) {
+    const tid = terminatesAt === spore.core.name ? 'core' : 'pkg-' + terminatesAt;
+    cy.getElementById(tid).addClass('terminates-at');
   }
 
-  const tree = document.getElementById('tree');
+  // Functional imports visible by default; shared imports hidden
+  cy.edges('[edgeType="imports"][shared = 0]').style('display', 'element');
+  cy.edges('[edgeType="imports"][shared = 1]').style('display', 'none');
 
-  if (spore.core) {
-    tree.appendChild(makeCard({ ...spore.core, isCore: true }, byParent));
-  }
+  document.getElementById('toggle-shared-imports').addEventListener('change', e => {
+    cy.edges('[edgeType="imports"][shared = 0]').style('display', e.target.checked ? 'none' : 'element');
+    cy.edges('[edgeType="imports"][shared = 1]').style('display', e.target.checked ? 'element' : 'none');
+  });
 
-  for (const pkg of byParent[''] || []) {
-    tree.appendChild(makeCard(pkg, byParent));
-  }
+  // ── events ───────────────────────────────────────────────────────────────
 
-  // channels
-  const channelsEl = document.getElementById('channels');
-  for (const ch of spore.channels || []) {
-    channelsEl.appendChild(makeChannelCard(ch));
-  }
+  const tooltip = document.getElementById('tooltip');
+  const cyContainer = cy.container();
+
+  cy.on('mouseover', 'node', e => {
+    const d = e.target.data();
+    if (d.nodeType === 'app' || !d.description) return;
+    const rp = e.renderedPosition;
+    const rect = cyContainer.getBoundingClientRect();
+    tooltip.textContent = firstTwoSentences(d.description);
+    tooltip.style.left = (rect.left + rp.x + 14) + 'px';
+    tooltip.style.top  = (rect.top  + rp.y - 36) + 'px';
+    tooltip.style.display = 'block';
+  });
+  cy.on('mouseout', 'node', () => { tooltip.style.display = 'none'; });
+  cy.on('pan zoom', () => { tooltip.style.display = 'none'; });
+
+  cy.on('tap', 'node', e => {
+    const d = e.target.data();
+    tooltip.style.display = 'none';
+    showNodeDetail(d, verifyResults, spore);
+  });
+  cy.on('tap', e => {
+    if (e.target === cy) {
+      clearFlowHighlight(cy);
+      document.getElementById('flow-select').value = '';
+      showAppDetail(spore, verifyResults);
+    }
+  });
+
+  // Flow selector
+  document.getElementById('flow-select').addEventListener('change', e => {
+    const name = e.target.value;
+    if (!name) { clearFlowHighlight(cy); showAppDetail(spore, verifyResults); return; }
+    const flow = (spore.flows || []).find(f => f.name === name);
+    if (flow) { applyFlowHighlight(cy, flow, spore); showFlowDetail(flow); }
+  });
 }
 
-function makeCard(pkg, byParent) {
-  const card = document.createElement('div');
-  card.className = 'card' + (pkg.isCore ? ' core' : '');
+// ── helpers ───────────────────────────────────────────────────────────────────
 
-  // ── header ──────────────────────────────
-  const header = document.createElement('div');
-  header.className = 'card-header';
+const PKG_W = 180;
+const MAX_FILES = 5;
 
-  const name = document.createElement('span');
-  name.className = 'pkg-name';
-  name.textContent = pkg.isCore ? pkg.name + ' (core)' : pkg.name;
-  header.appendChild(name);
+function pkgNodeHeight(files) {
+  const n = Math.min((files || []).length, MAX_FILES);
+  if (!n) return 50;
+  const hasMore = (files || []).length > MAX_FILES;
+  return 52 + n * 18 + (hasMore ? 18 : 0);
+}
 
-  if (pkg.kind) {
-    const kind = document.createElement('span');
-    kind.className = 'badge kind-' + pkg.kind;
-    kind.textContent = pkg.kind;
-    header.appendChild(kind);
-  }
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
-  const hasExports = pkg.exports && pkg.exports.length > 0;
-  if (hasExports) {
-    const toggle = document.createElement('span');
-    toggle.className = 'exports-toggle';
-    toggle.textContent = '▸';
-    header.appendChild(toggle);
-  }
+// ── layout positions ──────────────────────────────────────────────────────────
 
-  card.appendChild(header);
+function computePositions(spore) {
+  const COL_W = 215;
+  const ROW_H = 195;
+  const nameToId = n => n === spore.core.name ? 'core' : 'pkg-' + n;
+  const knownNames = new Set([spore.core.name, ...(spore.packages || []).map(p => p.name)]);
 
-  // ── description ─────────────────────────
-  if (pkg.description) {
-    const desc = document.createElement('p');
-    desc.className = 'pkg-desc';
-    desc.textContent = pkg.description.trim();
-    card.appendChild(desc);
-  }
+  const importsOf = { [spore.core.name]: spore.core.imports || [] };
+  for (const pkg of spore.packages || []) importsOf[pkg.name] = pkg.imports || [];
 
-  // ── imports ──────────────────────────────
-  if (pkg.imports && pkg.imports.length > 0) {
-    const row = document.createElement('div');
-    row.className = 'imports';
-    const label = document.createElement('span');
-    label.className = 'imports-label';
-    label.textContent = 'imports:';
-    row.appendChild(label);
-    for (const imp of pkg.imports) {
-      const badge = document.createElement('span');
-      badge.className = 'import-badge';
-      badge.textContent = imp;
-      row.appendChild(badge);
-    }
-    card.appendChild(row);
-  }
-
-  // ── exports (collapsed by default) ───────
-  if (hasExports) {
-    const section = document.createElement('div');
-    section.className = 'exports-section';
-
-    const expLabel = document.createElement('div');
-    expLabel.className = 'exports-label';
-    expLabel.textContent = 'exports';
-    section.appendChild(expLabel);
-
-    for (const exp of pkg.exports) {
-      const row = document.createElement('div');
-      row.className = 'export-row';
-      const expName = document.createElement('span');
-      expName.className = 'export-name';
-      expName.textContent = exp.name;
-      const expKind = document.createElement('span');
-      expKind.className = 'badge export-kind-' + exp.kind;
-      expKind.textContent = exp.kind;
-      row.appendChild(expName);
-      row.appendChild(expKind);
-      section.appendChild(row);
-
-      if (exp.signature) {
-        const sig = document.createElement('div');
-        sig.className = 'export-signature';
-        sig.textContent = exp.signature;
-        section.appendChild(sig);
-      }
-
-      if (exp.fields && exp.fields.length > 0) {
-        for (const f of exp.fields) {
-          const frow = document.createElement('div');
-          frow.className = 'field-row';
-          const fname = document.createElement('span');
-          fname.className = 'field-name';
-          fname.textContent = f.name;
-          const ftype = document.createElement('span');
-          ftype.className = 'field-type';
-          ftype.textContent = f.type;
-          frow.appendChild(fname);
-          frow.appendChild(ftype);
-          section.appendChild(frow);
-        }
-      }
-
-      if (exp.methods && exp.methods.length > 0) {
-        for (const m of exp.methods) {
-          const mrow = document.createElement('div');
-          mrow.className = 'method-row';
-          const mname = document.createElement('span');
-          mname.className = 'method-name';
-          mname.textContent = m.name;
-          const msig = document.createElement('span');
-          msig.className = 'method-signature';
-          msig.textContent = m.signature;
-          mrow.appendChild(mname);
-          mrow.appendChild(msig);
-          section.appendChild(mrow);
-        }
+  // Shortest-path BFS from core — gives minimum depth (closest-to-caller rank)
+  const rank = { [spore.core.name]: 0 };
+  const bfsQ = [spore.core.name];
+  while (bfsQ.length) {
+    const name = bfsQ.shift();
+    for (const imp of (importsOf[name] || [])) {
+      if (knownNames.has(imp) && rank[imp] === undefined) {
+        rank[imp] = rank[name] + 1;
+        bfsQ.push(imp);
       }
     }
+  }
+  for (const pkg of spore.packages || []) {
+    if (rank[pkg.name] === undefined) rank[pkg.name] = 1;
+  }
 
-    card.appendChild(section);
+  // Parent constraint: sub-packages must sit below their declared parent
+  // (e.g. verify/golang below verify, visualizer/server below visualizer)
+  const parentOf = {};
+  for (const pkg of spore.packages || []) {
+    if (pkg.parent && knownNames.has(pkg.parent)) parentOf[pkg.name] = pkg.parent;
+  }
+  for (let pass = 0; pass < (spore.packages || []).length; pass++) {
+    let changed = false;
+    for (const pkg of spore.packages || []) {
+      if (!parentOf[pkg.name]) continue;
+      const minRank = (rank[parentOf[pkg.name]] ?? 0) + 1;
+      if ((rank[pkg.name] ?? 0) < minRank) { rank[pkg.name] = minRank; changed = true; }
+    }
+    if (!changed) break;
+  }
 
-    header.style.cursor = 'pointer';
-    header.addEventListener('click', () => {
-      const open = section.classList.toggle('open');
-      header.querySelector('.exports-toggle').textContent = open ? '▾' : '▸';
+  // Shared packages (pure type vocabulary, no behavior) always sink below everything else
+  const maxBehavioralRank = Math.max(0, ...Object.entries(rank)
+    .filter(([name]) => !(spore.packages || []).find(p => p.name === name && p.kind === 'shared'))
+    .map(([, r]) => r));
+  for (const pkg of spore.packages || []) {
+    if (pkg.kind === 'shared') rank[pkg.name] = maxBehavioralRank + 1;
+  }
+
+  // Group by rank and assign x/y
+  const byRank = {};
+  for (const [name, r] of Object.entries(rank)) {
+    (byRank[r] = byRank[r] || []).push(nameToId(name));
+  }
+  const positions = {};
+  for (const [r, ids] of Object.entries(byRank)) {
+    ids.forEach((id, i) => {
+      positions[id] = { x: (i - (ids.length - 1) / 2) * COL_W, y: Number(r) * ROW_H };
     });
   }
 
-  // ── sub-packages ─────────────────────────
-  const children = byParent[pkg.name];
-  if (children && children.length > 0) {
-    const group = document.createElement('div');
-    group.className = 'children';
-    for (const child of children) {
-      group.appendChild(makeCard(child, byParent));
-    }
-    card.appendChild(group);
+  // External channels: one row above core, outside the compound box
+  (spore.external_channels || []).forEach((ch, i, arr) => {
+    positions['ech-' + ch.name] = {
+      x: (i - (arr.length - 1) / 2) * COL_W,
+      y: -ROW_H,
+    };
+  });
+
+  const maxRank = Math.max(0, ...Object.values(rank));
+
+  // Goroutines: offset to the right of their starter
+  const grOffsets = {};
+  for (const gr of spore.goroutines || []) {
+    const sid = nameToId(gr.started_by);
+    const sp = positions[sid] ?? { x: COL_W, y: maxRank * ROW_H };
+    const n = (grOffsets[sid] = (grOffsets[sid] ?? 0) + 1);
+    positions['gr-' + gr.name] = { x: sp.x + n * COL_W * 0.9, y: sp.y + ROW_H * 0.45 };
   }
 
-  return card;
+  // Internal channels: midpoint between first sender and first receiver
+  for (const ch of spore.internal_channels || []) {
+    const sp = ch.senders?.[0] ? positions[nameToId(ch.senders[0])] : null;
+    const rp = ch.receivers?.[0] ? positions[nameToId(ch.receivers[0])] : null;
+    if (sp && rp) {
+      positions['ich-' + ch.name] = { x: (sp.x + rp.x) / 2 - COL_W * 0.5, y: (sp.y + rp.y) / 2 };
+    } else if (sp) {
+      positions['ich-' + ch.name] = { x: sp.x - COL_W * 0.75, y: sp.y + ROW_H * 0.4 };
+    } else {
+      positions['ich-' + ch.name] = { x: 0, y: (maxRank + 1) * ROW_H };
+    }
+  }
+
+  return positions;
 }
 
-function makeChannelCard(ch) {
-  const card = document.createElement('div');
-  card.className = 'channel-card';
+// ── element builder ───────────────────────────────────────────────────────────
 
-  const header = document.createElement('div');
-  header.className = 'channel-header';
+function buildElements(spore) {
+  const nodes = [];
+  const edges = [];
+  const knownIds = new Set();
 
-  const name = document.createElement('span');
-  name.className = 'channel-name';
-  name.textContent = ch.name;
-  header.appendChild(name);
-
-  const type = document.createElement('span');
-  type.className = 'badge type-badge';
-  type.textContent = ch.type;
-  header.appendChild(type);
-
-  card.appendChild(header);
-
-  if (ch.commands && ch.commands.length > 0) {
-    const list = document.createElement('div');
-    list.className = 'commands';
-    for (const cmd of ch.commands) {
-      const row = document.createElement('div');
-      row.className = 'command';
-      const usage = document.createElement('div');
-      usage.className = 'command-usage';
-      usage.textContent = cmd.usage || cmd.name;
-      row.appendChild(usage);
-      if (cmd.description) {
-        const desc = document.createElement('div');
-        desc.className = 'command-desc';
-        desc.textContent = cmd.description.trim();
-        row.appendChild(desc);
-      }
-      list.appendChild(row);
-    }
-    card.appendChild(list);
+  function addNode(data) {
+    nodes.push({ data });
+    knownIds.add(data.id);
   }
 
-  return card;
+  function addEdge(source, target, edgeType, label, shared) {
+    if (!knownIds.has(source) || !knownIds.has(target)) return;
+    const id = `e-${source}-${target}-${edgeType}`;
+    if (knownIds.has(id)) return;
+    edges.push({ data: { id, source, target, edgeType, label: label || '', shared: shared ? 1 : 0 } });
+    knownIds.add(id);
+  }
+
+  function resolveId(name) {
+    if (!name) return null;
+    if (name === spore.core.name) return 'core';
+    if ((spore.packages || []).some(p => p.name === name)) return 'pkg-' + name;
+    if ((spore.goroutines || []).some(g => g.name === name)) return 'gr-' + name;
+    if ((spore.internal_channels || []).some(c => c.name === name)) return 'ich-' + name;
+    return null;
+  }
+
+  addNode({ id: 'app', label: spore.app, nodeType: 'app' });
+
+  const goroutineStarters = new Set((spore.goroutines || []).map(g => g.started_by));
+  const channelParticipants = new Set([
+    ...(spore.internal_channels || []).flatMap(c => [...(c.senders || []), ...(c.receivers || [])]),
+  ]);
+
+  addNode({
+    id: 'core', label: spore.core.name, kind: 'entry', parent: 'app', nodeType: 'package',
+    description: spore.core.description || '', goPath: spore.core.go_path || '',
+    goPackage: spore.core.go_package || '', files: spore.core.files || [],
+    imports: spore.core.imports || [], exports: spore.core.exports || [],
+    startsGoroutines: goroutineStarters.has(spore.core.name),
+    usesChannels: channelParticipants.has(spore.core.name),
+  });
+
+  for (const pkg of spore.packages || []) {
+    addNode({
+      id: 'pkg-' + pkg.name, label: pkg.name, kind: pkg.kind || 'internal',
+      parent: 'app', nodeType: 'package',
+      description: pkg.description || '', goPath: pkg.go_path || '',
+      files: pkg.files || [], imports: pkg.imports || [], exports: pkg.exports || [],
+      startsGoroutines: goroutineStarters.has(pkg.name),
+      usesChannels: channelParticipants.has(pkg.name),
+    });
+  }
+
+  for (const gr of spore.goroutines || []) {
+    addNode({
+      id: 'gr-' + gr.name, label: gr.name, parent: 'app', nodeType: 'goroutine',
+      description: '', startedBy: gr.started_by || '', stoppedBy: gr.stopped_by || '',
+    });
+  }
+
+  for (const ch of spore.internal_channels || []) {
+    addNode({
+      id: 'ich-' + ch.name, label: ch.name, parent: 'app', nodeType: 'internal-channel',
+      description: '', chType: ch.type || '', ownedBy: ch.owned_by || '',
+      senders: ch.senders || [], receivers: ch.receivers || [], closedBy: ch.closed_by || '',
+    });
+  }
+
+  for (const ch of spore.external_channels || []) {
+    addNode({
+      id: 'ech-' + ch.name, label: ch.name, nodeType: 'external-channel',
+      description: ch.description || '', chType: ch.type || '',
+      commands: ch.commands || [], routes: ch.routes || [],
+    });
+    addEdge('ech-' + ch.name, 'core', 'external');
+  }
+
+  const sharedPkgs = new Set((spore.packages || []).filter(p => p.kind === 'shared').map(p => p.name));
+
+  for (const imp of spore.core.imports || []) {
+    if (knownIds.has('pkg-' + imp)) addEdge('core', 'pkg-' + imp, 'imports', '', sharedPkgs.has(imp));
+  }
+  for (const pkg of spore.packages || []) {
+    for (const imp of pkg.imports || []) {
+      if (knownIds.has('pkg-' + imp)) addEdge('pkg-' + pkg.name, 'pkg-' + imp, 'imports', '', sharedPkgs.has(imp));
+    }
+  }
+
+  for (const gr of spore.goroutines || []) {
+    const grId = 'gr-' + gr.name;
+    const starter = resolveId(gr.started_by);
+    if (starter) addEdge(starter, grId, 'starts', 'starts');
+    const stopper = resolveId(gr.stopped_by);
+    if (stopper) addEdge(stopper, grId, 'stops', 'stops');
+  }
+
+  for (const ch of spore.internal_channels || []) {
+    const chId = 'ich-' + ch.name;
+    for (const s of ch.senders || []) {
+      const src = resolveId(s);
+      if (src) addEdge(src, chId, 'sends', 'sends');
+    }
+    for (const r of ch.receivers || []) {
+      const tgt = resolveId(r);
+      if (tgt) addEdge(chId, tgt, 'receives', 'receives');
+    }
+  }
+
+
+  return { nodes, edges };
+}
+
+// ── verification status ───────────────────────────────────────────────────────
+
+function buildVerifyIndex(spore, results) {
+  // Map from node ID → {ok: bool, issues: string[]}
+  const pkgNameToId = {};
+  pkgNameToId[spore.core.name] = 'core';
+  for (const pkg of spore.packages || []) pkgNameToId[pkg.name] = 'pkg-' + pkg.name;
+
+  const index = {};
+  for (const r of results || []) {
+    if (!r.package_name) continue;
+    const id = pkgNameToId[r.package_name];
+    if (!id) continue;
+    if (!index[id]) index[id] = { ok: true, issues: [] };
+    if (!r.ok) {
+      index[id].ok = false;
+      index[id].issues.push(...(r.issues || []));
+    }
+  }
+  return index;
+}
+
+function applyVerifyStatus(cy, spore, results) {
+  const index = buildVerifyIndex(spore, results);
+  cy.nodes('[nodeType="package"]').forEach(node => {
+    const id = node.id();
+    if (index[id] === undefined) return;
+    node.data('status', index[id].ok ? 'pass' : 'fail');
+  });
+}
+
+// ── flow highlight ────────────────────────────────────────────────────────────
+
+function applyFlowHighlight(cy, flow, spore) {
+  clearFlowHighlight(cy);
+  cy.elements().addClass('flow-dim');
+
+  const stepIds = (flow.steps || []).map(s => {
+    if (s.package === spore.core.name) return 'core';
+    return 'pkg-' + s.package;
+  });
+
+  stepIds.forEach((id, i) => {
+    const node = cy.getElementById(id);
+    node.removeClass('flow-dim').addClass('flow-active');
+    node.data('flowStep', i + 1);
+    if (i > 0) {
+      const prev = stepIds[i - 1];
+      cy.edges(`[source="${prev}"][target="${id}"],[source="${id}"][target="${prev}"]`)
+        .removeClass('flow-dim').addClass('flow-edge');
+    }
+  });
+}
+
+function clearFlowHighlight(cy) {
+  cy.nodes('.flow-active').removeData('flowStep');
+  cy.elements().removeClass('flow-dim flow-active flow-edge');
+}
+
+function populateFlows(spore) {
+  const select = document.getElementById('flow-select');
+  const flows = spore.flows || [];
+  select.style.display = flows.length ? 'inline-block' : 'none';
+  flows.forEach(f => {
+    const opt = document.createElement('option');
+    opt.value = f.name;
+    opt.textContent = f.name;
+    select.appendChild(opt);
+  });
+}
+
+// ── cytoscape style ───────────────────────────────────────────────────────────
+
+function buildStyle() {
+  return [
+    {
+      selector: 'node[nodeType="app"]',
+      style: {
+        'background-color': '#f8fafc', 'background-opacity': 0.5,
+        'border-color': '#cbd5e1', 'border-width': 1, 'border-style': 'dashed',
+        'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center',
+        'text-margin-y': -10, 'font-size': 12, 'font-weight': 'bold',
+        'font-family': 'SF Mono, Fira Code, Cascadia Code, monospace',
+        'color': '#94a3b8', 'padding': '32px',
+      },
+    },
+    {
+      selector: 'node[nodeType="package"]',
+      style: {
+        'shape': 'round-rectangle', 'background-color': '#ffffff',
+        'border-width': 1.5, 'border-color': '#94a3b8',
+        'label': '',
+        'width': PKG_W, 'height': node => pkgNodeHeight(node.data('files')),
+        'shadow-blur': 6, 'shadow-color': '#64748b',
+        'shadow-offset-x': 0, 'shadow-offset-y': 2, 'shadow-opacity': 0.3,
+      },
+    },
+    {
+      selector: 'node[nodeType="goroutine"]',
+      style: {
+        'shape': 'hexagon', 'background-color': '#ffffff', 'border-color': '#94a3b8', 'border-width': 1.5,
+        'label': 'data(label)', 'text-valign': 'center', 'font-size': 11,
+        'font-family': 'SF Mono, Fira Code, Cascadia Code, monospace',
+        'color': '#334155', 'width': 125, 'height': 54,
+        'shadow-blur': 4, 'shadow-color': '#94a3b8', 'shadow-offset-x': 0, 'shadow-offset-y': 2, 'shadow-opacity': 0.2,
+      },
+    },
+    {
+      selector: 'node[nodeType="internal-channel"]',
+      style: {
+        'shape': 'diamond', 'background-color': '#ffffff', 'border-color': '#94a3b8',
+        'border-width': 1.5,
+        'label': 'data(label)', 'text-valign': 'center', 'font-size': 11,
+        'font-family': 'SF Mono, Fira Code, Cascadia Code, monospace',
+        'color': '#334155', 'width': 135, 'height': 64,
+      },
+    },
+    {
+      selector: 'node[nodeType="external-channel"]',
+      style: {
+        'shape': 'diamond', 'background-color': '#ffffff', 'border-color': '#94a3b8',
+        'border-width': 1.5,
+        'label': 'data(label)', 'text-valign': 'center', 'font-size': 11,
+        'font-family': 'SF Mono, Fira Code, Cascadia Code, monospace',
+        'color': '#334155', 'width': 135, 'height': 64,
+      },
+    },
+    // ── error termination marker ──────────────────────────────────────────────
+    { selector: 'node.terminates-at', style: { 'border-style': 'double', 'border-width': 4 } },
+    // ── edges ─────────────────────────────────────────────────────────────────
+    {
+      selector: 'edge',
+      style: {
+        'width': 1.5, 'line-color': '#cbd5e1', 'target-arrow-color': '#cbd5e1',
+        'target-arrow-shape': 'triangle', 'curve-style': 'bezier',
+        'font-size': 10, 'color': '#94a3b8',
+        'text-background-opacity': 1, 'text-background-color': '#ffffff',
+        'text-background-padding': '2px', 'text-rotation': 'autorotate',
+      },
+    },
+    { selector: 'edge[edgeType="imports"]', style: { 'line-color': '#94a3b8', 'line-style': 'solid', 'width': 2.5, 'opacity': 0.5, 'target-arrow-shape': 'none' } },
+    { selector: 'edge[edgeType="subpackage"]', style: { 'line-color': '#94a3b8', 'line-style': 'solid', 'width': 2.5, 'opacity': 0.5, 'target-arrow-shape': 'none' } },
+    { selector: 'edge[edgeType="starts"]',  style: { 'line-color': '#059669', 'target-arrow-color': '#059669', 'width': 2, 'label': 'starts',   'color': '#059669' } },
+    { selector: 'edge[edgeType="stops"]',   style: { 'line-color': '#dc2626', 'target-arrow-color': '#dc2626', 'line-style': 'dashed', 'label': 'stops', 'color': '#dc2626' } },
+    { selector: 'edge[edgeType="sends"]',   style: { 'line-color': '#9333ea', 'target-arrow-color': '#9333ea', 'width': 2, 'label': 'sends',    'color': '#9333ea' } },
+    { selector: 'edge[edgeType="receives"]',style: { 'line-color': '#9333ea', 'target-arrow-color': '#9333ea', 'line-style': 'dashed', 'width': 2, 'label': 'receives', 'color': '#9333ea' } },
+    { selector: 'edge[edgeType="external"]',style: { 'line-color': '#ea580c', 'target-arrow-color': '#ea580c', 'line-style': 'dashed', 'opacity': 0.6 } },
+    // ── flow highlight ────────────────────────────────────────────────────────
+    { selector: 'node.flow-dim, edge.flow-dim',  style: { 'opacity': 0.15 } },
+    { selector: 'node.flow-active', style: { 'border-color': '#f59e0b', 'border-width': 3, 'background-color': '#fffbeb' } },
+    { selector: 'edge.flow-edge',   style: { 'line-color': '#f59e0b', 'target-arrow-color': '#f59e0b', 'width': 3, 'opacity': 1 } },
+    // ── selection ─────────────────────────────────────────────────────────────
+    { selector: 'node:selected', style: { 'border-color': '#4f7ef8', 'border-width': 3 } },
+    { selector: 'edge:selected', style: { 'width': 3, 'opacity': 1 } },
+  ];
+}
+
+// ── detail panel ──────────────────────────────────────────────────────────────
+
+function showAppDetail(spore, verifyResults) {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const badge = (cls, txt) => `<span class="badge ${cls}">${esc(txt)}</span>`;
+  const index = buildVerifyIndex(spore, verifyResults);
+
+  let html = `<h3 class="detail-name">${esc(spore.app)}</h3>`;
+  html += badge('lang-badge', spore.language);
+
+  // overall verification summary
+  if (verifyResults && verifyResults.length) {
+    const allPass = Object.values(index).every(v => v.ok);
+    const failCount = Object.values(index).filter(v => !v.ok).length;
+    html += allPass
+      ? `<div class="verify-banner pass">✓ all checks passing</div>`
+      : `<div class="verify-banner fail">✗ ${failCount} package(s) failing</div>`;
+  }
+
+  if (spore.description) html += `<p class="detail-desc">${esc(spore.description.trim())}</p>`;
+
+  const eh = spore.error_handling;
+  if (eh && (eh.terminates_at || eh.strategy)) {
+    html += `<div class="detail-section"><div class="detail-label">error handling</div>`;
+    if (eh.terminates_at) html += `<div class="detail-file-role">exits at: <span class="mono">${esc(eh.terminates_at)}</span> <span class="badge kind-entry">⊗</span></div>`;
+    if (eh.strategy) html += `<p class="detail-desc">${esc(eh.strategy.trim())}</p>`;
+    html += '</div>';
+  }
+
+  if (spore.flows && spore.flows.length) {
+    html += `<div class="detail-section"><div class="detail-label">flows</div><ul class="detail-list">`;
+    for (const f of spore.flows) {
+      html += `<li><span class="mono">${esc(f.name)}</span>`;
+      if (f.trigger) html += `<div class="detail-file-role">${esc(f.trigger)}</div>`;
+      html += '</li>';
+    }
+    html += '</ul></div>';
+  }
+
+  document.getElementById('detail-content').innerHTML = html;
+}
+
+function showFlowDetail(flow) {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let html = `<h3 class="detail-name">${esc(flow.name)}</h3>`;
+  if (flow.trigger) {
+    html += `<div class="detail-section"><div class="detail-label">trigger</div>`;
+    html += `<div class="mono detail-sig">${esc(flow.trigger)}</div></div>`;
+  }
+  if (flow.steps && flow.steps.length) {
+    html += `<div class="detail-section"><div class="detail-label">steps</div><ol class="flow-steps">`;
+    for (const [i, step] of flow.steps.entries()) {
+      html += `<li class="flow-step-item">
+        <span class="flow-step-num">${i + 1}</span>
+        <div class="flow-step-body">
+          <div class="flow-step-pkg">${esc(step.package)}</div>
+          <div class="flow-step-action">${esc(step.action)}</div>
+        </div>
+      </li>`;
+    }
+    html += `</ol></div>`;
+  }
+  if (flow.outcome) {
+    html += `<div class="detail-section"><div class="detail-label">outcome</div>`;
+    html += `<p class="detail-desc">${esc(flow.outcome.trim())}</p></div>`;
+  }
+  document.getElementById('detail-content').innerHTML = html;
+}
+
+function showNodeDetail(d, verifyResults, spore) {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const badge = (cls, txt) => `<span class="badge ${cls}">${esc(txt)}</span>`;
+  const index = buildVerifyIndex(spore, verifyResults);
+
+  let html = `<h3 class="detail-name">${esc(d.label)}</h3>`;
+
+  if (d.nodeType === 'package') {
+    if (d.kind) html += badge('kind-' + d.kind, d.kind);
+    if (d.goPath) html += ` <span class="detail-path">${esc(d.goPath)}</span>`;
+
+    const status = index[d.id];
+    if (status !== undefined) {
+      html += status.ok
+        ? `<div class="verify-banner pass">✓ all checks passing</div>`
+        : `<div class="verify-banner fail">✗ ${status.issues.length} issue(s)</div>`;
+      if (!status.ok && status.issues.length) {
+        html += '<ul class="detail-issues">';
+        for (const iss of status.issues) html += `<li>${esc(iss)}</li>`;
+        html += '</ul>';
+      }
+    }
+
+    if (d.description) html += `<p class="detail-desc">${esc(d.description.trim())}</p>`;
+
+    if (d.files && d.files.length) {
+      html += `<div class="detail-section"><div class="detail-label">files</div><ul class="detail-list">`;
+      for (const f of d.files) {
+        html += `<li><span class="mono">${esc(f.name)}</span>`;
+        if (f.role) html += `<div class="detail-file-role">${esc(f.role)}</div>`;
+        html += '</li>';
+      }
+      html += '</ul></div>';
+    }
+
+    if (d.imports && d.imports.length) {
+      html += `<div class="detail-section"><div class="detail-label">imports</div><div class="detail-badges">`;
+      html += d.imports.map(i => badge('import-badge', i)).join(' ');
+      html += '</div></div>';
+    }
+
+    const pkgName = d.id === 'core' ? spore.core.name : d.label;
+    const importedBy = [
+      { name: spore.core.name, imports: spore.core.imports || [] },
+      ...(spore.packages || []).map(p => ({ name: p.name, imports: p.imports || [] })),
+    ].filter(p => p.imports.includes(pkgName)).map(p => p.name);
+    if (importedBy.length) {
+      html += `<div class="detail-section"><div class="detail-label">used by</div><div class="detail-badges">`;
+      html += importedBy.map(n => badge('import-badge', n)).join(' ');
+      html += '</div></div>';
+    }
+
+    if (d.exports && d.exports.length) {
+      html += `<div class="detail-section"><div class="detail-label">exports</div><ul class="detail-list">`;
+      for (const exp of d.exports) {
+        html += `<li>${badge('export-kind-' + exp.kind, exp.kind)} <span class="mono">${esc(exp.name)}</span>`;
+        if (exp.signature) html += `<div class="detail-sig">${esc(exp.signature)}</div>`;
+        if (exp.description) html += `<div class="detail-file-role">${esc(exp.description)}</div>`;
+        html += '</li>';
+      }
+      html += '</ul></div>';
+    }
+
+  } else if (d.nodeType === 'goroutine') {
+    if (d.startedBy) html += `<div class="detail-section"><span class="detail-label">started by</span> <span class="mono">${esc(d.startedBy)}</span></div>`;
+    if (d.stoppedBy) html += `<div class="detail-section"><span class="detail-label">stopped by</span> <span class="mono">${esc(d.stoppedBy)}</span></div>`;
+
+  } else if (d.nodeType === 'internal-channel') {
+    if (d.chType)    html += `<div class="detail-section"><span class="detail-label">type</span> <span class="mono">${esc(d.chType)}</span></div>`;
+    if (d.ownedBy)   html += `<div class="detail-section"><span class="detail-label">owned by</span> <span class="mono">${esc(d.ownedBy)}</span></div>`;
+    if (d.senders?.length)   html += `<div class="detail-section"><span class="detail-label">senders</span> ${d.senders.map(s => `<span class="mono">${esc(s)}</span>`).join(', ')}</div>`;
+    if (d.receivers?.length) html += `<div class="detail-section"><span class="detail-label">receivers</span> ${d.receivers.map(r => `<span class="mono">${esc(r)}</span>`).join(', ')}</div>`;
+    if (d.closedBy)  html += `<div class="detail-section"><span class="detail-label">closed by</span> <span class="mono">${esc(d.closedBy)}</span></div>`;
+
+  } else if (d.nodeType === 'external-channel') {
+    if (d.chType) html += ` ${badge('type-badge', d.chType)}`;
+    if (d.description) html += `<p class="detail-desc">${esc(d.description.trim())}</p>`;
+    if (d.commands?.length) {
+      html += `<div class="detail-section"><div class="detail-label">commands</div><ul class="detail-list">`;
+      for (const cmd of d.commands) {
+        html += `<li><span class="mono">${esc(cmd.usage || cmd.name)}</span>`;
+        if (cmd.description) html += `<div class="detail-file-role">${esc(cmd.description.trim())}</div>`;
+        html += '</li>';
+      }
+      html += '</ul></div>';
+    }
+    if (d.routes?.length) {
+      html += `<div class="detail-section"><div class="detail-label">routes</div><ul class="detail-list">`;
+      for (const rt of d.routes) {
+        html += `<li><span class="mono">${esc(rt.method)} ${esc(rt.path)}</span> → <span class="mono">${esc(rt.handler)}</span></li>`;
+      }
+      html += '</ul></div>';
+    }
+  }
+
+  document.getElementById('detail-content').innerHTML = html;
+}
+
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+function firstTwoSentences(text, maxLen = 240) {
+  const s = (text || '').trim().replace(/\s+/g, ' ');
+  let end = -1;
+  let count = 0;
+  for (let i = 0; i < s.length && i < maxLen; i++) {
+    if (/[.!?]/.test(s[i])) {
+      end = i;
+      if (++count === 2) break;
+    }
+  }
+  if (end > 0) return s.slice(0, end + 1);
+  return s.length > maxLen ? s.slice(0, maxLen).trimEnd() + '…' : s;
 }
 
 render().catch(err => {
-  document.getElementById('tree').textContent = 'Error loading spore: ' + err.message;
+  document.getElementById('cy').textContent = 'Error loading spore: ' + err.message;
 });

@@ -7,15 +7,8 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-type Result struct {
-	Zoom   int
-	Label  string
-	OK     bool
-	Issues []string
-}
-
 type Checker interface {
-	Run(s *spore.Spore, root string) []Result
+	Run(s *spore.Spore, root string) []spore.Result
 }
 
 func Run(checker Checker, s *spore.Spore, root string) bool {

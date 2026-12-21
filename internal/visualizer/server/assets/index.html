@@ -11,12 +11,45 @@
     <h1 id="app-name"></h1>
     <span id="app-lang" class="badge"></span>
     <p id="app-desc"></p>
+    <div id="toolbar">
+      <label class="toggle-label">
+        <input type="checkbox" id="toggle-shared-imports"> shared types
+      </label>
+      <select id="flow-select" style="display:none">
+        <option value="">— highlight flow —</option>
+      </select>
+    </div>
   </header>
-  <main id="tree"></main>
-  <section id="channels-section">
-    <h2>Channels</h2>
-    <div id="channels"></div>
-  </section>
+  <div id="canvas-wrap">
+    <div id="cy"></div>
+    <aside id="detail-panel">
+      <div id="detail-content"></div>
+    </aside>
+  </div>
+  <footer id="legend">
+    <div class="legend-item"><span class="legend-swatch entry"></span>entry</div>
+    <div class="legend-item"><span class="legend-swatch internal"></span>package</div>
+    <div class="legend-item"><span class="legend-swatch shared"></span>shared types</div>
+    <div class="legend-item">
+      <svg class="legend-shape" viewBox="0 0 18 16"><polygon points="9,1 17,5 17,11 9,15 1,11 1,5" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/></svg>goroutine
+    </div>
+    <div class="legend-item">
+      <svg class="legend-shape" viewBox="0 0 16 16"><polygon points="8,1 15,8 8,15 1,8" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/></svg>channel
+    </div>
+    <div class="legend-sep"></div>
+    <div class="legend-item"><span class="legend-stripe pass"></span>verified</div>
+    <div class="legend-item"><span class="legend-stripe fail"></span>failing</div>
+    <div class="legend-sep"></div>
+    <div class="legend-item legend-edge"><span class="legend-line starts"></span>starts</div>
+    <div class="legend-item legend-edge"><span class="legend-line sends"></span>sends / receives</div>
+    <div class="legend-sep"></div>
+    <div class="legend-item"><span class="legend-ind-gr">⬡</span>starts goroutine</div>
+    <div class="legend-item"><span class="legend-ind-ch">◈</span>channel participant</div>
+    <div class="legend-item"><span class="legend-ind-exp">↑N</span>N exports</div>
+  </footer>
+  <div id="tooltip"></div>
+  <script src="https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+  <script src="https://unpkg.com/cytoscape-node-html-label@1.2.2/dist/cytoscape-node-html-label.min.js"></script>
   <script src="/viz.js"></script>
 </body>
 </html>

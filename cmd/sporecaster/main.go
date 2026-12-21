@@ -8,6 +8,7 @@ import (
 
 	"github.com/DanielFasel/sporecaster/assets"
 	"github.com/DanielFasel/sporecaster/internal/loader"
+	"github.com/DanielFasel/sporecaster/internal/spore"
 	"github.com/DanielFasel/sporecaster/internal/verify"
 	golang "github.com/DanielFasel/sporecaster/internal/verify/golang"
 	"github.com/DanielFasel/sporecaster/internal/verify/rails"
@@ -53,10 +54,14 @@ func main() {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
+		var results []spore.Result
+		if checker, err := checkerFor(s.Language); err == nil {
+			results = checker.Run(s, ".")
+		}
 		addr := ":7171"
 		fmt.Printf("visualizing spore: %s\n", s.App)
 		fmt.Printf("serving at http://localhost%s\n", addr)
-		if err := visualizer.Serve(s, addr); err != nil {
+		if err := visualizer.Serve(s, results, addr); err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}

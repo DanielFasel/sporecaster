@@ -6,11 +6,11 @@ import (
 	"go/parser"
 	"go/token"
 
-	"github.com/DanielFasel/sporecaster/internal/verify"
+	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-func checkSpawnsGoroutines(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — spawns goroutines", OK: true}
+func checkSpawnsGoroutines(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — spawns goroutines", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
@@ -42,8 +42,8 @@ func checkSpawnsGoroutines(label, dir string) verify.Result {
 	return r
 }
 
-func checkMakesChannel(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — creates channel", OK: true}
+func checkMakesChannel(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — creates channel", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
@@ -83,8 +83,8 @@ func checkMakesChannel(label, dir string) verify.Result {
 	return r
 }
 
-func checkSendsToChannel(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — sends to channel", OK: true}
+func checkSendsToChannel(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — sends to channel", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
@@ -116,8 +116,8 @@ func checkSendsToChannel(label, dir string) verify.Result {
 	return r
 }
 
-func checkReceivesFromChannel(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — receives from channel", OK: true}
+func checkReceivesFromChannel(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — receives from channel", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
@@ -150,8 +150,8 @@ func checkReceivesFromChannel(label, dir string) verify.Result {
 	return r
 }
 
-func checkClosesChannel(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — closes channel", OK: true}
+func checkClosesChannel(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — closes channel", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)

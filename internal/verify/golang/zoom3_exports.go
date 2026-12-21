@@ -7,11 +7,10 @@ import (
 	"go/token"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
-	"github.com/DanielFasel/sporecaster/internal/verify"
 )
 
-func checkExports(label, dir string, declared []spore.Export) verify.Result {
-	r := verify.Result{Zoom: 3, Label: fmt.Sprintf("%s — %d exported symbol(s)", label, len(declared)), OK: true}
+func checkExports(label, dir string, declared []spore.Export) spore.Result {
+	r := spore.Result{Zoom: 3, Label: fmt.Sprintf("%s — %d exported symbol(s)", label, len(declared)), OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)

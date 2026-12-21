@@ -10,11 +10,10 @@ import (
 	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
-	"github.com/DanielFasel/sporecaster/internal/verify"
 )
 
-func checkImports(label, dir string, knownPkgs map[string]string, declared []string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — import graph", OK: true}
+func checkImports(label, dir string, knownPkgs map[string]string, declared []string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — import graph", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, parser.ImportsOnly)
@@ -57,14 +56,14 @@ func checkImports(label, dir string, knownPkgs map[string]string, declared []str
 	return r
 }
 
-func checkCLICommands(label, dir string, channels []spore.ExternalChannel) []verify.Result {
-	var results []verify.Result
+func checkCLICommands(label, dir string, channels []spore.ExternalChannel) []spore.Result {
+	var results []spore.Result
 	for _, ch := range channels {
 		if ch.Type != "cli" {
 			continue
 		}
 		for _, cmd := range ch.Commands {
-			r := verify.Result{Zoom: 2, Label: fmt.Sprintf("%s — cli command: %s", label, cmd.Name), OK: true}
+			r := spore.Result{Zoom: 2, Label: fmt.Sprintf("%s — cli command: %s", label, cmd.Name), OK: true}
 			if !caseHandled(dir, cmd.Name) {
 				r.OK = false
 				r.Issues = append(r.Issues, fmt.Sprintf("no case %q found in switch", cmd.Name))
@@ -108,8 +107,8 @@ func caseHandled(dir, cmd string) bool {
 	return found
 }
 
-func checkNoOsExit(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — no os.Exit calls", OK: true}
+func checkNoOsExit(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — no os.Exit calls", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
@@ -146,8 +145,8 @@ func checkNoOsExit(label, dir string) verify.Result {
 	return r
 }
 
-func checkExportedSentinels(label, dir string) verify.Result {
-	r := verify.Result{Zoom: 2, Label: label + " — sentinel errors exported", OK: true}
+func checkExportedSentinels(label, dir string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: label + " — sentinel errors exported", OK: true}
 
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)

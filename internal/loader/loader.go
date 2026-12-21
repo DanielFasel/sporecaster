@@ -25,6 +25,7 @@ func Load(path string) (*spore.Spore, error) {
 		ExternalChannels []spore.ExternalChannel  `yaml:"external_channels"`
 		Goroutines       []spore.Goroutine        `yaml:"goroutines"`
 		InternalChannels []spore.InternalChannel  `yaml:"internal_channels"`
+		Flows            []spore.Flow             `yaml:"flows"`
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", path, err)
@@ -47,5 +48,6 @@ func Load(path string) (*spore.Spore, error) {
 		ExternalChannels: raw.ExternalChannels,
 		Goroutines:       raw.Goroutines,
 		InternalChannels: raw.InternalChannels,
+		Flows:            raw.Flows,
 	}, nil
 }
