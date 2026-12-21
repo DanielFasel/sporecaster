@@ -93,10 +93,10 @@ to make reasonable local decisions.
 
 This principle matters more than any specific list of fields. The template
 that accompanies this document shows one way to organize the ideas —
-packages, exports, routines, channels, error strategy — but the fields
+packages, exports, goroutines, channels, error strategy — but the fields
 themselves are not sacred. A project without goroutines has no use for a
-`routines` block. A library with no external surface has no use for
-`channels`. When you hit a case the current shape doesn't cover, add a
+`goroutines` block. A library with no external surface has no use for
+`external_channels`. When you hit a case the current shape doesn't cover, add a
 field; when a section goes consistently unused, remove it. The fields
 exist in service of the principle, not the other way around.
 

@@ -11,9 +11,6 @@ var AgentArchitect []byte
 //go:embed agents/base/builder.md
 var AgentBuilder []byte
 
-//go:embed agents/languages/golang/builder.md
-var AgentGolangBuilder []byte
-
 //go:embed agents/base/debugger.md
 var AgentDebugger []byte
 

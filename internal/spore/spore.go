@@ -46,16 +46,14 @@ type Export struct {
 }
 
 type Package struct {
-	Name         string   `yaml:"name"          json:"name"`
-	Parent       string   `yaml:"parent"        json:"parent"`
-	Kind         string   `yaml:"kind"          json:"kind"`
-	GoPath       string   `yaml:"go_path"       json:"go_path"`
-	Description  string   `yaml:"description"   json:"description"`
-	Files        []File   `yaml:"files"         json:"files"`
-	Imports      []string `yaml:"imports"       json:"imports"`
-	Exports      []Export `yaml:"exports"       json:"exports"`
-	DispatchesTo []string `yaml:"dispatches_to" json:"dispatches_to"`
-	Flow         []string `yaml:"flow"          json:"flow"`
+	Name        string   `yaml:"name"          json:"name"`
+	Parent      string   `yaml:"parent"        json:"parent"`
+	Kind        string   `yaml:"kind"          json:"kind"`
+	GoPath      string   `yaml:"go_path"       json:"go_path"`
+	Description string   `yaml:"description"   json:"description"`
+	Files       []File   `yaml:"files"         json:"files"`
+	Imports     []string `yaml:"imports"       json:"imports"`
+	Exports     []Export `yaml:"exports"       json:"exports"`
 }
 
 type ErrorHandling struct {

@@ -134,14 +134,17 @@ The checker verifies names, kinds, signatures, fields, and method signatures in
 both directions. A symbol in code but absent from the spec is a failure, and
 vice versa.
 
-To document that a struct satisfies an interface, add an `implements` field:
+To declare that a struct satisfies an interface, add an `implements` field:
 
 ```yaml
 - name: Checker
   kind: struct
   implements:
-    - verify.Checker    # documents the compile-time var _ verify.Checker = Checker{} assertion
+    - verify.Checker    # requires var _ verify.Checker = Checker{} in the package
 ```
+
+The checker verifies that the compile-time assertion is present, so the
+compiler then guarantees the interface is satisfied.
 
 ### Error handling
 
@@ -156,49 +159,6 @@ error_handling:
 
 The checker enforces `terminates_at` (no `os.Exit` outside that package) and
 `sentinels_are_exported` (any `var Err... = errors.New(...)` must be exported).
-
-### dispatches_to — runtime-only dependencies
-
-Some packages call methods on an interface implemented by another package,
-without importing it directly. The wiring happens in `main`. Use
-`dispatches_to` to document this runtime relationship — the checker doesn't
-enforce it, but it makes the architectural link visible in the spec:
-
-```yaml
-- name: verify
-  kind: internal
-  imports:
-    - spore               # compile-time: verify imports spore directly
-  dispatches_to:
-    - verify/golang       # runtime-only: verify holds a Checker interface;
-    - verify/rails        # main wires the concrete implementation. verify
-                          # does NOT import these packages.
-```
-
-`imports` is enforced by the compiler and the checker. `dispatches_to` is
-documentation only — it records an architectural link the compiler cannot see.
-
-### flow — cross-package call sequences
-
-When the collaboration between packages is non-obvious, add a `flow` block
-to describe the sequence of calls at the package-boundary level. Omit for
-trivial flow; include when a new contributor would struggle to trace the path
-through the spec alone:
-
-```yaml
-- name: verify
-  flow:
-    - main reads the spec path from CLI args
-    - main calls loader.Load to parse the spec
-    - main selects the Checker for the declared language
-    - main calls verify.Run with the Checker and parsed spec
-    - verify.Run invokes Checker.Run and aggregates the results
-```
-
-Describe package-boundary steps only. Do not describe internal algorithms —
-that belongs in the code.
-
----
 
 ## Goroutines
 
@@ -330,5 +290,6 @@ user-visible detail belong in the document.
 - **Intent and behaviour** — why a package exists, what a feature does for
   the user, edge cases and decisions belong in `architecture.md`.
 
-If a detail would look the same across two independent implementations of the
-same spec, it does not belong in the spec.
+The test for everything else is the one in `about_spore.md`: if a reviewer
+would notice the detail changing silently between two regenerations, it belongs
+in the spec; if not, it belongs in the code.

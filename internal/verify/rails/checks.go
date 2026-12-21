@@ -4,8 +4,15 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
+// Checker is the placeholder for Rails support. It checks nothing yet, so it
+// reports one failing result rather than letting verify claim success.
 type Checker struct{}
 
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
-	return nil
+	return []spore.Result{{
+		Zoom:   1,
+		Label:  "rails — structural checks not implemented",
+		OK:     false,
+		Issues: []string{"verify/rails has no checks yet: nothing about the code was verified"},
+	}}
 }

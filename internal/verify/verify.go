@@ -93,7 +93,7 @@ func zoomDescription(z int) string {
 	case 1:
 		return "Checking that all declared package directories exist, declared files are present, parent references resolve, and Go package declarations match the spec."
 	case 2:
-		return "Checking that the import graph matches the spec, CLI commands are handled, os.Exit is restricted to the declared package, and sentinel errors are exported."
+		return "Checking that the import graph matches the spec, CLI commands are handled, os.Exit is restricted to the declared package, sentinel errors are exported, and declared goroutines and channels are started, used and closed where the spec says."
 	case 3:
 		return "Checking that exported symbols exist with the correct kind, signatures match, struct fields match, interface methods match, and var/const types match."
 	default:

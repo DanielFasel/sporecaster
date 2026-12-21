@@ -37,7 +37,7 @@ Run `sporecaster verify` after each batch. Fix Zoom 1 failures before moving on.
 For each package:
 
 - Read its import statements. List the internal ones under `imports` in the spec entry. Do not list stdlib or third-party imports — only the internal packages this project owns.
-- If the project has a CLI, add a `channels` entry of `type: cli` and list each subcommand under `commands`.
+- If the project has a CLI, add an `external_channels` entry of `type: cli` and list each subcommand under `commands`.
 - Fill in `error_handling`: identify where `os.Exit` is called and what the error-propagation pattern is.
 
 Run `sporecaster verify` — Zoom 2 import and CLI checks should pass.

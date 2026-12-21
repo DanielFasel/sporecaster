@@ -148,7 +148,7 @@ In the same pass, add a sentence per package under *Components* in
 app the spore will not cover. Keep spore `description` fields to a line
 that identifies the package; the explanation lives in the document.
 
-That is all. No exports. No channels. No routines. A reader should glance
+That is all. No exports. No channels. No goroutines. A reader should glance
 at the file and say *"it is a thing that does X by having components A,
 B, and C."* If they can't, the skeleton is wrong and must be fixed before
 going further.
@@ -218,8 +218,8 @@ For the package in focus, fill in:
 
 - `exports` — types (struct fields, interface methods), functions
   (signatures + one-line descriptions), errors (sentinels and types)
-- `routines` if the package spawns goroutines
-- `workflow` if the package's internal coordination is non-obvious
+- `goroutines` and `internal_channels` entries if the package starts
+  long-running goroutines or owns channels that cross package boundaries
 - Any additions to cross-cutting sections (a new shared type that emerged,
   a new channel)
 - Acceptance criteria for the features this package serves, and a

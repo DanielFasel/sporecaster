@@ -2,104 +2,54 @@
 
 ## First loop
 `sporecaster verify` — load spore.yaml, run Go structural checks, print a pass/fail report.
-`sporecaster inspect` — serve a local web UI visualising packages, imports, exports, and channels.
 
 ## Completed
 
-### Spec
-- All packages declared with names, kinds, descriptions, imports, exports
-- `error_handling` section (terminates_at, sentinels_are_exported)
-- `channels` section with CLI commands (verify, init, inspect)
-- `visualizer` and `visualizer/server` sub-package added and specified
+### Verify
+- Zoom 0 — intent: the intent document has its sections, names every package as a component, and every command, route and flow names a documented feature (opt-in)
+- Zoom 1 — skeleton: package directories exist, declared files present, parent references resolve, Go package declarations correct
+- Zoom 2 — connections: import graph (declared vs actual, both directions), CLI commands handled in core, os.Exit only in `terminates_at`, sentinel errors exported, goroutines started/stopped and internal channels made/sent/received/closed where declared
+- Zoom 3 — exports: symbols by name and kind in both directions; func signatures; struct fields; interface methods; var/const types; `implements` assertions present
+- Rails: placeholder checker reports "not implemented" instead of passing
 
-### Verify checks
-- Zoom 1 — skeleton: package directories exist, declared files present, Go package declarations correct
-- Zoom 2 — connections: import graph (declared vs actual), CLI commands handled in main, os.Exit only in main, sentinel errors exported
-- Zoom 3 — exports: exported symbols match spec by name and kind (struct / interface / func); struct fields verified by name and type; func signatures verified (params + return types); interface methods verified by name and signature — both directions (missing and undeclared)
+### Spec model
+- Packages, core, exports (func, struct, interface, var, const), error handling, external channels (commands, routes), goroutines, internal channels, flows
+- `feature:` on commands, routes and flows; top-level field naming the intent document
 
-### Spec
-- All packages declared with names, kinds, descriptions, imports, exports
-- `error_handling` section (terminates_at, sentinels_are_exported)
-- `channels` section with CLI commands (verify, init, inspect)
-- `visualizer` and `visualizer/server` sub-package added and specified
-- All struct exports annotated with fields (name + type)
-- All func exports annotated with signatures
-- All interface exports annotated with methods and their signatures
-- `Field`, `Method` types added to spore package to support spec completeness
+### Commands
+- `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing`
 
-### Visualiser (`sporecaster inspect`)
-- Package cards with kind badges, import badges, click-to-expand exports
-- Struct exports show fields (name + type) with left-border indent
-- Func exports show signature in monospace below the export name
-- Interface exports show methods with signatures (purple left-border indent)
-- Sub-packages nested inside parent cards
-- Channels section with commands and usage strings
-
-### Agents
-- Base: architect.md, builder.md, debugger.md (stubs)
-- Golang: architect.md, builder.md (stubs)
-
-### Living spec (architecture document)
-- `about_spore.md`: two halves of the spec (document wins on intent/behaviour, spore on shape), "Choosing where a fact lives" rule, architecture document format, flows split into document behaviour + spore mapping, "Keeping the document alive"
-- `architecture: <path>` top-level spore field; `feature:` on commands, routes and flows
-- `verify/architecture` package: zoom 0 (intent) checks — sections, feature ids, every package named under Components, every entry point and flow tied to a declared feature; skips fenced code and HTML comments; unit tests
-- `verify.Combine` runs the architecture checker alongside the language checker
-- `init` writes `architecture.md` and `agents/reviewer.md`
-- New reviewer agent; architect (new Zoom 0), builder, debugger, convert updated
-- Sporecaster's own `architecture.md`
+### Agents and docs
+- Architect, builder, debugger, reviewer, convert; Go field reference; method document; templates for spore.yaml and the intent document
+- Sporecaster's own spec: spore.yaml and the intent document
 
 ---
 
-## Next loops
+## Next
 
-### Loop 2 — goroutines and channels
-- Add `routines:` section to spore.yaml per package (name, trigger, owns channel)
-- Add `channels:` per package (name, type, direction) — distinct from top-level CLI/HTTP channels
-- Zoom 2 check: verify goroutine spawns and channel declarations exist in code
-- Visualiser: show routines and channels on package cards
-- Implement concurrent check execution in `verify/golang`
+### Tests
+- Fixture-based tests for the Go checker (zoom 1–3): a small `testdata/` project that passes, plus broken copies for each check
+- Feature → test link: verify that every feature id is referenced by at least one test
 
-### Loop 3 — tests
-- Add `tests:` section to spore.yaml per package (kind: unit/integration, covers: [...])
-- Zoom check: verify `_test.go` files exist for packages that declare tests
-- Verify test function names match declared coverage targets
-- Visualiser: show test coverage status on package cards
+### Flows
+- Check that a flow's step packages exist and that its package sequence is consistent with the import graph
+- Generate integration test stubs from flows
 
-### Loop 4 — user flows
-- Add `flows:` section to spore.yaml (name, steps: actor + action)
-- Steps reference packages by name, making flows machine-verifiable
-- Zoom check: trace that the actors named in each step are wired correctly (complements import graph)
-- Scaffolding: generate integration test skeletons from declared flows
-- Visualiser: flow diagram tab showing step sequences
+### HTTP and web
+- Verify that declared routes have handlers wired to the declared handler package
+- Visualiser: route table; show features from the intent document
 
-### Loop 5 — agent system
-- **Coder agent**: takes a package spec (name, description, exports, imports) and implements it
-- **Checker agent**: runs `sporecaster verify` after coder acts, feeds failures back in a loop
-- **Debugger agent**: reads a FAIL report, traces the call stack through the spec, identifies responsible package
-- **Architect agent**: rewrite to be zoom-aware — operates at the right abstraction level per session
-- **Test writer agent**: generates `_test.go` stubs from declared exports and flows
-
-### Loop 6 — HTTP channel and web scale
-- Extend `channels:` to support `type: http` with `routes:` (method, path, handler package)
-- `type: websocket` channel for real-time
-- Frontend components as packages with props/emits as exports
-- Zoom check: verify route handlers exist and are wired to the declared handler package
-- Visualiser: route table view for HTTP channels
+### Rails
+- Real checks for Rails conventions: routes, models and associations, service objects
 
 ---
 
-## Known gaps (not yet in any loop)
+## Known gaps
 
-- Flows are not checked against the import graph (about_spore.md used to say they were; it now says this is planned)
-- Feature → test link not checked: the convention is a `feature: <id>` comment in the test, but verify does not look for it yet
-- Visualiser does not show features or the architecture document
-- Spore `description` fields in this repo still carry long explanations that now also live in architecture.md — trim them to a line each (the one-home rule)
-
-- Exported `var`/`const` not covered by Zoom 3 (sentinel errors will surface here)
-- External dependencies (`gopkg.in/yaml.v3` etc.) not declared in spec
-- `verify/rails` — interface satisfied, no checks implemented
-- Interface satisfaction not structurally verified (e.g. `verify/golang.Checker` implements `verify.Checker`)
-- `sporecaster init` command not implemented
+- External dependencies (`gopkg.in/yaml.v3` etc.) not declared in the spec
+- `verify <path>` reads the spore at path but always checks the code in the current directory
+- `inspect` loads Cytoscape from unpkg.com, so it does not work offline
+- Spore `description` fields in this repo repeat explanations that live in the intent document — trim to a line each
 
 ## Deferred
-- `visualizer` HTTP server goroutine — currently blocks in `http.ListenAndServe`; needs graceful shutdown and a server goroutine declaration in the spec once Loop 2 lands
+- `visualizer` HTTP server goroutine — blocks in `http.ListenAndServe`; needs graceful shutdown and a goroutine declaration in the spec

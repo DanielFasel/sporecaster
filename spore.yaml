@@ -1,10 +1,8 @@
 app: sporecaster
 description: >
-  Sporecast is a spec-driven development tool for AI-assisted codebases. It lets
-  you describe the intended architecture of a project in a spore.yaml file and then
-  verify that the actual code matches what the spec says. It also ships agent markdown
-  files and project templates that AI agents use as primary context when working inside
-  a Sporecast-managed project.
+  Sporecaster is a spec-driven development tool for AI-assisted codebases. It
+  verifies that a project's code still matches its spec, and ships the templates
+  and agent instructions that make the spec the first thing every agent reads.
 language: golang
 go_layout: internal             # packages (other than core) live under internal/
 architecture: architecture.md   # intent half of the spec; enables zoom 0 checks
@@ -15,9 +13,8 @@ error_handling:
     All packages return errors to their callers, wrapping with %w to preserve the
     chain. main converts any returned error into a message on stderr and exits with
     code 1. The one exception is verify: individual check failures are represented
-    as data (Result.Passed = false, with a descriptive message) rather than errors.
-    verify.Run returns an error only for setup failures — unknown language, nil
-    Checker — not for checks that fail.
+    as data (Result.OK = false, with issues) rather than errors, and verify.Run
+    reports overall success as a bool.
   sentinels_are_exported: true
 
 core:
@@ -71,8 +68,6 @@ packages:
         role: Language-independent architecture document starter template
       - name: agents/languages/golang/go_reference.md
         role: Go project structure and spore.yaml field reference for golang projects
-      - name: agents/languages/golang/builder.md
-        role: Go-specific builder instructions (placeholder)
       - name: templates/golang/spore.yaml
         role: Golang project starter template
     imports: []
@@ -84,9 +79,6 @@ packages:
         kind: var
         type: "[]byte"
       - name: AgentBuilder
-        kind: var
-        type: "[]byte"
-      - name: AgentGolangBuilder
         kind: var
         type: "[]byte"
       - name: AgentDebugger
@@ -159,8 +151,6 @@ packages:
           - { name: Files,        type: "[]File" }
           - { name: Imports,      type: "[]string" }
           - { name: Exports,      type: "[]Export" }
-          - { name: DispatchesTo, type: "[]string" }
-          - { name: Flow,         type: "[]string" }
       - name: Field
         kind: struct
         fields:
@@ -276,14 +266,12 @@ packages:
     kind: internal
     description: >
       Defines the Checker interface — the extension point that lets new language
-      checkers be added without changing this package. Also owns the Result and Report
-      types, orchestrates a verification run by calling the Checker wired in by main,
-      aggregates results into a Report, and prints the report to the terminal.
-      Individual check logic lives in the language packages; this package owns the
-      contract and the output.
+      checkers be added without changing this package. Runs a Checker, groups the
+      results by zoom level, and prints the report. Individual check logic lives in
+      the checker packages; this package owns the contract and the output.
     files:
       - name: verify.go
-        role: Checker interface, Result and Report types, orchestration, terminal output
+        role: Checker interface, Combine, orchestration, terminal output
     imports:
       - spore
     exports:
@@ -356,10 +344,9 @@ packages:
     parent: verify
     kind: internal
     description: >
-      Rails-specific implementation of verify.Checker. Placeholder for now — the
-      interface is satisfied but no checks are implemented yet. Will grow to cover
-      Rails conventions (models, controllers, services, routes) as that language target
-      is developed.
+      Rails-specific implementation of verify.Checker. Placeholder for now: it reports
+      a single failing result saying the checks are not implemented, so verify never
+      claims success for a Rails project.
     files:
       - name: checks.go
         role: Checker stub, Rails-specific zoom checks (placeholder)
@@ -483,5 +470,5 @@ external_channels:
         description: >
           Launch a local web visualizer for the spore at the given path. Serves an
           interactive view of packages, their connections, and current verification
-          status. Deferred.
+          status.
         feature: inspect-project

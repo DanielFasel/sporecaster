@@ -120,7 +120,7 @@ internal_channels: []
 # - name: verify-project
 #   trigger: "myapp verify [path]"
 #   steps:
-#     - package: my-app (core)
+#     - package: my-app
 #       action: parses path argument, defaults to ./spore.yaml
 #     - package: loader
 #       action: reads and parses spec file
