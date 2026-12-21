@@ -10,6 +10,7 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/loader"
 	"github.com/DanielFasel/sporecaster/internal/spore"
 	"github.com/DanielFasel/sporecaster/internal/verify"
+	"github.com/DanielFasel/sporecaster/internal/verify/architecture"
 	golang "github.com/DanielFasel/sporecaster/internal/verify/golang"
 	"github.com/DanielFasel/sporecaster/internal/verify/rails"
 	"github.com/DanielFasel/sporecaster/internal/visualizer"
@@ -123,10 +124,12 @@ func runInit(mode, language, root string) error {
 		data []byte
 	}{
 		{filepath.Join(root, "spore.yaml"), tmpl},
+		{filepath.Join(root, "architecture.md"), assets.TemplateArchitecture},
 		{filepath.Join(root, "about_spore.md"), assets.AboutSpore},
 		{filepath.Join(root, "agents", "architect.md"), assets.AgentArchitect},
 		{filepath.Join(root, "agents", "builder.md"), assets.AgentBuilder},
 		{filepath.Join(root, "agents", "debugger.md"), assets.AgentDebugger},
+		{filepath.Join(root, "agents", "reviewer.md"), assets.AgentReviewer},
 	}
 
 	if ref := languageReference(language); ref != nil {
@@ -155,7 +158,7 @@ func runInit(mode, language, root string) error {
 	fmt.Println()
 	if mode == "new" {
 		fmt.Println("project initialized.")
-		fmt.Println("edit spore.yaml to define your architecture, then run `sporecaster verify`.")
+		fmt.Println("describe the app in architecture.md, define its shape in spore.yaml, then run `sporecaster verify`.")
 	} else {
 		fmt.Println("sporecaster added to existing project.")
 		fmt.Println("open agents/convert.md for next steps, then run `sporecaster verify`.")
@@ -194,6 +197,7 @@ func progressContent(mode string) string {
 		"- [ ] Declare import relationships — Zoom 2 import checks pass\n" +
 		"- [ ] Declare CLI commands in channels — Zoom 2 CLI checks pass\n" +
 		"- [ ] Declare exports (functions, structs, interfaces) — Zoom 3 passes\n" +
+		"- [ ] Write architecture.md: intent, components, features; link commands, routes and flows to features — Zoom 0 passes\n" +
 		"- [ ] `sporecaster verify` passes clean at all zoom levels\n" +
 		"- [ ] Delete `agents/convert.md` — conversion complete\n"
 }
@@ -222,15 +226,20 @@ func isSupported(lang string) bool {
 	return false
 }
 
+// checkerFor returns the language checker for language combined with the
+// architecture checker, which is language-independent and reports nothing
+// unless the spore names an architecture document.
 func checkerFor(language string) (verify.Checker, error) {
+	var lang verify.Checker
 	switch language {
 	case "golang":
-		return golang.Checker{}, nil
+		lang = golang.Checker{}
 	case "rails":
-		return rails.Checker{}, nil
+		lang = rails.Checker{}
 	default:
 		return nil, fmt.Errorf("unsupported language: %s", language)
 	}
+	return verify.Combine(architecture.Checker{}, lang), nil
 }
 
 func printUsage() {

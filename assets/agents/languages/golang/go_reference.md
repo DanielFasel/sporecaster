@@ -275,6 +275,49 @@ external_channels:
 The checker verifies that each CLI command named here has a corresponding
 `case` clause in a switch statement in the core package.
 
+When `architecture` is set, every command and route also carries
+`feature: <id>`, naming the feature in `architecture.md` that it serves.
+Zoom 0 fails for any entry point without one.
+
+---
+
+## The architecture document (`architecture`)
+
+```yaml
+architecture: architecture.md   # path relative to the project root
+```
+
+Names the intent half of the spec. When set, `sporecaster verify` adds a
+zoom 0 ("intent") level that checks the document has `## Intent`,
+`## Components` and `## Features` sections, that every package and the
+core are named in backticks under *Components*, that feature headings read
+`### <id>: <title>` with unique ids, and that every command, route and
+flow names a declared feature. When omitted, zoom 0 is skipped.
+
+The checks are language-independent: the same document format works for a
+Go spore and a Rails spore.
+
+## Flows (`flows`)
+
+The checkable half of a feature's flow. The behaviour lives under the
+feature in `architecture.md`:
+
+```yaml
+flows:
+  - name: verify-project
+    feature: verify-project      # required when architecture is set
+    trigger: "myapp verify [path]"
+    steps:                       # optional: omit when the sequence proves nothing
+      - package: my-app
+        action: parse path argument
+      - package: loader
+        action: read and parse spec file
+    outcome: exits 0 if all checks pass, exits 1 on any failure
+```
+
+Keep `action` lines to what crosses the package boundary. Edge cases and
+user-visible detail belong in the document.
+
 ---
 
 ## What spore.yaml deliberately does not capture
@@ -284,6 +327,8 @@ The checker verifies that each CLI command named here has a corresponding
 - **Exact error messages** — wording belongs in the code.
 - **Third-party dependencies** — only internal package relationships are declared.
 - **Test files** — test coverage is a planned future zoom level.
+- **Intent and behaviour** — why a package exists, what a feature does for
+  the user, edge cases and decisions belong in `architecture.md`.
 
 If a detail would look the same across two independent implementations of the
 same spec, it does not belong in the spec.

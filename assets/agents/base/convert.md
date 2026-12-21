@@ -53,12 +53,25 @@ For each package, one at a time:
 
 Run `sporecaster verify` after each package. Fix Zoom 3 failures before moving to the next package.
 
+### Zoom 0 — the architecture document
+
+Once Zoom 3 passes, write `architecture.md` from what you have learned. Set `architecture: architecture.md` in `spore.yaml` only when you start this step, so the earlier zoom levels are not blocked by it.
+
+- **Intent** — draft it from the README and the entry point, then ask the user to correct it. You can infer what the code does; only the user knows what it is *for*.
+- **Components** — one paragraph per area, naming every spore package in backticks.
+- **Features** — one `### <id>: <title>` heading per capability a user can reach. Add `feature: <id>` to every command, route and flow in `spore.yaml`.
+- **Decisions** — leave it empty rather than inventing reasons. Ask the user about anything that looks deliberate but unexplained.
+
+Describe the behaviour the code has today, not the behaviour it should have. Mark anything that looks like a bug as an open question for the user; do not write it into a feature as intended.
+
+Run `sporecaster verify` — Zoom 0 should pass.
+
 ## When you're done
 
 When `sporecaster verify` passes cleanly at all zoom levels:
 
 1. Update `progress.md` — mark the conversion complete.
 2. Delete this file (`agents/convert.md`).
-3. From this point on, use `agents/architect.md` for structural changes and `agents/builder.md` for implementation work.
+3. From this point on, use `agents/architect.md` for structural changes, `agents/builder.md` for implementation work, and `agents/reviewer.md` to review each change.
 
 The spec is now the source of truth. Any future change to the public API of any package should be made in `spore.yaml` first.

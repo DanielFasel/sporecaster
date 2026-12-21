@@ -3,6 +3,7 @@ description: >
   What this application does, in one or two sentences.
 language: golang
 go_layout: internal   # packages resolve to internal/<name> unless go_path overrides
+architecture: architecture.md   # the intent half of the spec; enables zoom 0 checks
 
 error_handling:
   terminates_at: main   # only this package may call os.Exit
@@ -73,6 +74,7 @@ packages: []
 #     - name: verify
 #       usage: "myapp verify [path]"
 #       description: Run checks against the spec at the given path
+#       feature: verify-project        # a feature id from architecture.md
 
 external_channels: []
 
@@ -109,9 +111,11 @@ internal_channels: []
 
 
 # ── Flows ──────────────────────────────────────────────────────────────────────
-# User-visible actions traced through the packages that handle them. Flows are
-# verifiable against the import graph and are the natural source for integration
-# tests — the test is the executable version of the flow.
+# The checkable half of a feature's flow: trigger, package sequence, outcome.
+# The behaviour itself (what the user sees, edge cases, acceptance criteria)
+# lives under the feature in architecture.md; `feature` links the two. Omit
+# `steps` where the framework decides the path and the sequence proves nothing.
+# Flows are the natural source for integration tests.
 #
 # - name: verify-project
 #   trigger: "myapp verify [path]"
@@ -123,5 +127,6 @@ internal_channels: []
 #     - package: verify
 #       action: runs checker, collects results, prints report
 #   outcome: exits 0 if all checks pass, exits 1 on any failure
+#   feature: verify-project
 
 flows: []

@@ -68,12 +68,14 @@ type Command struct {
 	Name        string `yaml:"name"        json:"name"`
 	Usage       string `yaml:"usage"       json:"usage"`
 	Description string `yaml:"description" json:"description"`
+	Feature     string `yaml:"feature"     json:"feature"`
 }
 
 type Route struct {
 	Method  string `yaml:"method"  json:"method"`
 	Path    string `yaml:"path"    json:"path"`
 	Handler string `yaml:"handler" json:"handler"`
+	Feature string `yaml:"feature" json:"feature"`
 }
 
 type ExternalChannel struct {
@@ -109,6 +111,7 @@ type Flow struct {
 	Trigger string     `yaml:"trigger" json:"trigger"`
 	Steps   []FlowStep `yaml:"steps"   json:"steps"`
 	Outcome string     `yaml:"outcome" json:"outcome"`
+	Feature string     `yaml:"feature" json:"feature"`
 }
 
 type Spore struct {
@@ -116,6 +119,7 @@ type Spore struct {
 	Description      string            `yaml:"description"       json:"description"`
 	Language         string            `yaml:"language"          json:"language"`
 	GoLayout         string            `yaml:"go_layout"         json:"go_layout"`
+	Architecture     string            `yaml:"architecture"      json:"architecture"`
 	ErrorHandling    ErrorHandling     `yaml:"error_handling"    json:"error_handling"`
 	Core             Core              `yaml:"core"              json:"core"`
 	Packages         []Package         `yaml:"packages"          json:"packages"`

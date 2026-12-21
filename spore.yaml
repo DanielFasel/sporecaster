@@ -7,6 +7,7 @@ description: >
   a Sporecast-managed project.
 language: golang
 go_layout: internal             # packages (other than core) live under internal/
+architecture: architecture.md   # intent half of the spec; enables zoom 0 checks
 
 error_handling:
   terminates_at: main           # The named package MAY call os.Exit; all others MUST NOT.
@@ -37,6 +38,7 @@ core:
     - loader
     - spore
     - verify
+    - verify/architecture
     - verify/golang
     - verify/rails
     - visualizer
@@ -63,6 +65,10 @@ packages:
         role: Debugger agent instructions
       - name: agents/base/convert.md
         role: Conversion guide for existing projects
+      - name: agents/base/reviewer.md
+        role: Reviewer agent instructions — what to check on every change, and why
+      - name: templates/architecture.md
+        role: Language-independent architecture document starter template
       - name: agents/languages/golang/go_reference.md
         role: Go project structure and spore.yaml field reference for golang projects
       - name: agents/languages/golang/builder.md
@@ -87,6 +93,12 @@ packages:
         kind: var
         type: "[]byte"
       - name: AgentConvert
+        kind: var
+        type: "[]byte"
+      - name: AgentReviewer
+        kind: var
+        type: "[]byte"
+      - name: TemplateArchitecture
         kind: var
         type: "[]byte"
       - name: TemplateGolang
@@ -182,12 +194,14 @@ packages:
           - { name: Name,        type: string }
           - { name: Usage,       type: string }
           - { name: Description, type: string }
+          - { name: Feature,     type: string }
       - name: Route
         kind: struct
         fields:
           - { name: Method,  type: string }
           - { name: Path,    type: string }
           - { name: Handler, type: string }
+          - { name: Feature, type: string }
       - name: ExternalChannel
         kind: struct
         fields:
@@ -223,6 +237,7 @@ packages:
           - { name: Trigger, type: string }
           - { name: Steps,   type: "[]FlowStep" }
           - { name: Outcome, type: string }
+          - { name: Feature, type: string }
       - name: Spore
         kind: struct
         fields:
@@ -230,6 +245,7 @@ packages:
           - { name: Description,      type: string }
           - { name: Language,         type: string }
           - { name: GoLayout,         type: string }
+          - { name: Architecture,     type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
           - { name: Core,             type: Core }
           - { name: Packages,         type: "[]Package" }
@@ -277,10 +293,32 @@ packages:
         methods:
           - name: Run
             signature: "(s *spore.Spore, root string) []spore.Result"
+      - name: Combine
+        kind: func
+        description: Returns a Checker that runs each checker in order and concatenates their results. main uses it to run a language checker alongside the architecture checker.
+        signature: "(checkers ...Checker) Checker"
       - name: Run
         kind: func
         description: Runs checker against s rooted at root, prints the grouped results to stdout, and returns true if all checks passed.
         signature: "(checker Checker, s *spore.Spore, root string) bool"
+
+  - name: verify/architecture
+    parent: verify
+    kind: internal
+    description: >
+      Language-independent implementation of verify.Checker for the architecture
+      document named in spore.architecture. Reports zoom 0 (intent). Does nothing
+      when the field is empty.
+    files:
+      - name: checker.go
+        role: "Checker struct and Run; zoom 0 checks: document present, required sections, feature ids, components cover every package, entry points and flows name documented features"
+      - name: document.go
+        role: Markdown parsing into sections, feature headings and inline code spans; skips fenced code and HTML comments
+    imports:
+      - spore
+    exports:
+      - name: Checker
+        kind: struct
 
   - name: verify/golang
     parent: verify
@@ -369,6 +407,7 @@ packages:
 
 flows:
   - name: verify-project
+    feature: verify-project
     trigger: "sporecaster verify [path]"
     steps:
       - package: sporecaster
@@ -382,6 +421,7 @@ flows:
     outcome: exits 0 if all checks pass, exits 1 on any failure
 
   - name: inspect-project
+    feature: inspect-project
     trigger: "sporecaster inspect [path]"
     steps:
       - package: sporecaster
@@ -397,22 +437,24 @@ flows:
     outcome: interactive architecture graph available at http://localhost:7171
 
   - name: init-new-project
+    feature: init-project
     trigger: "sporecaster init --new --language golang"
     steps:
       - package: sporecaster
         action: parse flags, validate language, select template
       - package: assets
-        action: provide embedded spore.yaml template, about_spore.md, and base agent markdown files
-    outcome: writes spore.yaml, about_spore.md, and agents/ to the current directory; exits 0
+        action: provide embedded spore.yaml and architecture.md templates, about_spore.md, and base agent markdown files
+    outcome: writes spore.yaml, architecture.md, about_spore.md, and agents/ to the current directory; exits 0
 
   - name: init-existing-project
+    feature: init-project
     trigger: "sporecaster init --existing --language golang"
     steps:
       - package: sporecaster
         action: parse flags, validate language, select template
       - package: assets
         action: provide embedded templates plus agents/convert.md with conversion instructions
-    outcome: writes spore.yaml, about_spore.md, agents/, and agents/convert.md; exits 0
+    outcome: writes spore.yaml, architecture.md, about_spore.md, agents/, and agents/convert.md; exits 0
 
 external_channels:
   - name: cli
@@ -427,16 +469,19 @@ external_channels:
           Verify the codebase in the current directory against the spore at the given
           path. Defaults to ./spore.yaml if path is omitted. Exits 0 on success, 1 on
           any check failure.
+        feature: verify-project
       - name: init
         usage: "sporecaster init --new|--existing --language <lang>"
         description: >
-          Scaffold or convert a project. --new writes spore.yaml, about_spore.md,
-          and the base agent files (architect, builder, debugger). --existing does
-          the same and also adds agents/convert.md with conversion instructions.
-          --language is required for both modes.
+          Scaffold or convert a project. --new writes spore.yaml, architecture.md,
+          about_spore.md, and the base agent files (architect, builder, debugger,
+          reviewer). --existing does the same and also adds agents/convert.md with
+          conversion instructions. --language is required for both modes.
+        feature: init-project
       - name: inspect
         usage: "sporecaster inspect [path]"
         description: >
           Launch a local web visualizer for the spore at the given path. Serves an
           interactive view of packages, their connections, and current verification
           status. Deferred.
+        feature: inspect-project

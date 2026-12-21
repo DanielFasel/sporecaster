@@ -39,6 +39,15 @@
 - Base: architect.md, builder.md, debugger.md (stubs)
 - Golang: architect.md, builder.md (stubs)
 
+### Living spec (architecture document)
+- `about_spore.md`: two halves of the spec (document wins on intent/behaviour, spore on shape), "Choosing where a fact lives" rule, architecture document format, flows split into document behaviour + spore mapping, "Keeping the document alive"
+- `architecture: <path>` top-level spore field; `feature:` on commands, routes and flows
+- `verify/architecture` package: zoom 0 (intent) checks — sections, feature ids, every package named under Components, every entry point and flow tied to a declared feature; skips fenced code and HTML comments; unit tests
+- `verify.Combine` runs the architecture checker alongside the language checker
+- `init` writes `architecture.md` and `agents/reviewer.md`
+- New reviewer agent; architect (new Zoom 0), builder, debugger, convert updated
+- Sporecaster's own `architecture.md`
+
 ---
 
 ## Next loops
@@ -80,6 +89,11 @@
 ---
 
 ## Known gaps (not yet in any loop)
+
+- Flows are not checked against the import graph (about_spore.md used to say they were; it now says this is planned)
+- Feature → test link not checked: the convention is a `feature: <id>` comment in the test, but verify does not look for it yet
+- Visualiser does not show features or the architecture document
+- Spore `description` fields in this repo still carry long explanations that now also live in architecture.md — trim them to a line each (the one-home rule)
 
 - Exported `var`/`const` not covered by Zoom 3 (sentinel errors will surface here)
 - External dependencies (`gopkg.in/yaml.v3` etc.) not declared in spec

@@ -16,21 +16,58 @@ An agent that needs to change the program changes the spec. A separate step
 generates or updates code from the spec. The code becomes the *derivation*
 of intent, not its only record.
 
+`spore.yaml` has a companion: `architecture.md`, the architecture document.
+The spore records the *shape* of the system precisely enough for a script
+to check it. The architecture document records *intent* — what the system
+is for, what it is made of, and what it does for the people who use it —
+in prose a human can read and review in one sitting. Together they are a
+living spec: one half verified mechanically, the other half reviewed by
+people, and the two linked so that neither can drift far from the other
+without verification failing.
+
 # The spec is the source of truth
 
-The load-bearing idea is that `spore.yaml` is authoritative. When the spec
+The load-bearing idea is that the spec is authoritative. When the spec
 and the code disagree, the spec is correct and the code is wrong — by
 definition. That inversion is the whole point. In a codebase-first
 workflow, the code is the only durable record of decisions and the spec
 (if there is one) is perpetually stale documentation. In a spec-first
 workflow, the code is regenerable and the spec is the thing you protect.
 
-This only works if two conditions hold. First, the spec has to capture
-enough about the system that regenerating the code from it produces
-something functionally equivalent to what you had. Second, the spec has to
-capture enough that *two independent regenerations* produce essentially
-the same code — because if they don't, every regeneration introduces
-churn, and churn destroys the trust that makes the whole loop viable.
+The spec has two halves, and each is authoritative for different things:
+
+- **`spore.yaml` wins on shape.** Package names, exports, signatures,
+  imports, channels, entry points. If the code's shape differs from the
+  spore, the code is wrong.
+- **`architecture.md` wins on intent and behaviour.** What a feature is
+  for, what the user sees, which edge cases matter, what was decided and
+  why. If the code behaves differently from what the document describes,
+  the code is wrong — and a test should say so.
+
+When the two halves disagree with each other — the document describes a
+component the spore lays out differently, say — neither wins silently.
+That is a spec bug, and it is fixed in the spec before any code changes.
+
+To avoid that, each fact has exactly one home. The spore's `description`
+fields stay to a line or two that identify a package; the explanation of
+why it exists and how it fits lives in the document. Writing the same
+explanation in both places guarantees that one of them goes stale.
+
+This only works if two conditions hold for the shape half. First, the
+spore has to capture enough about the system that regenerating the code
+from it produces something functionally equivalent to what you had.
+Second, it has to capture enough that *two independent regenerations*
+produce essentially the same code — because if they don't, every
+regeneration introduces churn, and churn destroys the trust that makes
+the whole loop viable.
+
+Be honest about where that guarantee ends. It holds for the parts of the
+system the spore covers. Code written from the architecture document alone
+— a page, a business rule, a component the spore deliberately leaves out
+— will differ between two generations. That is acceptable when the
+document's acceptance criteria and the tests pin the behaviour that
+matters; it is not acceptable to pretend the whole system is regenerable
+when only its skeleton is.
 
 # What the spec should contain
 
@@ -62,6 +99,45 @@ themselves are not sacred. A project without goroutines has no use for a
 `channels`. When you hit a case the current shape doesn't cover, add a
 field; when a section goes consistently unused, remove it. The fields
 exist in service of the principle, not the other way around.
+
+# Choosing where a fact lives
+
+The rule above decides whether a fact belongs in the spec at all. A second
+question decides *which half* of the spec it belongs in: **can a script
+check it?**
+
+| Would a reviewer care if it changed silently? | Can a script check it? | Where it lives |
+|---|---|---|
+| yes | yes | `spore.yaml` |
+| yes | no | `architecture.md` — and a test, wherever behaviour can be tested |
+| no | — | the code only |
+
+A function signature, an import edge, a CLI command, a route: a reviewer
+cares, and a script can check them. They go in the spore. What a feature
+is for, what a page shows, which inputs are rejected, why a component
+exists, what was tried and abandoned: a reviewer cares, but no script can
+read intent. They go in the document. Everything else belongs to the code.
+
+Apply the rule **per component, not per project.** Almost every real
+system is a mix, and the mix is a design decision worth recording in the
+document's components section:
+
+- **Spore-heavy** — libraries, core packages with contracts other code
+  depends on, concurrency, anything whose shape is the point. Go packages
+  usually land here.
+- **Doc-heavy, thin spore** — frameworks driven by convention, such as
+  Rails, where the import graph says little because everything can reach
+  everything. The spore keeps what is still checkable — routes, models
+  and their associations, service objects with public contracts — and the
+  document carries the behaviour.
+- **Document only** — user interface pages, product rules, workflows whose
+  structure is dictated by the framework. A spore entry here would either
+  restate the framework's conventions or turn into pseudocode.
+
+When in doubt, start in the document. Promote a fact to the spore once its
+shape has settled and a check for it would catch a real mistake. A fact
+promoted too early pins a shape that is still moving, and every change to
+it becomes spec churn.
 
 # Verification closes the loop
 
@@ -96,27 +172,59 @@ the generic claims the spec makes.
 Structural verification is one layer of a three-part system.
 
 The first layer is structural: `sporecaster verify` confirms that the
-architecture matches the spec. Packages exist on disk, exports have the
+architecture matches the spore. Packages exist on disk, exports have the
 declared shapes, imports follow the declared graph. A green verify means
 the architecture is intact — not that the code does what it should. Two
 packages with identical signatures can have completely different behaviour;
 the structural check cannot tell them apart.
 
-The second layer is descriptive: the `description` fields in the spec
-tell agents what a package is *for*. No script can verify that a package
-named `loader` actually loads anything — this layer depends on agents
-reading descriptions and reasoning from them honestly. It is also the
-layer most likely to rot, because nothing enforces it. Updating
-descriptions when structure changes is an architectural responsibility,
-not optional documentation.
+The second layer is descriptive: the architecture document tells agents
+and people what the system and each of its parts is *for*. No script can
+verify that a package named `loader` actually loads anything — this layer
+depends on people reviewing the document and agents reasoning from it
+honestly. It is the layer most likely to rot, which is why it is a
+first-class file rather than `description` strings scattered through YAML,
+and why its edges are checked (see below). Updating the document when the
+system changes is an architectural responsibility, not optional
+documentation.
 
 The third layer is behavioural: tests confirm that the code actually does
-what the spec implies it should. Neither descriptions nor structural
-checks can substitute for this. A green verify with no tests is a system
-that knows its shape but not whether it works.
+what the spec says it should. Neither the document nor structural checks
+can substitute for this. A green verify with no tests is a system that
+knows its shape but not whether it works. The acceptance criteria written
+under each feature in the document are the natural source for those tests.
 
-A package is complete when all three layers are satisfied: the structure
+A component is complete when all three layers are satisfied: the structure
 matches, the description is honest, and the behaviour is tested.
+
+# The architecture document
+
+`architecture.md` is written for a human reviewer first and an agent
+second. It should read top to bottom in one sitting. It has four sections,
+in this order:
+
+1. **Intent** — what the system is for, who uses it, and what it
+   deliberately does not do. Non-goals stop scope creep as effectively as
+   goals do.
+2. **Components** — the main parts and how they fit together, written as
+   prose. Every package in the spore is named here in `backticks`; parts
+   the spore does not cover are described here too, which is how the
+   document records the spore/document mix for each part.
+3. **Features** — the unit of review. Each feature is a capability someone
+   would notice if it disappeared. It has a heading of the form
+   `### <feature-id>: <title>`, a short description, the flows or
+   behaviours inside it, and acceptance criteria. The ID is stable: the
+   spore and the tests refer to it, so renaming the title is free and
+   renaming the ID is a spec change.
+4. **Decisions** — a short log of why things are the way they are:
+   the decision, the reason, and what was rejected. This is the part that
+   disappears fastest when changes are made by agents, because the code
+   records *what* was chosen and never *why*.
+
+Features are the backbone rather than pages or screens because every kind
+of software has features, while only some have pages. A web app can still
+organise its features by page — that is a writing choice inside the
+features section, not a different format.
 
 # Flows describe what users experience
 
@@ -124,30 +232,66 @@ Packages describe the system from the inside — components, their
 contracts, their connections. Flows describe it from the outside: when a
 user does X, this chain of events produces Y.
 
-A flow is a user-visible action traced through the packages that handle
-it: which packages are involved in order, what each does at that step,
-and what the observable outcome is.
+A flow has two halves, and they live in different places:
 
-Flows belong in the spec for two reasons. First, the package topology a
-flow names can be verified against the import graph — if the packages in
-a flow cannot reach each other through the declared dependency graph, the
-flow is architecturally impossible. Second, a flow is the natural source
-for an integration test. The test is the executable version of the flow:
-trigger the action, assert the outcome.
+- **The behaviour lives in the document**, under the feature it belongs
+  to: the trigger, what the user sees, the edge cases, the acceptance
+  criteria. This half works for every kind of software — a CLI, a Rails
+  page, an event handler, a state machine.
+- **The checkable mapping lives in the spore**: which entry point the
+  trigger reaches (a CLI command, an HTTP route) and, where the package
+  chain is meaningful, which packages handle it in order. Every spore
+  flow names its feature, so each one is anchored to the behaviour a
+  person reviewed.
 
-Package tests verify that individual exports behave correctly in
+The package chain is worth declaring when the packages genuinely pass
+work along — a pipeline, a CLI command that loads, checks and reports.
+It is not worth declaring when the framework decides the path — in Rails
+a controller can always reach a model, so "controller then model" proves
+nothing. In that case the spore flow keeps only its trigger, outcome and
+feature, and the steps stay in the document.
+
+A flow is also the natural source for an integration test. The test is
+the executable version of the flow: trigger the action, assert the
+outcome. Package tests verify that individual exports behave correctly in
 isolation. Flow tests verify that the combination of packages produces
 the right user-visible result. Both are necessary; neither replaces the
 other.
 
 The rule for what belongs in a flow is the same as for the spec
 generally: capture what a human reviewer would notice or care about if it
-changed silently. The trigger, the packages involved, and the outcome
+changed silently. The trigger, the outcome and the edge cases that matter
 belong in a flow. The internal implementation of each step does not.
+
+# Keeping the document alive
+
+Prose cannot be verified, but the links between the document and the
+spore can. When the spore sets `architecture: architecture.md`,
+`sporecaster verify` reports a zoom 0 ("intent") level that checks:
+
+- the document exists and has its intent, components and features
+  sections;
+- every feature heading follows `### <id>: <title>`, and IDs are unique;
+- every package in the spore, and the core, is named in the components
+  section — so no part of the shape exists without being explained;
+- every command, route and flow in the spore names a feature the
+  document declares — so no way into the system exists without its
+  intent being written down.
+
+The reverse is deliberately not required: a feature or component may
+exist only in the document. That is how the document-only parts of a mixed
+system are recorded.
+
+What a script cannot catch, review must. When a change touches the
+spore's shape, the document should usually change in the same commit —
+a new command means a new or extended feature, a new package means a new
+sentence under components. A structural diff with no document diff is the
+clearest sign of drift. `agents/reviewer.md` describes what to check on
+every change and why.
 
 # Evolving the spec itself
 
-The shape of `spore.yaml` is not a fixed standard. It is a working
+The shape of `spore.yaml` and of `architecture.md` is not a fixed standard. It is a working
 attempt at an open problem — describing a codebase's architecture in a
 form precise enough to regenerate from, readable enough for humans to
 maintain, and structured enough for scripts to verify against.

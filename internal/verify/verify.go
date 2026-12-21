@@ -11,6 +11,23 @@ type Checker interface {
 	Run(s *spore.Spore, root string) []spore.Result
 }
 
+// Combine returns a Checker that runs each of checkers in order and
+// concatenates their results. main uses it to run the language checker
+// alongside the language-independent architecture checker.
+func Combine(checkers ...Checker) Checker {
+	return combined(checkers)
+}
+
+type combined []Checker
+
+func (c combined) Run(s *spore.Spore, root string) []spore.Result {
+	var results []spore.Result
+	for _, checker := range c {
+		results = append(results, checker.Run(s, root)...)
+	}
+	return results
+}
+
 func Run(checker Checker, s *spore.Spore, root string) bool {
 	results := checker.Run(s, root)
 
@@ -56,6 +73,8 @@ func Run(checker Checker, s *spore.Spore, root string) bool {
 
 func zoomLabel(z int) string {
 	switch z {
+	case 0:
+		return "intent"
 	case 1:
 		return "skeleton"
 	case 2:
@@ -69,6 +88,8 @@ func zoomLabel(z int) string {
 
 func zoomDescription(z int) string {
 	switch z {
+	case 0:
+		return "Checking that the architecture document has its required sections, names every spore package as a component, and that every entry point and flow belongs to a documented feature."
 	case 1:
 		return "Checking that all declared package directories exist, declared files are present, parent references resolve, and Go package declarations match the spec."
 	case 2:
