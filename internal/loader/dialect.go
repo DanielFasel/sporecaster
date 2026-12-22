@@ -15,8 +15,15 @@ import (
 // sections each language has and how names are spelled in it; what the
 // sections mean stays each checker's business.
 
-// railsHandler is a route handler as `bin/rails routes` prints it.
-var railsHandler = regexp.MustCompile(`^[a-z0-9_]+(/[a-z0-9_]+)*#[a-z0-9_]+$`)
+// railsHandler is a route handler as `bin/rails routes` prints it, and
+// rackApp the constant of a Rack app a route mounts or points to.
+var (
+	railsHandler = regexp.MustCompile(`^[a-z0-9_]+(/[a-z0-9_]+)*#[a-z0-9_]+$`)
+	rackApp      = regexp.MustCompile(`^[A-Z][A-Za-z0-9_]*(::[A-Z][A-Za-z0-9_]*)*$`)
+)
+
+// unnamedModel lists the relation kinds whose model Rails fixes.
+var unnamedModel = map[string]bool{"has_one_attached": true, "has_many_attached": true, "has_rich_text": true}
 
 // dialect returns the problems s has under the rules of its language.
 func dialect(s *spore.Spore, lines map[string]int) []string {
@@ -65,11 +72,16 @@ func dialect(s *spore.Spore, lines map[string]int) []string {
 			}
 			for _, r := range ch.Routes {
 				field := "external_channels[" + ch.Name + "].routes[" + r.Method + " " + r.Path + "]"
-				switch {
-				case r.Method == "ANY" && r.Handler != "":
-					// a mounted app: its handler is the mounted constant
-				case !railsHandler.MatchString(r.Handler):
-					add("external_channels", "%s.handler: %q — write it as controller#action, as `bin/rails routes` prints it", field, r.Handler)
+				app := rackApp.MatchString(r.Handler) && !strings.HasSuffix(r.Handler, "Controller")
+				if !railsHandler.MatchString(r.Handler) && !app {
+					add("external_channels", "%s.handler: %q — write it as controller#action, as `bin/rails routes` prints it, or as the constant of the Rack app it reaches", field, r.Handler)
+				}
+			}
+		}
+		for _, m := range s.Models {
+			for _, r := range m.Relations {
+				if r.Model != "" && unnamedModel[r.Kind] {
+					add("models", "models[%s].relations[%s].model: a %s relation's model is Rails's own; leave it out", m.Name, r.Name, r.Kind)
 				}
 			}
 		}

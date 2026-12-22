@@ -40,7 +40,11 @@ func compareFields(declared spore.Model, code model, sch *schema) []string {
 	implied := map[string]bool{"id": true, "created_at": true, "updated_at": true}
 	for _, as := range code.Associations {
 		if as.Macro == "belongs_to" {
-			implied[as.ForeignKey] = true
+			fk := as.ForeignKey
+			if fk == "" { // Rails rejects the association, and zoom 2 says so
+				fk = as.Name + "_id"
+			}
+			implied[fk] = true
 			if as.Polymorphic {
 				implied[as.Name+"_type"] = true
 			}

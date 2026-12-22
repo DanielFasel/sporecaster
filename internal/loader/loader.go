@@ -94,6 +94,7 @@ type old struct {
 	} `yaml:"core"`
 	Intent       string `yaml:"intent"`
 	Architecture string `yaml:"architecture"`
+	Language     string `yaml:"language"`
 }
 
 func readOld(data []byte) old {
@@ -118,6 +119,8 @@ func explainRetired(msg string, o old) (string, bool) {
 	line, field, typ := m[1], m[2], m[3]
 	var hint string
 	switch {
+	case field == "core" && typ == "spore.Spore" && o.Language == "rails":
+		hint = "core: removed — a Rails spore has no packages: say where a request enters under Components in spore.md, then delete this block"
 	case field == "core" && typ == "spore.Spore":
 		if gp := o.Core.GoPackage; gp != "" && gp != "main" {
 			hint = "core: moved — make it an item under packages without kind: entry, and drop go_package: it is package " + gp + ", not a main package, and a package's Go name is the last element of its name"
@@ -215,6 +218,13 @@ func validate(s *spore.Spore, o old) []string {
 			add("%s: declared more than once", label)
 		}
 		models[m.Name] = true
+		fields := map[string]bool{}
+		for _, f := range m.Fields {
+			if fields[f.Name] {
+				add("%s.fields[%s]: declared more than once", label, f.Name)
+			}
+			fields[f.Name] = true
+		}
 		relations := map[string]bool{}
 		for _, r := range m.Relations {
 			if relations[r.Name] {
@@ -226,6 +236,19 @@ func validate(s *spore.Spore, o old) []string {
 			if r.Through != "" && !relations[r.Through] {
 				add("%s.relations[%s].through: %s has no relation %q", label, r.Name, m.Name, r.Through)
 			}
+		}
+	}
+
+	// A route is one method on one path, wherever it is declared.
+	routes := map[string]string{}
+	for _, ch := range s.ExternalChannels {
+		for _, r := range ch.Routes {
+			key := r.Method + " " + r.Path
+			if first, ok := routes[key]; ok {
+				add("external_channels[%s].routes[%s]: declared more than once (also under %s)", ch.Name, key, first)
+				continue
+			}
+			routes[key] = ch.Name
 		}
 	}
 
@@ -249,7 +272,7 @@ func validate(s *spore.Spore, o old) []string {
 		cli := strings.EqualFold(ch.Type, "cli")
 		switch {
 		case ch.HandledBy != "" && !cli:
-			add("%s: only a cli channel names the package that handles it; each route names its own handler", field)
+			add("%s: only a cli channel names the package that handles it", field)
 		case ch.HandledBy != "":
 			ref(field, ch.HandledBy)
 		case cli && len(ch.Commands) > 0 && len(entries) == 0:

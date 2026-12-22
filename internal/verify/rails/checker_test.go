@@ -259,8 +259,11 @@ func TestCompareRoutes(t *testing.T) {
 		{Verb: "PATCH", Path: "/books/:id", Controller: "books", Action: "update", Available: true, App: true},
 		{Verb: "PUT", Path: "/books/:id", Controller: "books", Action: "update", Available: true, App: true},
 		{Verb: "GET|POST", Path: "/search", Controller: "search", Action: "show", Available: true, App: true},
-		{Verb: "", Path: "/jobs", Mount: "MissionControl::Jobs::Engine", App: true},
+		{Verb: "", Path: "/jobs", RackApp: "MissionControl::Jobs::Engine", App: true},
+		{Verb: "POST", Path: "/ping", RackApp: "PingApp", App: true},
+		{Verb: "", Path: "/*path", Controller: "errors", Action: "missing", Available: true, App: true},
 		{Verb: "GET", Path: "/old", Redirect: true, App: true, Source: "config/routes.rb:9"},
+		{Verb: "GET", Path: "/lambda", Inline: true, App: true, Source: "config/routes.rb:10"},
 		{Verb: "GET", Path: "/stats", Controller: "books", Action: "stats", Available: false, App: true},
 		{Verb: "GET", Path: "/rails/active_storage/blobs", Controller: "active_storage/blobs", Action: "show", Gem: "activestorage"},
 	}
@@ -270,6 +273,8 @@ func TestCompareRoutes(t *testing.T) {
 		{Method: "PUT", Path: "/books/:id", Handler: "books#update"},
 		{Method: "GET", Path: "/search", Handler: "search#show"},
 		{Method: "ANY", Path: "/jobs", Handler: "MissionControl::Jobs::Engine"},
+		{Method: "ANY", Path: "/ping", Handler: "PingApp"},
+		{Method: "ANY", Path: "/*path", Handler: "errors#missing"},
 		{Method: "GET", Path: "/stats", Handler: "books#stats"},
 		{Method: "DELETE", Path: "/books/:id", Handler: "books#destroy"},
 	}
@@ -278,6 +283,9 @@ func TestCompareRoutes(t *testing.T) {
 		"PUT /books/:id → books#update: implied by its PATCH",
 		"POST /search → search#show (): drawn, but not declared",
 		"GET /old (config/routes.rb:9): a redirect, which spore.yaml cannot declare yet",
+		"GET /lambda (config/routes.rb:10): a block or lambda, which spore.yaml cannot declare",
+		"POST /ping → PingApp (): drawn, but not declared",
+		"ANY /ping → PingApp: declared, but the app does not draw it",
 		"GET /stats → books#stats: the controller has no such action",
 		"DELETE /books/:id → books#destroy: declared, but the app does not draw it",
 	} {
@@ -287,7 +295,7 @@ func TestCompareRoutes(t *testing.T) {
 	}
 	// Declared and drawn alike, or drawn by a gem: no issue.
 	for _, line := range strings.Split(got, "\n") {
-		for _, clean := range []string{"GET /books →", "PATCH /books/:id →", "GET /search →", "ANY /jobs →", "GET /rails/active_storage"} {
+		for _, clean := range []string{"GET /books →", "PATCH /books/:id →", "GET /search →", "ANY /jobs →", "ANY /*path →", "GET /rails/active_storage"} {
 			if strings.HasPrefix(line, clean) {
 				t.Errorf("unexpected issue: %s", line)
 			}

@@ -66,17 +66,23 @@ func compareRoutes(declared []spore.Route, drawn []route) []string {
 		if !rt.App {
 			continue
 		}
+		methods := strings.Split(rt.Verb, "|")
+		if rt.Verb == "" {
+			methods = []string{"ANY"} // via: :all, and every mount unless it names its verbs
+		}
+		handler, available := rt.Controller+"#"+rt.Action, rt.Available
 		switch {
 		case rt.Redirect:
-			issues = append(issues, fmt.Sprintf("%s %s (%s): a redirect, which spore.yaml cannot declare yet — describe it in spore.md and draw it with a controller, or remove it", rt.Verb, rt.Path, rt.Source))
+			issues = append(issues, fmt.Sprintf("%s %s (%s): a redirect, which spore.yaml cannot declare yet — describe it in spore.md and draw it with a controller, or remove it", strings.Join(methods, "|"), rt.Path, rt.Source))
 			continue
-		case rt.Mount != "":
-			d := drawnRoute{method: "ANY", path: rt.Path, handler: rt.Mount, source: rt.Source, available: true}
-			actual[d.key()] = d
+		case rt.Inline:
+			issues = append(issues, fmt.Sprintf("%s %s (%s): a block or lambda, which spore.yaml cannot declare — route it to a controller action or a named Rack app", strings.Join(methods, "|"), rt.Path, rt.Source))
 			continue
+		case rt.RackApp != "":
+			handler, available = rt.RackApp, true
 		}
-		for _, verb := range strings.Split(rt.Verb, "|") {
-			d := drawnRoute{method: verb, path: rt.Path, handler: rt.Controller + "#" + rt.Action, source: rt.Source, available: rt.Available}
+		for _, verb := range methods {
+			d := drawnRoute{method: verb, path: rt.Path, handler: handler, source: rt.Source, available: available}
 			if verb == "PUT" {
 				puts = append(puts, d)
 				continue

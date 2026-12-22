@@ -82,7 +82,7 @@ func (c Checker) Describe(zoom int) string {
 	if zoom != zoomLevel {
 		return ""
 	}
-	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
+	return "Checking that spore.md exists, has its required sections, names every package and model in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
 }
 
 func checkSections(name string, doc document) spore.Result {

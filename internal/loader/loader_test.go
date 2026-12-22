@@ -172,6 +172,8 @@ external_channels:
       - { method: GET, path: /books, handler: books#index }
       - { method: GET, path: /books/:id, handler: BooksController }
       - { method: ANY, path: /jobs, handler: MissionControl::Jobs::Engine }
+      - { method: POST, path: /ping, handler: PingApp }
+      - { method: GET, path: /books, handler: books#index }
   - name: tasks
     type: cli
     commands:
@@ -188,8 +190,9 @@ flows:
 		`routes[GET /books/:id].handler: "BooksController" — write it as controller#action`,
 		"external_channels[tasks]: commands are not checked for Rails yet",
 		"flows[lend].steps: in Rails the framework decides the path",
+		"external_channels[web].routes[GET /books]: declared more than once (also under web)",
 	)
-	for _, ok := range []string{"routes[GET /books].handler", "routes[ANY /jobs]"} {
+	for _, ok := range []string{"routes[GET /books].handler", "routes[ANY /jobs]", "routes[POST /ping]"} {
 		if strings.Contains(err.Error(), ok) {
 			t.Errorf("%s is a valid Rails handler:\n%v", ok, err)
 		}
@@ -324,4 +327,39 @@ func TestPackageDeclaredTwice(t *testing.T) {
 func TestPackageWithoutName(t *testing.T) {
 	err := load(t, strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - kind: internal\n", 1))
 	wantError(t, err, "packages[4]: name is required")
+}
+
+// A model's fields are declared once each, and an attachment's model is
+// Rails's own.
+func TestRailsModelRules(t *testing.T) {
+	err := load(t, `app: library
+language: rails
+models:
+  - name: Book
+    fields:
+      - { name: title, type: string }
+      - { name: title, type: string }
+    relations:
+      - { name: cover, kind: has_one_attached, model: Image }
+      - { name: blurb, kind: has_rich_text }
+`)
+	wantError(t, err,
+		"models[Book].fields[title]: declared more than once",
+		"models[Book].relations[cover].model: a has_one_attached relation's model is Rails's own",
+	)
+	if strings.Contains(err.Error(), "relations[blurb]") {
+		t.Errorf("blurb is valid:\n%v", err)
+	}
+}
+
+// The directions for an old core fit the spore's language.
+func TestRetiredCoreInARailsSpore(t *testing.T) {
+	err := load(t, `app: library
+language: rails
+core: { name: library, go_package: main }
+`)
+	wantError(t, err, "core: removed — a Rails spore has no packages")
+	if strings.Contains(err.Error(), "kind: entry") {
+		t.Errorf("a Rails spore is told to add a package:\n%v", err)
+	}
 }

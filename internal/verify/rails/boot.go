@@ -5,6 +5,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -22,6 +23,7 @@ var appScript []byte
 type app struct {
 	Rails     string   `json:"rails"`
 	Databases []string `json:"databases"`
+	Adapter   string   `json:"adapter"` // the test database's, from its configuration
 	Routes    []route  `json:"routes"`
 	Models    []model  `json:"models"`
 }
@@ -36,7 +38,8 @@ type route struct {
 	Action     string `json:"action"`
 	Available  bool   `json:"available"` // the controller has the action
 	Redirect   bool   `json:"redirect"`
-	Mount      string `json:"mount"` // the mounted app's constant
+	RackApp    string `json:"rack_app"` // a Rack app's constant, mounted or routed to
+	Inline     bool   `json:"inline"`   // a block or lambda, which has no name
 }
 
 type model struct {
@@ -61,13 +64,19 @@ type association struct {
 	Invalid          string `json:"invalid"` // why Rails rejects it, if it does
 }
 
-// bootTimeout bounds how long the app may take to boot and report.
-const bootTimeout = 3 * time.Minute
+// bootTimeout bounds how long the app may take to boot and report, and
+// pipeTimeout how long verify then waits for processes the app started,
+// which may hold its output open long after it ends.
+const (
+	bootTimeout = 3 * time.Minute
+	pipeTimeout = 5 * time.Second
+)
 
 // boot runs app.rb in the app at root, through bin/rails runner in the test
 // environment, and returns what the app reports. The bundle is frozen, so
-// booting never rewrites Gemfile.lock. When the app does not boot, the error
-// carries the end of its own output.
+// booting does not rewrite Gemfile.lock; and should the app's own Bundler
+// config unfreeze it and the boot rewrite it, boot puts it back and fails.
+// When the app does not boot, the error carries the end of its own output.
 func boot(root string) (*app, error) {
 	rails := filepath.Join(root, "bin", "rails")
 	if _, err := os.Stat(rails); err != nil {
@@ -79,6 +88,8 @@ func boot(root string) (*app, error) {
 	}
 	out.Close()
 	defer os.Remove(out.Name())
+	lockPath := filepath.Join(root, "Gemfile.lock")
+	lock, lockErr := os.ReadFile(lockPath)
 
 	ctx, cancel := context.WithTimeout(context.Background(), bootTimeout)
 	defer cancel()
@@ -89,7 +100,19 @@ func boot(root string) (*app, error) {
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
-	if err := cmd.Run(); err != nil {
+	cmd.WaitDelay = pipeTimeout
+	err = cmd.Run()
+	if lockErr == nil {
+		if after, _ := os.ReadFile(lockPath); !bytes.Equal(after, lock) {
+			if werr := os.WriteFile(lockPath, lock, 0o644); werr != nil {
+				return nil, fmt.Errorf("booting the app rewrote Gemfile.lock, and putting it back failed: %v", werr)
+			}
+			return nil, fmt.Errorf("booting the app rewrote Gemfile.lock, so verify put it back: the app's Bundler config unfreezes the bundle (BUNDLE_FROZEN in .bundle/config) — run bundle install, then verify again")
+		}
+	}
+	// A process the app left running may hold the output open; once the app
+	// itself has exited cleanly, what it reported stands.
+	if err != nil && !(errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil && cmd.ProcessState.Success()) {
 		return nil, fmt.Errorf("bin/rails runner -e test: %v\n%s", err, lastLines(withoutBacktrace(output.String()), 15))
 	}
 

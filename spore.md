@@ -113,8 +113,11 @@ the issues under each failure.
   installs the reference for the current format.
 - Given a section the spore's language does not check — routes in a Go
   spore; packages, goroutines, cli channels or flow steps in a Rails one —
-  or a Rails route handler not written as `controller#action`, the spore
-  does not load, and the problem says where the fact goes instead.
+  or a Rails route handler that is neither `controller#action` nor a Rack
+  app's constant, or a `model` on an attachment or rich-text relation, the
+  spore does not load, and the problem says where the fact goes instead.
+- Given a route (method and path) declared twice, or a model's field, the
+  spore does not load.
 - Given a Go `main` package not declared with `kind: entry`, or an entry
   package that is not `package main`, verify fails at zoom 1; only an
   entry package counts as `main` for `terminates_at`.
@@ -139,15 +142,21 @@ the issues under each failure.
   package, `terminates_at: main` means that no package may end it.
 - Given `language: rails`, zoom 1 boots the app through `bin/rails runner`
   in the test environment, with the bundle frozen, and fails with the
-  app's own error, its backtrace left out, when it does not boot.
+  app's own error, its backtrace left out, when it does not boot. Reading
+  the app opens no database connection, an association Rails cannot
+  resolve is reported on that relation without stopping the boot, a
+  process the app leaves running does not hold verify past the boot, and a
+  `Gemfile.lock` the boot rewrites is put back and fails it.
 - Given `language: rails`, zoom 1 fails for a model the app defines but
   `spore.yaml` does not declare, a declared model the app does not define,
   and a table in `db/schema.rb` that no declared model, join table or gem
   model has; zoom 0 fails for a model not named under Components.
 - Given `language: rails`, zoom 2 fails for a route the app's own files
   draw that `spore.yaml` does not declare, a declared route the app does
-  not draw, and a route whose controller lacks its action; routes a gem
-  draws are counted per gem, not compared.
+  not draw, and a route whose controller lacks its action; a route that
+  answers every method is `ANY`; a redirect or a route to a block or lambda
+  fails with a direction; routes a gem draws are counted per gem, not
+  compared.
 - Given `language: rails`, zoom 2 fails for a relation the code has but
   `spore.yaml` does not declare or the reverse, a different kind, target
   or `through`, a relation Rails finds invalid, and a `belongs_to` whose

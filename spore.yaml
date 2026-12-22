@@ -56,6 +56,8 @@ packages:
         role: spore.md starter, with placeholders zoom 0 reports
       - name: templates/golang/spore.yaml
         role: spore.yaml starter for Go
+      - name: templates/rails/spore.yaml
+        role: spore.yaml starter for Rails
       - name: templates/progress.md
         role: progress.md starter; its sections are the progress format
       - name: templates/agents-pointer.md
@@ -341,7 +343,7 @@ packages:
   - name: verify/rails
     parent: verify
     kind: internal
-    description: Rails Checker placeholder; reports a single "not implemented" failure.
+    description: Checks a Rails app against its spore — gems, models with their relations and fields, routes — by booting it and reading db/schema.rb and Gemfile.lock.
     files:
       - name: checker.go
         role: Checker, Run and Describe; what is not checked yet still fails

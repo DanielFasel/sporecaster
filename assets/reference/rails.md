@@ -9,9 +9,11 @@ routes; jobs, mailers and the controllers' authentication guards come
 later, and until then belong in `spore.md`.
 
 Verify boots the app through `bin/rails runner` in the test environment —
-with the bundle frozen, so it never rewrites `Gemfile.lock` — and asks Rails
-what it drew and defined. It reads `db/schema.rb` and `Gemfile.lock` as
-files, and connects to no database. It needs what running the app's tests
+with the bundle frozen, so it does not rewrite `Gemfile.lock` — and asks
+Rails what it drew and defined. It reads `db/schema.rb` and `Gemfile.lock`
+as files, and opens no database connection of its own: what the app opens
+while it boots is the app's. Should the app's `.bundle/config` unfreeze the
+bundle and the boot change `Gemfile.lock`, verify puts it back and fails. It needs what running the app's tests
 needs: Ruby, and the app's bundle installed.
 
 A Rails spore has no `packages`, `goroutines`, `internal_channels`,
@@ -50,13 +52,19 @@ models:
 
 - **`fields`** are the columns of the model's table in `db/schema.rb`, by
   name and by the type the schema writes (`string`, `text`, `integer`,
-  `date`, `datetime`, `boolean` …), compared both ways at zoom 3. Column
-  options and indexes are left to `spore.md` and tests.
+  `date`, `datetime`, `boolean` …), compared both ways at zoom 3. A primary
+  key other than `id` is a field like any other; a column `t.column` writes
+  with its SQL type, such as MySQL's `enum('a','b')`, has the type's first
+  word. Column options, indexes and constraints are left to `spore.md` and
+  tests.
 - **`relations`** are the model's associations as its code declares them:
   `kind` is the macro (`belongs_to`, `has_many`, `has_one`,
   `has_and_belongs_to_many`, `has_one_attached`, `has_many_attached`,
   `has_rich_text`); `model` the target, written only when the name does not
-  imply it; `through` the relation a `has_many :through` goes through.
+  imply it, and never for the last three, whose model is Rails's own;
+  `through` the relation a `has_many :through` goes through. A composite
+  primary key that only the database knows is not checked against the
+  associations that use it.
 
 Zoom 2 compares each declared model's relations with its associations, both
 ways, on name, kind, target and `through`; fails a relation Rails itself
@@ -111,15 +119,18 @@ external_channels:
       - { method: GET, path: /api/books, handler: api/books#index, feature: catalogue-api }
 ```
 
-A handler is `controller#action`. A mounted app is written `method: ANY`,
-with the mounted constant as its handler. Controllers are not declared:
-checking every route both ways covers every controller that serves one.
+A handler is `controller#action`, or the constant of the Rack app the route
+mounts or points to. A route that answers every method — `via: :all`, and a
+mount that names no verbs — is written `method: ANY`. Controllers are not
+declared: checking every route both ways covers every controller that
+serves one.
 
 Zoom 2 compares the routes the app's own files draw with the declared ones,
 both ways, on method, path and handler, and checks that each controller has
 its action. A route drawn by a gem is counted, per gem, and not compared; a
 route whose source Rails cannot tell counts as the app's. A redirect cannot
-be declared yet, and fails with a direction.
+be declared yet, nor can a route to a block or lambda, which has no name to
+write: each fails with a direction.
 
 ### Flows
 

@@ -37,6 +37,9 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	results := []spore.Result{booted}
 	if a != nil {
 		sch, schemaErr := readSchema(root)
+		if sch != nil {
+			sch.keyTypes(a.Adapter)
+		}
 		results = append(results, checkDatabases(a), checkModels(s, a), checkTables(s, a, sch, schemaErr))
 		results = append(results, checkRoutes(s, a)...)
 		results = append(results, checkRelations(s, a, sch)...)

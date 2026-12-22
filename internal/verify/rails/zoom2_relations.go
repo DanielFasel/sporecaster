@@ -65,6 +65,14 @@ func compareRelations(declared spore.Model, code model, sch *schema) []string {
 		if as.Macro != rel.Kind {
 			add("%s: %s in the code, %s declared", rel.Name, as.Macro, rel.Kind)
 		}
+		if as.Through != rel.Through {
+			add("%s: through %q in the code, %q declared", rel.Name, as.Through, rel.Through)
+		}
+		if as.Invalid != "" {
+			// Rails could not resolve it, so its model and foreign key are unknown.
+			add("%s: Rails rejects it: %s", rel.Name, as.Invalid)
+			continue
+		}
 		if as.ClassName != "" {
 			switch {
 			case rel.Model == "" && as.ClassName != as.ImpliedClassName:
@@ -74,12 +82,6 @@ func compareRelations(declared spore.Model, code model, sch *schema) []string {
 			case rel.Model != "" && rel.Model != as.ClassName:
 				add("%s: model %s in the code, %s declared", rel.Name, as.ClassName, rel.Model)
 			}
-		}
-		if as.Through != rel.Through {
-			add("%s: through %q in the code, %q declared", rel.Name, as.Through, rel.Through)
-		}
-		if as.Invalid != "" {
-			add("%s: Rails rejects it: %s", rel.Name, as.Invalid)
 		}
 		if as.Macro == "belongs_to" && columns != nil && !columns[as.ForeignKey] {
 			add("%s: its foreign key %s is not a column of %s", rel.Name, as.ForeignKey, code.Table)
