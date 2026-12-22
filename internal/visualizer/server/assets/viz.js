@@ -530,13 +530,29 @@ function showAppDetail(spore, verifyResults) {
   let html = `<h3 class="detail-name">${esc(spore.app)}</h3>`;
   html += badge('lang-badge', spore.language);
 
-  // overall verification summary
+  // overall verification summary: every check counts, not only the ones a
+  // package node shows — spore.md, the module, undeclared packages
   if (verifyResults && verifyResults.length) {
-    const allPass = Object.values(index).every(v => v.ok);
-    const failCount = Object.values(index).filter(v => !v.ok).length;
-    html += allPass
-      ? `<div class="verify-banner pass">✓ all checks passing</div>`
-      : `<div class="verify-banner fail">✗ ${failCount} package(s) failing</div>`;
+    const failingPkgs = Object.values(index).filter(v => !v.ok).length;
+    const pkgNames = new Set((spore.packages || []).map(p => p.name));
+    const sporeWide = verifyResults.filter(r => !r.ok && !pkgNames.has(r.package_name));
+    if (!failingPkgs && !sporeWide.length) {
+      html += `<div class="verify-banner pass">✓ all checks passing</div>`;
+    } else {
+      const parts = [];
+      if (failingPkgs) parts.push(`${failingPkgs} package(s) failing`);
+      if (sporeWide.length) parts.push(`${sporeWide.length} spore-wide check(s) failing`);
+      html += `<div class="verify-banner fail">✗ ${parts.join(', ')}</div>`;
+    }
+    if (sporeWide.length) {
+      html += `<div class="detail-section"><div class="detail-label">failing spore-wide checks</div><ul class="detail-list">`;
+      for (const r of sporeWide) {
+        html += `<li><span class="mono">${esc(r.label)}</span>`;
+        for (const issue of r.issues || []) html += `<div class="detail-file-role">${esc(issue)}</div>`;
+        html += '</li>';
+      }
+      html += '</ul></div>';
+    }
   }
 
   if (spore.description) html += `<p class="detail-desc">${esc(spore.description.trim())}</p>`;

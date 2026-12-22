@@ -130,6 +130,9 @@ issues; selecting a flow highlights its packages in order.
 - The page loads with every package drawn, coloured pass or fail from the
   current verification results.
 - A failing verification does not prevent the page from being served.
+- The page's summary counts every check, and lists the failing ones that
+  belong to no package — `spore.md`, the module, undeclared packages — so
+  it never reads "all checks passing" while verify fails.
 - The page is served on the loopback interface only: other machines on
   the network cannot reach it, and inspect refuses to start on any other
   address.
