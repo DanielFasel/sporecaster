@@ -29,7 +29,7 @@ Each fact lives in one of the two, decided per component: a library whose contra
 
 A green verify means the shape is intact. It does not mean the code is correct: verify checks shape, tests check behaviour. Both are necessary.
 
-**4. Grow with agents.** `init` adds a short marked block to your `AGENTS.md` pointing agents to `.sporecaster/README.md`, which gives them the rules and the instructions for their task:
+**4. Grow with agents.** `init` prints one sentence for you to add to the file your agents read — `AGENTS.md`, `CLAUDE.md` or another — pointing them to `.sporecaster/README.md`, which gives them the rules and the instructions for their task:
 
 | Agent | Role |
 |---|---|
@@ -39,7 +39,7 @@ A green verify means the shape is intact. It does not mean the code is correct: 
 | **Reviewer** | Checks each change for drift between intent, shape and behaviour that verify cannot see |
 | **Convert** | Brings an existing codebase under a spore |
 
-The instructions are plain markdown, so they work with any agent tool that reads `AGENTS.md`.
+The instructions are plain markdown, so they work with any agent tool that reads an instructions file.
 
 ---
 
@@ -52,7 +52,7 @@ sporecaster verify
 sporecaster inspect                             # web view at http://127.0.0.1:7171
 ```
 
-`init` writes the files your project owns — `spore.md`, `spore.yaml`, `progress.md` — only when they are missing, and adds a marked block to `AGENTS.md` without touching the rest of it. The templates leave `{{placeholders}}`, and `verify` lists every one still to fill in. Everything else goes under `.sporecaster/`, which belongs to sporecaster:
+`init` writes the files your project owns — `spore.md`, `spore.yaml`, `progress.md` — only when they are missing, and never writes your agent files: it prints the sentence to add, or says which file already has it. The templates leave `{{placeholders}}`, and `verify` lists every one still to fill in. Everything else goes under `.sporecaster/`, which belongs to sporecaster:
 
 ```
 .sporecaster/

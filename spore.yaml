@@ -57,7 +57,7 @@ packages:
       - name: templates/progress.md
         role: progress.md starter; its sections are the progress format
       - name: templates/agents-pointer.md
-        role: The marked block init adds to a project's AGENTS.md
+        role: The sentence init prints for the project's agent file
     imports: []
     exports:
       - name: ToolFiles
@@ -412,8 +412,8 @@ flows:
       - package: scaffold
         action: write the files
       - package: assets
-        action: provide the templates, the AGENTS.md block and the files for .sporecaster/
-    outcome: writes spore.md, spore.yaml and progress.md if missing, .sporecaster/ (README.md, method.md, reference.md, agents/), and adds the sporecaster block to AGENTS.md; exits 0
+        action: provide the templates, the agent-file sentence and the files for .sporecaster/
+    outcome: writes spore.md, spore.yaml and progress.md if missing and .sporecaster/ (README.md, method.md, reference.md, agents/), and prints the sentence for the agent file unless one already points to the guidance; exits 0
 
   - name: init-existing-project
     feature: init-project
@@ -436,10 +436,10 @@ flows:
       - package: loader
         action: read only the language of ./spore.yaml, leniently
       - package: scaffold
-        action: rewrite .sporecaster/ and the AGENTS.md block
+        action: rewrite .sporecaster/
       - package: assets
-        action: provide the current files for .sporecaster/ and the AGENTS.md block
-    outcome: rewrites .sporecaster/ (convert.md only if still present) and removes files no longer shipped; refreshes only the marked block in AGENTS.md; leaves spore.md, spore.yaml and progress.md untouched; exits 0
+        action: provide the current files for .sporecaster/ and the agent-file sentence
+    outcome: rewrites .sporecaster/ (convert.md only if still present) and removes files no longer shipped; leaves spore.md, spore.yaml, progress.md and the agent files untouched; exits 0
 
 external_channels:
   - name: cli
@@ -452,7 +452,7 @@ external_channels:
         feature: verify-project
       - name: init
         usage: "sporecaster init --new|--existing --language <lang> | --update"
-        description: Scaffold a project (--new), adopt an existing one (--existing), or refresh .sporecaster/ and the AGENTS.md block (--update).
+        description: Scaffold a project (--new), adopt an existing one (--existing), or refresh .sporecaster/ (--update); prints the sentence for the agent file.
         feature: init-project
       - name: inspect
         usage: "sporecaster inspect [path]"

@@ -39,7 +39,7 @@ Keep the sections, even empty ones.
 - Shipped: `.sporecaster/README.md` (rules and words, read by every agent), `method.md` (reasons), `reference.md` (formats: a shared part plus the language's), five agents that add only what their role needs; templates for spore.md, spore.yaml and progress.md
 - The templates leave `{{placeholders}}` that zoom 0 reports, so an unwritten spore never passes
 - Tests keep the reference honest: every spore.yaml field appears in it, and every example in it decodes strictly
-- Project layout: the project owns spore.md, spore.yaml, progress.md and AGENTS.md; sporecaster owns `.sporecaster/` and one marked block in AGENTS.md, both refreshed by `init --update`
+- Project layout: the project owns spore.md, spore.yaml, progress.md and its agent files; sporecaster owns `.sporecaster/`, refreshed by `init --update`; init prints the sentence that points agents to it, and never writes an agent file
 - This repo is set up by `init` like any project: its `.sporecaster/` is generated from `assets/`, committed, and checked by a test
 
 ## In progress

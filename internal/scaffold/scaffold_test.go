@@ -10,7 +10,8 @@ import (
 	"testing"
 )
 
-const block = "<!-- sporecaster -->"
+// pointer is the sentence init asks the project to add to its agent file.
+const pointer = "Before any change, read `.sporecaster/README.md` and follow it."
 
 func run(t *testing.T, root string, mode Mode) string {
 	t.Helper()
@@ -50,7 +51,7 @@ func TestNewWritesTheProjectAndTheToolFiles(t *testing.T) {
 	root := t.TempDir()
 	run(t, root, New)
 	for _, name := range []string{
-		"spore.md", "spore.yaml", "progress.md", "AGENTS.md",
+		"spore.md", "spore.yaml", "progress.md",
 		".sporecaster/README.md", ".sporecaster/method.md", ".sporecaster/reference.md",
 		".sporecaster/agents/architect.md", ".sporecaster/agents/builder.md",
 		".sporecaster/agents/debugger.md", ".sporecaster/agents/reviewer.md",
@@ -62,8 +63,8 @@ func TestNewWritesTheProjectAndTheToolFiles(t *testing.T) {
 	if exists(root, ".sporecaster/agents/convert.md") {
 		t.Error("convert agent written for a new project")
 	}
-	if !strings.Contains(read(t, root, "AGENTS.md"), block) {
-		t.Error("AGENTS.md lacks the sporecaster block")
+	if exists(root, "AGENTS.md") {
+		t.Error("init wrote AGENTS.md; an agent file is the project's to write")
 	}
 }
 
@@ -113,47 +114,40 @@ func TestUpdateNeverWritesProjectFiles(t *testing.T) {
 	}
 }
 
-func TestAgentsMdKeepsTheProjectsText(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "AGENTS.md", "# Our rules\n\nKeep this.")
-	run(t, root, New)
-	got := read(t, root, "AGENTS.md")
-	if !strings.HasPrefix(got, "# Our rules\n\nKeep this.\n\n"+block) {
-		t.Errorf("project text not kept before the block:\n%s", got)
-	}
-
-	// The block, and only the block, is replaced when it is out of date.
-	stale := strings.Replace(got, "Before any change", "Old wording", 1)
-	write(t, root, "AGENTS.md", stale+"\nAfter the block.\n")
-	run(t, root, Update)
-	refreshed := read(t, root, "AGENTS.md")
-	if strings.Contains(refreshed, "Old wording") {
-		t.Errorf("block not refreshed:\n%s", refreshed)
-	}
-	if !strings.HasPrefix(refreshed, "# Our rules\n\nKeep this.\n\n"+block) || !strings.HasSuffix(refreshed, "\nAfter the block.\n") {
-		t.Errorf("text around the block changed:\n%s", refreshed)
+// Init never writes an agent file, whatever it holds: which file the agents
+// read, and what else it says, are the project's. It prints the sentence to
+// add instead.
+func TestAgentFilesAreNeverWritten(t *testing.T) {
+	for _, mode := range []Mode{New, Existing, Update} {
+		root := t.TempDir()
+		write(t, root, "AGENTS.md", "# Our rules\n")
+		write(t, root, "CLAUDE.md", "@AGENTS.md\n")
+		out := run(t, root, mode)
+		if read(t, root, "AGENTS.md") != "# Our rules\n" || read(t, root, "CLAUDE.md") != "@AGENTS.md\n" {
+			t.Errorf("%s changed an agent file", mode)
+		}
+		if !strings.Contains(out, "Add this to the file your agents read") || !strings.Contains(out, pointer) {
+			t.Errorf("%s did not print the sentence to add:\n%s", mode, out)
+		}
 	}
 }
 
-func TestRunningTwiceChangesNothing(t *testing.T) {
+// Once an agent file points to the guidance, init says so instead.
+func TestAnExistingPointerIsReported(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, "AGENTS.md", "# Our rules\n")
-	run(t, root, New)
-	before := read(t, root, "AGENTS.md")
+	write(t, root, "CLAUDE.md", "# Rules\n\nRead .sporecaster/README.md before any change.\n")
 	out := run(t, root, New)
-	if after := read(t, root, "AGENTS.md"); after != before {
-		t.Errorf("AGENTS.md changed on a second run:\n%s", after)
+	if !strings.Contains(out, "CLAUDE.md (points agents to .sporecaster/README.md)") || strings.Contains(out, "Add this") {
+		t.Errorf("want the existing pointer reported, not a request to add one:\n%s", out)
 	}
+}
+
+func TestRunningTwiceWritesNothing(t *testing.T) {
+	root := t.TempDir()
+	run(t, root, New)
+	out := run(t, root, New)
 	if strings.Contains(out, "wrote") || strings.Contains(out, "updated") {
 		t.Errorf("second run wrote files:\n%s", out)
-	}
-}
-
-func TestUnclosedBlockIsAnError(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "AGENTS.md", block+"\nno end marker\n")
-	if err := Run(root, New, "golang", &bytes.Buffer{}); err == nil {
-		t.Fatal("want an error for an unclosed sporecaster block")
 	}
 }
 

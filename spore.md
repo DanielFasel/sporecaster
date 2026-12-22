@@ -16,7 +16,8 @@ something they decided, rather than something that accumulated.
 - It does not generate code. Agents generate code from the spore;
   sporecaster tells them, and the human, when the result has drifted.
 - It does not run agents or depend on one agent tool. It ships their
-  instructions as plain markdown, found through `AGENTS.md`.
+  instructions as plain markdown, found through whichever file the
+  project's agent tools read.
 
 ## Components
 
@@ -65,8 +66,9 @@ verification results.
 `scaffold` writes what `init` puts into a project, in three modes — new,
 existing, update — and keeps the project's files and sporecaster's apart:
 it writes `spore.md`, `spore.yaml` and `progress.md` only when they are
-missing, touches `AGENTS.md` only between its markers, and replaces
-`.sporecaster/` wholesale on update. It is the only code here that deletes
+missing, never writes an agent file — it prints the sentence that points
+agents to the guidance — and replaces `.sporecaster/` wholesale on
+update. It is the only code here that deletes
 files.
 
 `assets` embeds everything `init` writes into a project. Its
@@ -75,7 +77,8 @@ files.
 used by `init` and by the test that keeps this repo's own copy current. It
 also holds the reference — a part every language shares and a part per
 language, joined into a project's `reference.md` — and the templates for
-`spore.md`, `spore.yaml`, `progress.md` and the `AGENTS.md` block. It lives at the module root rather
+`spore.md`, `spore.yaml` and `progress.md`, and the sentence `init` prints
+for the project's agent file. It lives at the module root rather
 than under `internal/` so that the files it embeds sit next to it.
 
 ## Features
@@ -155,19 +158,20 @@ issues; selecting a flow highlights its packages in order.
 
 ### init-project: Start, adopt or refresh a project
 
-A project owns `spore.md`, `spore.yaml`, `progress.md` and `AGENTS.md`.
-Sporecaster owns `.sporecaster/` — `README.md`, `method.md`,
-`reference.md` (the reference for the project's language) and `agents/` —
-and one marked block inside `AGENTS.md` that points to it.
+A project owns `spore.md`, `spore.yaml`, `progress.md` and its agent files
+(`AGENTS.md`, `CLAUDE.md` or whatever its tools read). Sporecaster owns
+`.sporecaster/` — `README.md`, `method.md`, `reference.md` (the reference
+for the project's language) and `agents/`. One sentence in the project's
+agent file points to it; `init` prints the sentence, and the project adds
+it.
 
 **Flow.**
 - `sporecaster init --new --language <lang>` writes the project files from
-  templates, writes `.sporecaster/`, and adds the block to `AGENTS.md`,
-  creating that file if needed.
+  templates and writes `.sporecaster/`.
 - `--existing` does the same plus `.sporecaster/agents/convert.md`, which
   guides an agent through describing code that already exists.
-- `--update` rewrites `.sporecaster/` from the current binary, removes
-  files no longer shipped, and refreshes the block in `AGENTS.md`. It reads
+- `--update` rewrites `.sporecaster/` from the current binary and removes
+  files no longer shipped. It reads
   the language from `./spore.yaml` unless `--language` is given — only the
   language, so it works on a spore this version's loader rejects, and
   installs the reference that says how to fix it.
@@ -179,9 +183,11 @@ and one marked block inside `AGENTS.md` that points to it.
   listed and it exits 1.
 - `spore.md`, `spore.yaml` and `progress.md` are written only when missing
   and never by `--update`.
-- In `AGENTS.md`, only the text between `<!-- sporecaster -->` and
-  `<!-- /sporecaster -->` is ever written; everything else is left as it
-  was. Running init twice leaves the file unchanged.
+- Init never writes an agent file. It prints the sentence that points
+  agents to `.sporecaster/README.md`, or, when `AGENTS.md`, `CLAUDE.md`,
+  `GEMINI.md` or `.github/copilot-instructions.md` already mentions that
+  file, names it instead. Running init twice writes nothing the second
+  time.
 - `--update` rewrites `.sporecaster/agents/convert.md` only if it still
   exists, so a finished conversion stays finished.
 - A spore straight from `init` fails zoom 0 for its template placeholders
@@ -195,8 +201,8 @@ they are how the spore reaches the agents. This feature has no
 `spore.md` covers alone.
 
 Agents are reached in three steps, so each reads only what it needs.
-`AGENTS.md`, which every agent tool reads, carries one block pointing to
-`.sporecaster/README.md`. That README — short, read by every agent — holds
+The project's agent file — `AGENTS.md`, `CLAUDE.md` or whichever its tools
+read — carries one sentence pointing to `.sporecaster/README.md`. That README — short, read by every agent — holds
 the rules, the words, the commands and which instructions to follow for
 which task. `reference.md` holds the format of both files, and
 `method.md` the reasoning, read by the agents that shape or review the
@@ -243,14 +249,16 @@ spore:
   `spore.yaml`.** Rejected: calling the intent file `architecture.md`,
   because "architecture" was already used to mean the shape, and readers
   could not tell which was meant.
-- **Agents stay tool-neutral, found through `AGENTS.md`.** Rejected:
-  shipping them as one tool's subagents, which would tie the method to
-  that tool.
-- **`AGENTS.md` gets a pointer, not the instructions.** A project's
-  `AGENTS.md` is its own; sporecaster adds one marked block and keeps
-  everything else in `.sporecaster/README.md`. Rejected: writing a full
-  `AGENTS.md`, which clashes with the project's own content and cannot be
-  updated.
+- **Agents stay tool-neutral, found through the project's agent file.**
+  Rejected: shipping them as one tool's subagents, which would tie the
+  method to that tool.
+- **The agent file gets one sentence, and the project places it.** `init`
+  prints the sentence that points agents to `.sporecaster/README.md`, where
+  everything else lives, and never writes an agent file. Rejected: writing
+  a full `AGENTS.md`, which clashes with the project's own content and
+  cannot be updated; and appending a marked block automatically, which
+  edits a file the project owns, and may edit the wrong one — tools read
+  `AGENTS.md`, `CLAUDE.md` or others.
 - **This repo is set up by `init` like any other project.** Its
   `.sporecaster/` is generated from `assets/` and committed, and a test
   fails when they differ. Rejected: pointing this repo's agents at

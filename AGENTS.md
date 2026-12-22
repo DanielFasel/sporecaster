@@ -17,7 +17,8 @@ compiler; some tests prove nothing without it.
 - `assets/` is what sporecaster ships into other projects. `assets/sporecaster/`
   becomes their `.sporecaster/`; `assets/reference/<language>.md` becomes
   their `.sporecaster/reference.md`; `assets/templates/` seeds `spore.md`,
-  `spore.yaml` and the block in `AGENTS.md`.
+  `spore.yaml` and `progress.md`, and holds the sentence `init` prints for
+  a project's agent file.
 - This repo's own `.sporecaster/` is generated from `assets/`. Never edit it:
   edit `assets/`, then run `go run ./cmd/sporecaster init --update`. A test
   fails while the two differ.
@@ -39,6 +40,4 @@ compiler; some tests prove nothing without it.
   `exits_test.go`: break the `testdata/calc` fixture in one way and expect
   the issue.
 
-<!-- sporecaster -->
 This project uses sporecaster: its spec is `spore.md` (intent) and `spore.yaml` (shape). Before any change, read `.sporecaster/README.md` and follow it.
-<!-- /sporecaster -->

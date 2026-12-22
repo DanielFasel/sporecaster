@@ -1,10 +1,10 @@
 // Package scaffold writes what `sporecaster init` puts into a project.
 //
-// A project owns spore.md, spore.yaml, progress.md and AGENTS.md: the first
-// three are written only when missing, and AGENTS.md only ever gains or
-// refreshes one marked block. Sporecaster owns .sporecaster/: New and
-// Existing write its files when missing, Update rewrites them and removes
-// files no longer shipped.
+// A project owns spore.md, spore.yaml and progress.md, written only when
+// missing, and its agent files, which init never writes: it prints the
+// sentence that points agents to the guidance. Sporecaster owns
+// .sporecaster/: New and Existing write its files when missing, Update
+// rewrites them and removes files no longer shipped.
 package scaffold
 
 import (
@@ -30,11 +30,6 @@ const (
 
 // toolDir holds the files sporecaster owns in a project.
 const toolDir = ".sporecaster"
-
-const (
-	pointerStart = "<!-- sporecaster -->"
-	pointerEnd   = "<!-- /sporecaster -->"
-)
 
 // Run writes the files mode calls for into the project at root, for
 // language, and reports every file it writes, skips or removes to out.
@@ -87,10 +82,6 @@ func Run(root string, mode Mode, language string, out io.Writer) error {
 			return err
 		}
 	}
-	if err := w.writeAgentsPointer(filepath.Join(root, "AGENTS.md")); err != nil {
-		return err
-	}
-
 	fmt.Fprintln(out)
 	switch mode {
 	case New:
@@ -100,8 +91,9 @@ func Run(root string, mode Mode, language string, out io.Writer) error {
 		fmt.Fprintln(out, "sporecaster added to existing project.")
 		fmt.Fprintln(out, "open "+toolDir+"/agents/convert.md for next steps, then run `sporecaster verify`.")
 	case Update:
-		fmt.Fprintln(out, "refreshed "+toolDir+"/ and the sporecaster block in AGENTS.md. spore.md, spore.yaml and progress.md were not touched.")
+		fmt.Fprintln(out, "refreshed "+toolDir+"/. spore.md, spore.yaml, progress.md and your agent files were not touched.")
 	}
+	w.reportAgentsPointer(root)
 	return nil
 }
 
@@ -175,45 +167,26 @@ func (w writer) removeUnshipped(dir string, keep map[string][]byte) error {
 	return nil
 }
 
-// writeAgentsPointer makes AGENTS.md carry the current sporecaster block: it
-// creates the file if missing, replaces the block between the markers if
-// present, and otherwise appends the block. The rest of the file is the
-// project's and is never changed.
-func (w writer) writeAgentsPointer(path string) error {
-	block := strings.TrimRight(string(assets.AgentsPointer), "\n")
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return w.write(path, []byte(block+"\n"), false)
-	}
-	if err != nil {
-		return fmt.Errorf("reading %s: %w", path, err)
-	}
-	s := string(data)
-	var updated, verb string
-	if i := strings.Index(s, pointerStart); i >= 0 {
-		j := strings.Index(s[i:], pointerEnd)
-		if j < 0 {
-			return fmt.Errorf("%s: %q has no closing %q", path, pointerStart, pointerEnd)
+// agentFiles are the files agent tools read their instructions from, in the
+// order init looks for a pointer to the guidance.
+var agentFiles = []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"}
+
+// reportAgentsPointer tells the user how agents find the guidance. Init never
+// writes an agent file: which one the project's agents read, and what else it
+// says, are the project's own. If one already points to .sporecaster/README.md,
+// init says which; otherwise it prints the sentence to add.
+func (w writer) reportAgentsPointer(root string) {
+	for _, name := range agentFiles {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err == nil && strings.Contains(string(data), toolDir+"/README.md") {
+			w.report("ok", filepath.Join(root, filepath.FromSlash(name)), "points agents to "+toolDir+"/README.md")
+			return
 		}
-		updated = s[:i] + block + s[i+j+len(pointerEnd):]
-		verb = "updated"
-	} else {
-		sep := "\n"
-		if !strings.HasSuffix(s, "\n") {
-			sep = "\n\n"
-		}
-		updated = s + sep + block + "\n"
-		verb = "added"
 	}
-	if updated == s {
-		w.report("ok", path, "sporecaster block current")
-		return nil
-	}
-	if err := os.WriteFile(path, []byte(updated), 0o644); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	w.report(verb, path, "sporecaster block")
-	return nil
+	fmt.Fprintln(w.out)
+	fmt.Fprintln(w.out, "Add this to the file your agents read their instructions from — AGENTS.md, CLAUDE.md or another:")
+	fmt.Fprintln(w.out)
+	fmt.Fprintln(w.out, "  "+strings.TrimSpace(string(assets.AgentsPointer)))
 }
 
 func fileExists(path string) bool {

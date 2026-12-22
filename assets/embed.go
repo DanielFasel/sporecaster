@@ -3,8 +3,8 @@
 // The sporecaster/ directory mirrors a project's .sporecaster/ exactly, apart
 // from reference.md, which is reference/common.md followed by the part for
 // the project's language. The templates seed the files the project owns:
-// spore.md, spore.yaml, progress.md, and the pointer block added to
-// AGENTS.md.
+// spore.md, spore.yaml and progress.md; agents-pointer.md is the sentence
+// init prints for the project's agent file.
 package assets
 
 import (
