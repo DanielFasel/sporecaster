@@ -19,7 +19,7 @@ type Checker struct{}
 func (c Checker) Describe(zoom int) string {
 	switch zoom {
 	case 1:
-		return "Checking that the app boots in the test environment, with its bundle frozen. Rails checks are being built: routes, models, relations and fields are not checked yet."
+		return "Checking that the app boots in the test environment, with its bundle frozen; that the models spore.yaml declares are the Active Record models the app defines; and that every table in db/schema.rb has its model. Rails checks are being built: routes, relations and fields are not checked yet."
 	case 2:
 		return "Checking that the gems the Gemfile names, as Gemfile.lock lists them, are the dependencies spore.yaml declares."
 	}
@@ -28,17 +28,22 @@ func (c Checker) Describe(zoom int) string {
 
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	booted := spore.Result{Zoom: 1, Label: "Rails app — boots", OK: true}
-	if _, err := boot(root); err != nil {
+	a, err := boot(root)
+	if err != nil {
 		booted.OK = false
 		booted.Issues = strings.Split(err.Error(), "\n")
 	}
-	return []spore.Result{
-		booted,
-		{
+	results := []spore.Result{booted}
+	if a != nil {
+		sch, schemaErr := readSchema(root)
+		results = append(results, checkDatabases(a), checkModels(s, a), checkTables(s, a, sch, schemaErr))
+	}
+	return append(results,
+		spore.Result{
 			Zoom:   1,
-			Label:  "rails — routes and models not checked yet",
-			Issues: []string{"verify/rails checks the gems so far: routes, models, relations and fields are not compared with the app yet"},
+			Label:  "rails — routes, relations and fields not checked yet",
+			Issues: []string{"verify/rails checks gems and models so far: routes, relations and fields are not compared with the app yet"},
 		},
 		checkDependencies(s, root),
-	}
+	)
 }

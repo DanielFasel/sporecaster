@@ -65,6 +65,22 @@ type Route struct {
 	Feature string `yaml:"feature" json:"feature"`
 }
 
+// Model is a persisted model: a Rails Active Record class. Its fields and
+// relations are complete lists; an empty one means none.
+type Model struct {
+	Name      string     `yaml:"name"      json:"name"`
+	Fields    []Field    `yaml:"fields"    json:"fields"`
+	Relations []Relation `yaml:"relations" json:"relations"`
+}
+
+// Relation is an association, as the model's code declares it.
+type Relation struct {
+	Name    string `yaml:"name"    json:"name"`
+	Kind    string `yaml:"kind"    json:"kind"`
+	Model   string `yaml:"model"   json:"model"`
+	Through string `yaml:"through" json:"through"`
+}
+
 type ExternalChannel struct {
 	Name        string    `yaml:"name"        json:"name"`
 	Type        string    `yaml:"type"        json:"type"`
@@ -107,6 +123,7 @@ type Spore struct {
 	Description      string            `yaml:"description"       json:"description"`
 	Language         string            `yaml:"language"          json:"language"`
 	Dependencies     []string          `yaml:"dependencies"      json:"dependencies"`
+	Models           []Model           `yaml:"models"            json:"models"`
 	GoLayout         string            `yaml:"go_layout"         json:"go_layout"`
 	ErrorHandling    ErrorHandling     `yaml:"error_handling"    json:"error_handling"`
 	Packages         []Package         `yaml:"packages"          json:"packages"`

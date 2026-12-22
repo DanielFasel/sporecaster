@@ -164,3 +164,102 @@ func TestDescribesTheLevelsItReports(t *testing.T) {
 		}
 	}
 }
+
+func TestReadsTheSchema(t *testing.T) {
+	root, _ := fixture(t)
+	sch, err := readSchema(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(sch.order, []string{"authors", "books", "loans", "members"}) {
+		t.Errorf("tables %v", sch.order)
+	}
+	if got := sch.tables["loans"]; len(got) != 6 || got[2] != (column{name: "due_on", typ: "date"}) {
+		t.Errorf("loans columns %v", got)
+	}
+}
+
+func TestSchemaLineNotUnderstood(t *testing.T) {
+	root, _ := fixture(t)
+	path := filepath.Join(root, "db", "schema.rb")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := strings.Replace(string(data), `  add_foreign_key "books", "authors"`, `  create_view "overdue", sql_definition: "SELECT 1"`, 1)
+	if err := os.WriteFile(path, []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSchema(root); err == nil || !strings.Contains(err.Error(), "a line verify does not read: create_view") {
+		t.Errorf("want the unread line named, got %v", err)
+	}
+}
+
+func TestStructureSQLIsNotReadYet(t *testing.T) {
+	root, _ := fixture(t)
+	if err := os.Rename(filepath.Join(root, "db", "schema.rb"), filepath.Join(root, "db", "structure.sql")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSchema(root); err == nil || !strings.Contains(err.Error(), "structure.sql is not read yet") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// The fixture fails only for what is not checked yet.
+func TestFixturePasses(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	for _, r := range (Checker{}).Run(s, root) {
+		if !r.OK && !strings.Contains(r.Label, "not checked yet") {
+			t.Errorf("zoom %d %s: %s", r.Zoom, r.Label, issues(r))
+		}
+	}
+}
+
+// result runs the checker and returns the result whose label starts with
+// prefix.
+func result(t *testing.T, s *spore.Spore, root, prefix string) spore.Result {
+	t.Helper()
+	for _, r := range (Checker{}).Run(s, root) {
+		if strings.HasPrefix(r.Label, prefix) {
+			return r
+		}
+	}
+	t.Fatalf("no result %q", prefix)
+	return spore.Result{}
+}
+
+func TestModelDrift(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	if err := os.WriteFile(filepath.Join(root, "app", "models", "fine.rb"), []byte("class Fine < ApplicationRecord\nend\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.Models = append(s.Models, spore.Model{Name: "Reservation"})
+	r := result(t, s, root, "models")
+	for _, want := range []string{
+		"Fine: defined in app/models/fine.rb, but not declared under models",
+		"Reservation: declared, but the app defines no such model",
+	} {
+		if !strings.Contains(issues(r), want) {
+			t.Errorf("no issue %q in:\n%s", want, issues(r))
+		}
+	}
+}
+
+func TestTableWithoutAModel(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	path := filepath.Join(root, "db", "schema.rb")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extra := strings.Replace(string(data), `  create_table "members"`, "  create_table \"fines\", force: :cascade do |t|\n    t.integer \"amount\"\n  end\n\n  create_table \"members\"", 1)
+	if err := os.WriteFile(path, []byte(extra), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := result(t, s, root, "tables"); !strings.Contains(issues(r), "fines: no declared model has this table") {
+		t.Errorf("got %v", r)
+	}
+}

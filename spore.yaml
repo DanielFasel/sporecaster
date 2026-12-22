@@ -178,6 +178,19 @@ packages:
           - { name: Path,    type: string }
           - { name: Handler, type: string }
           - { name: Feature, type: string }
+      - name: Model
+        kind: struct
+        fields:
+          - { name: Name,      type: string }
+          - { name: Fields,    type: "[]Field" }
+          - { name: Relations, type: "[]Relation" }
+      - name: Relation
+        kind: struct
+        fields:
+          - { name: Name,    type: string }
+          - { name: Kind,    type: string }
+          - { name: Model,   type: string }
+          - { name: Through, type: string }
       - name: ExternalChannel
         kind: struct
         fields:
@@ -222,6 +235,7 @@ packages:
           - { name: Description,      type: string }
           - { name: Language,         type: string }
           - { name: Dependencies,     type: "[]string" }
+          - { name: Models,           type: "[]Model" }
           - { name: GoLayout,         type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
           - { name: Packages,         type: "[]Package" }
@@ -337,6 +351,10 @@ packages:
         role: Boots the app through bin/rails runner and reads what it reports
       - name: app.rb
         role: The Ruby the booted app runs to report its routes and models
+      - name: schema.go
+        role: Reads db/schema.rb, failing on any line it does not understand
+      - name: zoom1_models.go
+        role: "Zoom 1 checks: models, tables, databases"
     imports:
       - spore
     exports:

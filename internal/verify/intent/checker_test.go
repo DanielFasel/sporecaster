@@ -125,6 +125,12 @@ func TestBadAndDuplicateFeatureHeadings(t *testing.T) {
 	assertIssue(t, failed, `feature heading "### No id here"`)
 }
 
+func TestUndescribedModel(t *testing.T) {
+	s := baseSpore()
+	s.Models = []spore.Model{{Name: "Book"}}
+	assertIssue(t, run(t, goodDoc, s), `model "Book" is not named`)
+}
+
 func TestUndescribedPackage(t *testing.T) {
 	s := baseSpore()
 	s.Packages = append(s.Packages, spore.Package{Name: "verify/golang"})

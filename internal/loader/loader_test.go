@@ -126,6 +126,29 @@ func TestGoRoutesAreRejected(t *testing.T) {
 	wantError(t, load(t, spore), "line 28: external_channels[api].routes: routes are not checked for Go yet")
 }
 
+func TestGoModelsAreRejected(t *testing.T) {
+	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\nmodels: [{name: Book}]\n", 1))
+	wantError(t, err, "line 3: models: not checked for Go yet")
+}
+
+func TestModelRules(t *testing.T) {
+	err := load(t, `app: library
+language: rails
+models:
+  - name: Book
+    relations:
+      - { name: loans, kind: has_many }
+      - { name: loans, kind: has_many }
+      - { name: members, kind: has_many, through: borrowings }
+  - name: Book
+`)
+	wantError(t, err,
+		"models[Book].relations[loans]: declared more than once",
+		`models[Book].relations[members].through: Book has no relation "borrowings"`,
+		"models[Book]: declared more than once",
+	)
+}
+
 func TestGoDependenciesAreRejected(t *testing.T) {
 	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\ndependencies: [yaml]\n", 1))
 	wantError(t, err, "line 3: dependencies: not checked for Go yet")

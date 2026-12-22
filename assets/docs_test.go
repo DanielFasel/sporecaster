@@ -24,7 +24,7 @@ var yamlBlock = regexp.MustCompile("(?s)```yaml\n(.*?)```")
 // one rejects (the loader's dialect), keyed Type.Field: those its reference
 // need not show.
 var languages = map[string]map[string]bool{
-	"golang": {"ExternalChannel.Routes": true, "Spore.Dependencies": true},
+	"golang": {"ExternalChannel.Routes": true, "Spore.Dependencies": true, "Spore.Models": true},
 	"rails": {
 		"Spore.GoLayout": true, "Spore.ErrorHandling": true, "Spore.Packages": true,
 		"Spore.Goroutines": true, "Spore.InternalChannels": true,

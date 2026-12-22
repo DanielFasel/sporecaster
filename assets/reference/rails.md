@@ -20,10 +20,49 @@ are described in `spore.md` until their checks exist.
 
 ### What Rails fixes, and the spore does not restate
 
+- A model's `id`, `created_at` and `updated_at`, and each `belongs_to`'s
+  foreign key column.
+- A relation's target model when its name implies it: `has_many :books`
+  is a `Book`.
+- Models that gems define, such as Active Storage's, and their tables.
 - `(.:format)` on a route, and the PUT that `resources` draws beside every
   PATCH with the same path and handler.
 - Routes that gems draw, such as Active Storage's or Devise's, and mounted
   engines' own routes.
+
+### Models
+
+Every Active Record model the app defines, with its fields and its
+relations, each list complete — an empty one means none:
+
+```yaml
+models:
+  - name: Book
+    fields:
+      - { name: title, type: string }
+      - { name: published_on, type: date }
+    relations:
+      - { name: author, kind: belongs_to }
+      - { name: loans,  kind: has_many }
+      - { name: readers, kind: has_many, through: loans, model: Member }
+```
+
+- **`fields`** are the columns of the model's table in `db/schema.rb`, by
+  name and by the type the schema writes (`string`, `text`, `integer`,
+  `date`, `datetime`, `boolean` …). Column options and indexes are left to
+  `spore.md` and tests.
+- **`relations`** are the model's associations as its code declares them:
+  `kind` is the macro (`belongs_to`, `has_many`, `has_one`,
+  `has_and_belongs_to_many`, `has_one_attached`, `has_many_attached`,
+  `has_rich_text`); `model` the target, written only when the name does not
+  imply it; `through` the relation a `has_many :through` goes through.
+
+Zoom 1 checks that the declared models are exactly the models the app
+defines, both ways, and that every table `db/schema.rb` creates belongs to a
+declared model, a `has_and_belongs_to_many` join table, or a gem's model.
+Zoom 0 checks that every model is named under Components in `spore.md`.
+An app that keeps `db/structure.sql` instead of `db/schema.rb`, or uses
+several databases, is told that verify does not read it yet.
 
 ### Dependencies
 

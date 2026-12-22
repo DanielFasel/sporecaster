@@ -34,6 +34,9 @@ func dialect(s *spore.Spore, lines map[string]int) []string {
 		if len(s.Dependencies) > 0 {
 			add("dependencies", "dependencies: not checked for Go yet — go.mod is their record")
 		}
+		if len(s.Models) > 0 {
+			add("models", "models: not checked for Go yet — describe the data model in spore.md")
+		}
 		for _, ch := range s.ExternalChannels {
 			if len(ch.Routes) > 0 {
 				add("external_channels", "external_channels[%s].routes: routes are not checked for Go yet — describe them under their feature in spore.md", ch.Name)

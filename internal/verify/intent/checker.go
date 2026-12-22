@@ -116,8 +116,8 @@ func checkFeatureIDs(name string, doc document) spore.Result {
 	return result(name+" — feature ids are unique and well-formed", issues)
 }
 
-// checkComponents requires every package in the spore to be named in
-// `backticks` in the components section. The reverse is not checked:
+// checkComponents requires every package and model in the spore to be named
+// in `backticks` in the components section. The reverse is not checked:
 // the document may describe components the spore does not cover, which is
 // how doc-only parts of a mixed project are recorded.
 func checkComponents(name string, s *spore.Spore, doc document) spore.Result {
@@ -128,7 +128,12 @@ func checkComponents(name string, s *spore.Spore, doc document) spore.Result {
 			issues = append(issues, fmt.Sprintf("package %q is not named in \"## Components\"", pkg.Name))
 		}
 	}
-	return result(name+" — every package in spore.yaml is described as a component", issues)
+	for _, m := range s.Models {
+		if !spans[m.Name] {
+			issues = append(issues, fmt.Sprintf("model %q is not named in \"## Components\"", m.Name))
+		}
+	}
+	return result(name+" — every package and model in spore.yaml is described as a component", issues)
 }
 
 // checkEntryPoints requires every command and route to name a feature the

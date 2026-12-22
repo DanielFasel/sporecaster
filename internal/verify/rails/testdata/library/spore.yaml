@@ -14,6 +14,35 @@ dependencies:
   - sqlite3
   - tzinfo-data
 
+# Every Active Record model the app defines. Never written: id, created_at,
+# updated_at, each belongs_to's foreign key, and a relation's model when its
+# name implies it. Fields and relations are complete: an empty list means none.
+models:
+  - name: Author
+    fields:
+      - { name: name, type: string }
+    relations:
+      - { name: books, kind: has_many }
+  - name: Book
+    fields:
+      - { name: title, type: string }
+    relations:
+      - { name: author, kind: belongs_to }
+      - { name: loans,  kind: has_many }
+  - name: Member
+    fields:
+      - { name: name,  type: string }
+      - { name: email, type: string }
+    relations:
+      - { name: loans, kind: has_many }
+  - name: Loan
+    fields:
+      - { name: due_on,      type: date }
+      - { name: returned_at, type: datetime }
+    relations:
+      - { name: book,   kind: belongs_to }
+      - { name: member, kind: belongs_to }
+
 external_channels:
   - name: web
     type: http

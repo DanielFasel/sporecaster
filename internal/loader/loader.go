@@ -202,6 +202,33 @@ func validate(s *spore.Spore, o old) []string {
 		gems[d] = true
 	}
 
+	models := map[string]bool{}
+	for i, m := range s.Models {
+		label := fmt.Sprintf("models[%d]", i)
+		if m.Name != "" {
+			label = "models[" + m.Name + "]"
+		}
+		switch {
+		case m.Name == "":
+			add("%s: name is required", label)
+		case models[m.Name]:
+			add("%s: declared more than once", label)
+		}
+		models[m.Name] = true
+		relations := map[string]bool{}
+		for _, r := range m.Relations {
+			if relations[r.Name] {
+				add("%s.relations[%s]: declared more than once", label, r.Name)
+			}
+			relations[r.Name] = true
+		}
+		for _, r := range m.Relations {
+			if r.Through != "" && !relations[r.Through] {
+				add("%s.relations[%s].through: %s has no relation %q", label, r.Name, m.Name, r.Through)
+			}
+		}
+	}
+
 	ref := func(field, name string) {
 		if name != "" && !declared[name] {
 			add("%s: no package %q in spore.yaml", field, name)

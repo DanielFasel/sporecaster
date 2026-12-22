@@ -140,6 +140,10 @@ the issues under each failure.
 - Given `language: rails`, zoom 1 boots the app through `bin/rails runner`
   in the test environment, with the bundle frozen, and fails with the
   app's own error, its backtrace left out, when it does not boot.
+- Given `language: rails`, zoom 1 fails for a model the app defines but
+  `spore.yaml` does not declare, a declared model the app does not define,
+  and a table in `db/schema.rb` that no declared model, join table or gem
+  model has; zoom 0 fails for a model not named under Components.
 - Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
   under DEPENDENCIES with the declared `dependencies`, both ways, without
   booting the app; and verify fails for what the Rails checker does not
