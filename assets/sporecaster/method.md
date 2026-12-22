@@ -14,16 +14,37 @@ isolation, and the design still erodes until nobody, human or AI, has a
 clear picture of what the codebase is.
 
 The spore makes the design an explicit artifact that people and agents read
-and edit directly. A change to the program starts as a change to the spore;
-the code is derived from it. The code becomes the *derivation* of intent,
-not its only record.
+and edit directly. A change to the program starts as a change to the spore,
+and the code is built from it. The code stops being the only record of the
+intent behind it.
+
+## Which side is wrong
+
+Spore and code are meant to agree at every moment, so a disagreement says
+that one of them is wrong — not which. Building runs from the spore to the
+code, but that does not make the spore right: a requirement misread, a
+contract that turned out unworkable, a decision overtaken by what the code
+taught. Fixing the code to match such a spore only moves the mistake into
+the code.
+
+So the check runs from the top down, and the fix goes where the mistake is.
+Intent comes first because everything below is derived from it: a wrong
+feature makes its contracts and its code wrong with it, and fixing those
+first is wasted work. Then the shape, then the code.
+
+The one asymmetry is who decides. Fixing code to match a spore that is
+right is routine; any agent may do it. Deciding that the spore is wrong is
+a change of intent or of a contract, so a person makes it and *Decisions*
+records why. Without that, keeping the two aligned turns into editing
+`spore.yaml` until verify passes, and the spore becomes a mirror of the
+code instead of a check on it.
 
 ## Two halves
 
-`spore.yaml` wins on shape, `spore.md` on intent and behaviour. When the two
-disagree with each other — `spore.md` describes a component that
-`spore.yaml` lays out differently — neither wins silently. That is a bug in
-the spore, fixed in the spore before any code changes.
+`spore.yaml` is where shape is decided, `spore.md` where intent and
+behaviour are. When the two disagree with each other — `spore.md` describes
+a component that `spore.yaml` lays out differently — neither wins silently.
+That is a bug in the spore, fixed in the spore before any code changes.
 
 Each fact has one home because a fact written twice will disagree with
 itself eventually. That is why `description` fields in `spore.yaml` stay

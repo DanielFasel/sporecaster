@@ -1,17 +1,21 @@
 # Sporecaster
 
 This project is built from a **spore**: a spec in two files that the code
-must follow.
+is kept in line with.
 
 - **`spore.md`** — the *intent*: what the app is for, its components, its
   features with acceptance criteria, and the decisions behind them. Prose,
-  reviewed by people. Authoritative on intent and behaviour.
+  reviewed by people. Where intent and behaviour are decided.
 - **`spore.yaml`** — the *shape*: packages, public contracts, imports, entry
-  points, flows. Authoritative on shape. `sporecaster verify` checks the
+  points, flows. Where shape is decided. `sporecaster verify` checks the
   code against it.
 
-When the code and the spore disagree, the code is wrong — or the spore is
-changed first, on purpose.
+The spore and the code agree at all times. When they don't, check from the
+top down — `spore.md`, then `spore.yaml`, then the code — and fix the first
+level that is wrong; the levels below follow it. Neither side is right by
+default. But deciding that the spore is wrong — a change of intent or of a
+contract — is a person's call, recorded under *Decisions* in `spore.md`;
+fixing code to match a spore that is right is routine.
 
 ## Rules
 

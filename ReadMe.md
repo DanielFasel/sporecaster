@@ -1,6 +1,6 @@
 # Sporecaster
 
-> Sporecaster defines what your codebase is for and what shape it has, and verifies it holds — giving AI agents the context to keep it growing without becoming messy and unmaintainable. Your spore is the single source of truth. The code follows.
+> Sporecaster defines what your codebase is for and what shape it has, and verifies it holds — giving AI agents the context to keep it growing without becoming messy and unmaintainable. Spore and code agree at all times — and when they don't, you check the spore first.
 
 ---
 

@@ -103,7 +103,7 @@ Flag:
 - **The same explanation in both** — one copy will go stale. Keep the one
   in its proper home.
 
-*Why:* each half is authoritative for different things. A fact in the
+*Why:* each half is the home of different things. A fact in the
 wrong half is either unchecked when it could be checked, or pinned in a
 format nobody reviews as prose. A fact in both halves is guaranteed to
 disagree with itself eventually, and then nobody knows which copy is

@@ -225,11 +225,17 @@ spore:
 
 ## Decisions
 
-- **The spore is authoritative; the code is derived.** When they disagree,
-  the code is wrong. Rejected: documentation that trails the code, which
-  goes stale by construction.
-- **Two halves, each authoritative for different things.** `spore.yaml`
-  wins on shape, `spore.md` on intent and behaviour, and each fact has one
+- **Spore and code agree at all times; the spore is checked first.** Work
+  is built from the spore down, and a disagreement is checked from the top
+  down — `spore.md`, `spore.yaml`, the code — with the fix made at the
+  first level that is wrong. Neither side is right by default, but deciding
+  that the spore is wrong is a person's call, recorded here. Rejected: the
+  code always wrong, which turns a mistaken spec into broken code; the
+  spore always edited to match, which makes it a mirror of the code instead
+  of a check on it; and documentation that trails the code, which goes
+  stale by construction.
+- **Two halves, each the home of different facts.** `spore.yaml` holds the
+  shape, `spore.md` the intent and behaviour, and each fact has one
   home. Rejected: putting flows and descriptions only in `spore.yaml` —
   package-sequence flows do not fit convention-driven frameworks such as
   Rails, and `description` strings in YAML rot unreviewed.
