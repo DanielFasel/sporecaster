@@ -3,6 +3,12 @@
 This file explains standard Go project structure and maps each concept to its
 representation in `spore.yaml`. Read `.sporecaster/README.md` first.
 
+`spore.yaml` is read strictly: a field this file does not describe is an
+error, and every package name a field refers to — `imports`, `parent`,
+`started_by`, `owned_by`, a flow step's `package` and the rest — must be
+declared under `core` or `packages`. Verify lists every such problem and
+runs no checks until they are fixed.
+
 ---
 
 ## Standard Go project structure

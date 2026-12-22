@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
+
+	"github.com/DanielFasel/sporecaster/internal/loader"
 )
 
 // feature: init-project — this repo is set up by `sporecaster init` like any
@@ -85,5 +87,23 @@ func TestToolFilesConvertOnlyWhenAsked(t *testing.T) {
 func TestToolFilesUnknownLanguage(t *testing.T) {
 	if _, err := ToolFiles("cobol", false); err == nil {
 		t.Error("want an error for a language without a reference")
+	}
+}
+
+// feature: init-project — the spore.yaml init writes must load, so a fresh
+// project starts from a spore verify accepts.
+func TestSporeTemplatesLoad(t *testing.T) {
+	for _, language := range []string{"golang"} {
+		tmpl, err := SporeTemplate(language)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "spore.yaml")
+		if err := os.WriteFile(path, tmpl, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loader.Load(path); err != nil {
+			t.Errorf("%s template: %v", language, err)
+		}
 	}
 }

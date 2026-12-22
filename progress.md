@@ -7,7 +7,8 @@
 
 ### Verify
 - Zoom 0 — intent: spore.md has its sections, names every package as a component, and every command, route and flow names a documented feature (opt-in)
-- Zoom 1 — skeleton: package directories exist, declared files present, parent references resolve, Go package declarations correct
+- Loading: spore.yaml is read strictly — unknown fields, missing `app`/`language`, duplicate packages and names that resolve to no package are all reported at once, before any check runs
+- Zoom 1 — skeleton: package directories exist, declared files present, Go package declarations correct
 - Zoom 2 — connections: import graph (declared vs actual, both directions), CLI commands handled in core, os.Exit only in `terminates_at`, sentinel errors exported, goroutines started/stopped and internal channels made/sent/received/closed where declared
 - Zoom 3 — contracts: symbols by name and kind in both directions; func signatures; struct fields; interface methods; var/const types; `implements` assertions present
 - Rails: placeholder checker reports "not implemented" instead of passing

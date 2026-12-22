@@ -61,12 +61,6 @@ func TestReportsDrift(t *testing.T) {
 			zoom:  1,
 			issue: "package main, want calc",
 		},
-		{
-			name:  "parent not declared",
-			spore: func(t *testing.T, s *spore.Spore) { pkg(t, s, "ops/add").Parent = "operations" },
-			zoom:  1,
-			issue: `declared parent "operations" not found`,
-		},
 
 		// Zoom 2 — connections
 		{

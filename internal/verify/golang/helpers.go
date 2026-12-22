@@ -6,8 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
 func noTestFiles(fi os.FileInfo) bool {
@@ -22,15 +20,6 @@ func dirExists(path string) bool {
 func leafName(name string) string {
 	parts := strings.Split(name, "/")
 	return parts[len(parts)-1]
-}
-
-func packageExists(packages []spore.Package, name string) bool {
-	for _, p := range packages {
-		if p.Name == name {
-			return true
-		}
-	}
-	return false
 }
 
 func readModulePath(root string) (string, error) {

@@ -1,7 +1,6 @@
 package golang
 
 import (
-	"fmt"
 	"path/filepath"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
@@ -16,21 +15,6 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	corePkg := coreGoPackage(s)
 
 	// ── Zoom 1: structure ───────────────────────────────────────────────
-
-	for _, pkg := range s.Packages {
-		if pkg.Parent == "" {
-			continue
-		}
-		if !packageExists(s.Packages, pkg.Parent) {
-			results = append(results, spore.Result{
-				Zoom:        1,
-				Label:       fmt.Sprintf("%s — parent %q declared but not found in spore.yaml", pkg.Name, pkg.Parent),
-				PackageName: pkg.Name,
-				OK:          false,
-				Issues:      []string{fmt.Sprintf("declared parent %q not found in spore.yaml", pkg.Parent)},
-			})
-		}
-	}
 
 	results = append(results, withPkg(checkDir(s.Core.Name+" (core)", corePath, s.Core.Files), s.Core.Name))
 	if dirExists(corePath) {

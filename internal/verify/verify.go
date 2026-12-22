@@ -91,7 +91,7 @@ func zoomDescription(z int) string {
 	case 0:
 		return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, and that every entry point and flow belongs to a documented feature."
 	case 1:
-		return "Checking that all declared package directories exist, declared files are present, parent references resolve, and Go package declarations match spore.yaml."
+		return "Checking that all declared package directories exist, declared files are present, and Go package declarations match spore.yaml."
 	case 2:
 		return "Checking that the import graph matches spore.yaml, CLI commands are handled, os.Exit is restricted to the declared package, sentinel errors are exported, and declared goroutines and channels are started, used and closed where spore.yaml says."
 	case 3:

@@ -33,8 +33,11 @@ and no imports. Every other package depends on it rather than on each
 other, which keeps the dependency graph a star rather than a web. Its JSON
 tags make it the wire format for the visualiser as well.
 
-`loader` turns a `spore.yaml` on disk into a `*spore.Spore` and rejects
-files missing required fields. It knows nothing about what the fields mean.
+`loader` turns a `spore.yaml` on disk into a `*spore.Spore`, and rejects
+one that is not a well-formed spore: a field the model does not define, a
+missing `app` or `language`, a package declared twice, or a name that
+refers to no declared package. It reports every such problem at once. It
+checks that names resolve, not what they mean for any language.
 
 `verify` owns the `Checker` interface — the extension point for new
 languages — and the report: it runs a checker, groups results by zoom
@@ -77,8 +80,10 @@ the issues under each failure.
   ends with `spore verified: all checks passed`, and exits 0.
 - Given any failing check, verify prints `FAIL` with each issue beneath
   it, ends with `spore verification failed`, and exits 1.
-- Given a `spore.yaml` that cannot be read or lacks `app` or `language`,
-  verify prints the error to stderr and exits 1 without running checks.
+- Given a `spore.yaml` that cannot be read, has a field sporecaster does
+  not define, lacks `app` or `language`, or names a package it does not
+  declare, verify prints every such problem to stderr and exits 1 without
+  running checks.
 - Given a `spore.yaml` without `intent`, no zoom 0 checks are reported.
 - Given a `spore.yaml` with `intent`, zoom 0 fails when `spore.md` lacks a
   required section, a package is not named under *Components*, or a
@@ -194,6 +199,13 @@ read only by the agents that shape or review the spore:
 - **Check failures are data, not errors.** A failing check is a `Result`
   with `OK: false`; errors are reserved for setup failures. This lets one
   run report every problem instead of stopping at the first.
+- **A malformed spore is an error, not a failed check.** Unknown fields
+  and names that resolve to nothing are rejected by the loader, all at
+  once, before any checker runs, so a checker can trust every name it is
+  given. Rejected: ignoring unknown fields, which let a misspelt key
+  (`stoped_by`) switch a check off without a word; and reporting them as
+  check results, which left every checker to cope with names that point
+  nowhere.
 - **The intent checks are opt-in and one-directional.** They run only when
   `spore.yaml` names an intent file, so existing spores keep working.
   Every package must appear in `spore.md`, but not the reverse, because

@@ -218,16 +218,16 @@ packages:
 
   - name: loader
     kind: internal
-    description: Reads spore.yaml into a *spore.Spore and rejects files missing required fields.
+    description: Reads spore.yaml into a *spore.Spore and rejects a malformed spore.
     files:
       - name: loader.go
-        role: YAML parsing, structural validation, spore.Spore construction
+        role: Strict YAML decoding and the checks that names resolve
     imports:
       - spore
     exports:
       - name: Load
         kind: func
-        description: Reads and parses the spore.yaml at path, validates required fields, and returns the populated Spore. Returns an error for missing files, invalid YAML, or absent required fields.
+        description: Reads the spore.yaml at path. Returns one error listing every problem — unreadable file, invalid YAML, unknown field, missing app or language, duplicate package, name that resolves to no package.
         signature: "(path string) (*spore.Spore, error)"
 
   - name: verify
@@ -287,7 +287,7 @@ packages:
       - name: ast.go
         role: AST-to-string helpers shared by zoom checks (exprString, funcTypeString, fieldListString, returnString)
       - name: helpers.go
-        role: File system and spore utilities (dirExists, leafName, packageExists, readModulePath, readPkgDecl, noTestFiles)
+        role: File system and spore utilities (dirExists, leafName, readModulePath, readPkgDecl, noTestFiles)
     imports:
       - spore
     exports:
