@@ -2,7 +2,6 @@ app: sporecaster
 description: Verifies that a project's code still matches its spore, and ships the templates and agent instructions that make the spore the first thing every agent reads.
 language: golang
 go_layout: internal             # packages other than entry packages live under internal/
-intent: spore.md                # intent half of the spore; enables zoom 0 checks
 
 error_handling:
   terminates_at: main           # only the main package may end the process
@@ -221,7 +220,6 @@ packages:
           - { name: Description,      type: string }
           - { name: Language,         type: string }
           - { name: GoLayout,         type: string }
-          - { name: Intent,           type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
           - { name: Packages,         type: "[]Package" }
           - { name: ExternalChannels, type: "[]ExternalChannel" }

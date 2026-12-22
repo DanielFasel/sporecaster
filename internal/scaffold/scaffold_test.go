@@ -75,6 +75,19 @@ func TestExistingAddsTheConvertAgent(t *testing.T) {
 	}
 }
 
+// A conversion writes spore.md first, so --existing writes the same
+// project files as --new: the spore.md template included.
+func TestExistingWritesTheSameProjectFilesAsNew(t *testing.T) {
+	newRoot, existingRoot := t.TempDir(), t.TempDir()
+	run(t, newRoot, New)
+	run(t, existingRoot, Existing)
+	for _, name := range []string{"spore.md", "spore.yaml", "progress.md"} {
+		if read(t, newRoot, name) != read(t, existingRoot, name) {
+			t.Errorf("%s differs between --new and --existing", name)
+		}
+	}
+}
+
 func TestProjectFilesAreWrittenOnlyWhenMissing(t *testing.T) {
 	for _, mode := range []Mode{New, Existing} {
 		root := t.TempDir()

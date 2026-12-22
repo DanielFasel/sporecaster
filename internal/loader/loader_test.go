@@ -157,6 +157,11 @@ func TestCoreSaysWhereItWent(t *testing.T) {
 	}
 }
 
+func TestRetiredIntentFieldIsRejected(t *testing.T) {
+	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\nintent: spore.md\n", 1))
+	wantError(t, err, "line 3: intent: removed", "always checks spore.md")
+}
+
 func TestGoPackageSaysWhy(t *testing.T) {
 	err := load(t, strings.Replace(valid, "  - name: expr\n", "  - name: expr\n    go_package: expressions\n", 1))
 	wantError(t, err, "line 8: go_package: removed", "is package main")

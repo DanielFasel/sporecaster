@@ -9,7 +9,9 @@
 package intent
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -22,17 +24,22 @@ const zoomLevel = 0
 
 var requiredSections = []string{"intent", "components", "features"}
 
-// Checker implements verify.Checker for the intent document named in the
-// spore's `intent` field. When that field is empty it reports nothing, so
-// projects without one are unaffected.
+// fileName is the intent half of every spore. It has no other name, and no
+// setting turns these checks off.
+const fileName = "spore.md"
+
+// Checker implements verify.Checker for spore.md. It always runs: a project
+// without spore.md fails zoom 0, since a spore is both halves.
 type Checker struct{}
 
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
-	if s.Intent == "" {
-		return nil
+	name := fileName
+	data, err := os.ReadFile(filepath.Join(root, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return []spore.Result{result(name+" — document present", []string{
+			"no spore.md in the project root: every spore has one, its intent half; .sporecaster/reference.md gives its format",
+		})}
 	}
-	name := s.Intent
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 	if err != nil {
 		return []spore.Result{result(name+" — document present", []string{err.Error()})}
 	}
@@ -75,7 +82,7 @@ func (c Checker) Describe(zoom int) string {
 	if zoom != zoomLevel {
 		return ""
 	}
-	return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
+	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
 }
 
 func checkSections(name string, doc document) spore.Result {

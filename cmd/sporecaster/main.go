@@ -142,8 +142,7 @@ func isSupported(lang string) bool {
 }
 
 // checkerFor returns the language checker for language combined with the
-// intent checker, which is language-independent and reports nothing unless
-// the spore names an intent document.
+// intent checker, which is language-independent and always runs.
 func checkerFor(language string) (verify.Checker, error) {
 	var lang verify.Checker
 	switch language {

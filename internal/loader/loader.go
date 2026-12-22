@@ -81,6 +81,10 @@ var retired = map[string]string{
 		"(.sporecaster/reference.md)",
 	"go_package in spore.Package": "go_package: removed — a package with kind: entry " +
 		"is package main; any other package's Go name is the last element of its name",
+	"intent in spore.Spore": "intent: removed — zoom 0 always checks spore.md in the " +
+		"project root; delete this line",
+	"architecture in spore.Spore": "architecture: removed — the intent half is always " +
+		"spore.md in the project root; rename the file to spore.md and delete this line",
 }
 
 // unknownField matches the decoder's message for a field the model lacks,

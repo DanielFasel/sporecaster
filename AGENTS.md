@@ -22,11 +22,12 @@ compiler; some tests prove nothing without it.
   edit `assets/`, then run `go run ./cmd/sporecaster init --update`. A test
   fails while the two differ.
 - A new or renamed `spore.yaml` field goes into `internal/spore/spore.go`
-  and the reference in the same change: `assets/reference/common.md` if
+  and the reference in the same change — `assets/reference/common.md` if
   every language has it, `assets/reference/<language>.md` if not. A test
   fails until the reference shows every field and every example in it
   decodes. Add it to the `spore.yaml` template only if every new project
-  needs it.
+  needs it. A removed or renamed field also gets an entry in the loader's
+  `retired` table, so an old spore fails with directions to the new form.
 - Each piece of shipped guidance has one home: rules and words in
   `assets/sporecaster/README.md`, reasons in `method.md`, formats in the
   reference, the progress sections in `assets/templates/progress.md`. An

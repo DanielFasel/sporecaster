@@ -48,8 +48,8 @@ level, and prints them under the checker's own description of each level.
 It knows nothing about any language. Its implementations:
 
 - `verify/intent` checks the links between `spore.md` and `spore.yaml`
-  (zoom 0). It is language-independent and does nothing unless
-  `spore.yaml` names an intent file.
+  (zoom 0). It is language-independent and always runs: a project without
+  `spore.md` fails it.
 - `verify/golang` checks Go code against `spore.yaml`, by zoom level:
   skeleton (1), connections (2), contracts (3). It loads the module once,
   through the `go` command and with type information, so it checks what
@@ -99,23 +99,23 @@ the issues under each failure.
   not define, lacks `app` or `language`, or names a package it does not
   declare, verify prints every such problem to stderr and exits 1 without
   running checks.
-- Given a field an earlier format had — `core`, `go_package` — the problem
-  names its line and says where the fact lives now.
+- Given a field an earlier format had — `core`, `go_package`, `intent` —
+  the problem names its line and says where the fact lives now.
 - Given a Go `main` package not declared with `kind: entry`, or an entry
   package that is not `package main`, verify fails at zoom 1.
 - Given a cli channel, its commands are looked for in the package its
   `handled_by` names, or else in the only entry package; with commands and
   neither, the spore does not load.
-- Given a `spore.yaml` without `intent`, no zoom 0 checks are reported.
-- Given a `spore.yaml` with `intent`, zoom 0 fails when `spore.md` lacks a
-  required section, a package is not named under *Components*, or a
-  command, route or flow names no declared feature.
+- Given no `spore.md` in the directory verify checks, zoom 0 fails with one
+  issue saying so, and verify exits 1.
+- Zoom 0 fails when `spore.md` lacks a required section, a package is not
+  named under *Components*, or a command, route or flow names no declared
+  feature.
 - Given a Go package in the module that `spore.yaml` does not declare,
   verify fails at zoom 1 naming its directory, and at zoom 2 naming every
   package that imports it.
-- Given `intent`, and a template placeholder (`{{…}}`) left in `spore.md`
-  outside code or in the app's `description`, zoom 0 fails listing each
-  one.
+- Given a template placeholder (`{{…}}`) left in `spore.md` outside code,
+  or in the app's `description`, zoom 0 fails listing each one.
 - Given `language: rails`, verify fails with "structural checks not
   implemented" rather than passing.
 
@@ -275,11 +275,24 @@ spore:
   (`stoped_by`) switch a check off without a word; and reporting them as
   check results, which left every checker to cope with names that point
   nowhere.
-- **The intent checks are opt-in and one-directional.** They run only when
-  `spore.yaml` names an intent file, so existing spores keep working.
-  Every package must appear in `spore.md`, but not the reverse, because
-  intent-only components and features are how a mixed project records
-  the parts `spore.yaml` does not cover.
+- **The intent checks always run, and are one-directional.** `spore.md` is
+  half of every spore, so its name is fixed and a project without it fails
+  zoom 0. Every package must appear in `spore.md`, but not the reverse,
+  because intent-only components and features are how a mixed project
+  records the parts `spore.yaml` does not cover. Rejected: an opt-in
+  `intent` field, which let one commented-out line switch zoom 0 off
+  silently — verify then called an unwritten template verified — and gave
+  the file name a second, configurable home that nothing else honoured;
+  and running zoom 0 only when `spore.md` exists, which moves the same
+  silent skip to deleting a file.
+- **A conversion writes both halves in step, starting from intent.** The
+  convert agent drafts `spore.md` first and names each package and command
+  there in the pass that declares it in `spore.yaml`, so zoom 0 holds
+  throughout. Rejected: mapping `spore.yaml` first and writing `spore.md`
+  last, which needed zoom 0 switched off, contradicted fixing the lowest
+  level first, and produced shape changes with no intent change; and a
+  `--zoom` flag for verify, new surface that becomes an opt-out when a
+  partial run passes.
 - **The spore declares every package the code has.** Verify fails for a
   Go package `spore.yaml` does not name, even one nothing imports.
   Rejected: checking only the packages the spore declares, which let an

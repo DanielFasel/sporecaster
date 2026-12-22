@@ -13,11 +13,11 @@ Keep the sections, even empty ones.
 ## Done
 
 **Loading**
-- spore.yaml is read strictly: unknown fields, a missing `app` or `language`, duplicate packages, unknown kinds and names that resolve to no package are all reported at once, before any check runs; a field an earlier format had (`core`, `go_package`) fails with directions to the new form
+- spore.yaml is read strictly: unknown fields, a missing `app` or `language`, duplicate packages, unknown kinds and names that resolve to no package are all reported at once, before any check runs; a field an earlier format had (`core`, `go_package`, `intent`, `architecture`) fails with directions to the new form
 - `init --update` reads only the language, so it installs the new reference even for a spore the loader rejects
 
 **Verify**
-- Zoom 0 — intent: spore.md has its sections, names every package as a component, every command, route and flow names a documented feature, and no template placeholder is left (opt-in through `intent`)
+- Zoom 0 — intent: spore.md has its sections, names every package as a component, every command, route and flow names a documented feature, and no template placeholder is left (always; a missing spore.md fails it)
 - The Go checker loads the module once through `go/packages`, with types: build tags count, calls are resolved by type
 - Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
 - Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the package their channel names, by default the only entry package (literal or constant cases); os.Exit only in `terminates_at`, under any import name; sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
@@ -27,7 +27,7 @@ Keep the sections, even empty ones.
 
 **Spore model**
 - Packages of kind entry (main packages, any number), internal or shared; exports (func, struct, interface, var, const, type, with methods on any named type), error handling, external channels (commands, routes), goroutines, internal channels, flows
-- `feature:` on commands, routes and flows; top-level `intent` naming spore.md
+- `feature:` on commands, routes and flows
 
 **Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
@@ -53,11 +53,10 @@ Keep the sections, even empty ones.
 
 ## Open questions
 
-- Should zoom 0 run whenever spore.md exists, rather than only when `intent` names it? Opt-in protected existing spores; before 1.0 there may be none worth protecting.
 - Should `terminates_at` also govern `log.Fatal` and its kin, which end the process as surely as `os.Exit`?
 
 ## Known gaps
 
 - External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
-- `verify <path>` reads the spore at path but always checks the code in the current directory
+- `verify <path>` reads the spore at path but checks the code, and looks for spore.md, in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline

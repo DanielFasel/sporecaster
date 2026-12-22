@@ -52,8 +52,9 @@ every test that names it changes with it.
 **Placeholders.** Text in double braces — `{{like this}}` — is something the
 template left to fill in. Verify fails while one is left outside code.
 
-**What zoom 0 checks**, when `spore.yaml` sets `intent: spore.md`:
+**What zoom 0 checks.** It always runs, since a spore is both halves:
 
+- `spore.md` exists in the project root — a spore without it fails;
 - the Intent, Components and Features sections exist;
 - feature headings read `### <id>: <Title>`, ids are well-formed and
   unique, and there is at least one feature;
@@ -83,7 +84,6 @@ until they are fixed.
 app: calc
 description: Evaluates arithmetic expressions from the command line.
 language: golang      # selects the checker, and this reference's language part
-intent: spore.md      # the intent half; turns on the zoom 0 checks
 ```
 
 `app` and `language` are required. `description` is one line; why the app
@@ -173,8 +173,7 @@ external_channels:
         feature: evaluate
 ```
 
-With `intent` set, every command and every route names the feature it
-serves.
+Every command and every route names the feature it serves.
 
 A route names the package that handles it; a cli channel names the package
 that dispatches all its commands with `handled_by`. With one entry package,
@@ -191,7 +190,7 @@ feature in `spore.md`.
 ```yaml
 flows:
   - name: evaluate
-    feature: evaluate            # required when intent is set
+    feature: evaluate            # a feature id from spore.md
     trigger: calc eval <expression>
     steps:                       # optional: leave out when the order proves nothing
       - package: calc

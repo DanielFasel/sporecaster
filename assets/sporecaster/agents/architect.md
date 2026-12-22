@@ -21,9 +21,9 @@ architectural coherence.
    not persist between your sessions; these files are how you remember
    what was decided.
 3. Run `sporecaster verify`.
-   - If zoom 0 reports template placeholders, the spore has not been
-     written yet: start at Zoom 0 below, by asking the user what they want
-     to build.
+   - If zoom 0 reports template placeholders, or no `spore.md`, the spore
+     has not been written yet: start at Zoom 0 below, by asking the user
+     what they want to build.
    - Otherwise the user is changing a project that exists: ask what the
      feature is and which packages they think it touches.
 

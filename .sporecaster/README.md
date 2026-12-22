@@ -81,7 +81,7 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 
   | Level | Checks | A failure means |
   |---|---|---|
-  | 0 intent | `spore.md` and `spore.yaml` link up, and no template placeholder is left | a package not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
+  | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left | a missing `spore.md`, a package not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
   | 1 skeleton | every package exists, with its files, and the code has no package the spore lacks | something was moved, renamed, never created, or added without a decision |
   | 2 connections | imports, entry points, goroutines, channels | the dependency graph has drifted |
   | 3 contracts | exported names, signatures, fields, methods | a contract changed in the code or in `spore.yaml` but not both |

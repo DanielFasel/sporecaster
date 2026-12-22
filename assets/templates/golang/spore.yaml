@@ -1,12 +1,12 @@
-# The shape half of the spore. Every field, and what verify checks for it, is
-# in .sporecaster/reference.md; .sporecaster/agents/architect.md fills it in
-# zoom level by zoom level.
+# The shape half of the spore; spore.md is the intent half, and zoom 0 checks
+# that the two link up. Every field, and what verify checks for it, is in
+# .sporecaster/reference.md; .sporecaster/agents/architect.md fills it in zoom
+# level by zoom level.
 
 app: my-app
 description: "{{One line: what my-app does.}}"
 language: golang
 go_layout: internal     # packages other than entries live under internal/
-intent: spore.md        # the intent half; turns on the zoom 0 checks
 
 error_handling:
   terminates_at: main   # only the main package may call os.Exit

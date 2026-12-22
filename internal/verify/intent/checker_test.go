@@ -45,7 +45,6 @@ Loads it.
 
 func baseSpore() *spore.Spore {
 	return &spore.Spore{
-		Intent:   "spore.md",
 		Packages: []spore.Package{{Name: "app", Kind: "entry"}, {Name: "loader"}},
 		ExternalChannels: []spore.ExternalChannel{{
 			Name:     "cli",
@@ -92,18 +91,15 @@ func TestDescribesOnlyZoom0(t *testing.T) {
 	}
 }
 
-func TestSkippedWithoutIntentField(t *testing.T) {
-	s := baseSpore()
-	s.Intent = ""
-	if got := (Checker{}).Run(s, t.TempDir()); got != nil {
-		t.Fatalf("want no results, got %v", got)
+// A spore is both halves: without spore.md, zoom 0 fails, with one issue
+// that says what is missing, rather than skipping the checks.
+func TestMissingDocumentFails(t *testing.T) {
+	results := (Checker{}).Run(baseSpore(), t.TempDir())
+	if len(results) != 1 || results[0].OK || results[0].Label != "spore.md — document present" {
+		t.Fatalf("want one failing presence check, got %v", results)
 	}
-}
-
-func TestMissingDocument(t *testing.T) {
-	failed := run(t, "", baseSpore())
-	if len(failed) != 1 {
-		t.Fatalf("want only the presence check to fail, got %v", failed)
+	if len(results[0].Issues) != 1 || !strings.Contains(results[0].Issues[0], "no spore.md in the project root") {
+		t.Errorf("issue does not say what is missing: %v", results[0].Issues)
 	}
 }
 
