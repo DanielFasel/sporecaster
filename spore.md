@@ -120,6 +120,8 @@ issues; selecting a flow highlights its packages in order.
 - The page loads with every package drawn, coloured pass or fail from the
   current verification results.
 - A failing verification does not prevent the page from being served.
+- The page is served on the loopback interface only: other machines on
+  the network cannot reach it.
 - The command blocks until interrupted.
 
 ### init-project: Start, adopt or refresh a project
@@ -263,6 +265,9 @@ spore:
   contract change and rendered every generic type as `?`; and requiring
   `var _ I = T{}` for `implements`, which forces an import the dependency
   graph may forbid — this repo's own checkers could not use it.
+- **`inspect` listens on loopback only.** The page shows a project's whole
+  structure. Rejected: listening on every interface, which published it
+  to anyone on the network.
 - **A placeholder language checker fails, it does not pass.** A checker
   with no checks would otherwise report success for code nobody looked at.
 - **One shared type package.** `spore` holds every shared type so that

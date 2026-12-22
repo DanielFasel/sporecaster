@@ -17,6 +17,10 @@ import (
 
 var supportedLanguages = []string{"golang"}
 
+// inspectAddr is where inspect serves its page: the loopback interface only,
+// so the project's structure is not published to the network.
+const inspectAddr = "localhost:7171"
+
 func main() {
 	if len(os.Args) < 2 {
 		printUsage()
@@ -58,10 +62,9 @@ func main() {
 		if checker, err := checkerFor(s.Language); err == nil {
 			results = checker.Run(s, ".")
 		}
-		addr := ":7171"
 		fmt.Printf("visualizing spore: %s\n", s.App)
-		fmt.Printf("serving at http://localhost%s\n", addr)
-		if err := visualizer.Serve(s, results, addr); err != nil {
+		fmt.Printf("serving at http://%s\n", inspectAddr)
+		if err := visualizer.Serve(s, results, inspectAddr); err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}

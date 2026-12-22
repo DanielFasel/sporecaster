@@ -12,7 +12,13 @@ import (
 //go:embed assets
 var assets embed.FS
 
+// Handler serves the page, the spore at /api/spore and the verify results at
+// /api/verify. It writes nothing after it is built, so concurrent requests
+// share no mutable state.
 func Handler(s *spore.Spore, results []spore.Result) http.Handler {
+	if results == nil {
+		results = []spore.Result{} // an empty list in JSON, not null
+	}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/api/spore", func(w http.ResponseWriter, r *http.Request) {
@@ -22,9 +28,6 @@ func Handler(s *spore.Spore, results []spore.Result) http.Handler {
 
 	mux.HandleFunc("/api/verify", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if results == nil {
-			results = []spore.Result{}
-		}
 		json.NewEncoder(w).Encode(results)
 	})
 

@@ -29,7 +29,7 @@ Keep the sections, even empty ones.
 - `feature:` on commands, routes and flows; top-level `intent` naming spore.md
 
 **Commands**
-- `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing|--update`
+- `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
 - `init` lives in `scaffold`; `main` only parses and dispatches
 
 **Agents and docs**
@@ -57,7 +57,6 @@ Keep the sections, even empty ones.
 
 ## Known gaps
 
-- `inspect` listens on all interfaces (`:7171`), so anyone on the network can read the project's structure; `server.go` also assigns to a captured variable inside a handler, a data race
 - `verify.go` is language-neutral, yet its zoom descriptions are written for Go
 - External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
 - `verify <path>` reads the spore at path but always checks the code in the current directory
