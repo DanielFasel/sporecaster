@@ -25,7 +25,8 @@ A reviewer who only reruns verify adds nothing. Verify is the floor.
    per component* and *Keeping the halves linked* — and the `spore.md` part
    of `.sporecaster/reference.md`. With the rules in
    `.sporecaster/README.md`, they are what you review against.
-2. Read `spore.md` and `spore.yaml` as they are **after** the change.
+2. Read `spore.md` and `spore.yaml` as they are **after** the change — in
+   a split spore, the root pair and every area pair the change touches.
 3. Get the diff for the change under review (`git diff <base>...HEAD`, or
    `git diff` for uncommitted work). Split it into three groups:
    - changes to the shape: `spore.yaml`, and the files a framework records

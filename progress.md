@@ -30,6 +30,10 @@ Keep the sections, even empty ones.
 - Packages of kind entry (main packages, any number), internal or shared; exports (func, struct, interface, var, const, type, with methods on any named type), error handling, external channels (commands), goroutines, internal channels, flows
 - `feature:` on commands and flows; a `**Serves.**` line on a feature in spore.md for a framework's routes
 
+**Areas**
+- A spore splits by area: `spore/<area>.md`, and `spore/<area>.yaml` outside Rails, beside the root pair; the loader merges the area YAML (packages, flows and commands marked with their area; an area adds commands to a channel by its name alone); zoom 0 checks the root's `## Areas` against the files, sections per file, feature ids across files, each package described in its own file, entry points serving their own area's features or the root's, placeholders everywhere, each library listed once; Rails reads all files as one
+- `verify [path]` and `inspect [path]` check the directory the spore is in, and take a directory
+
 **Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
 - The page's decisions — the terminates_at marker, channel edges, goroutine nodes, the summary — are tested by running the real viz.js under node
@@ -50,7 +54,7 @@ Keep the sections, even empty ones.
 - Feature → test link: verify that every feature id is referenced by at least one test
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: routes in Go spores; a route table and the features from spore.md in the visualiser
-- Splitting a large spore into areas (agreed, after the first Rails slice): `spore/<area>.md` and `.yaml` beside the root pair; the root keeps the app's Intent, an `## Areas` map with one line per area, shared packages and channels, and app-wide Decisions; each area file has its own Intent (purpose, boundaries, non-goals), Components, Features, Dependencies and Decisions — the root lists the framework's own and app-wide libraries, an area the ones only it needs, and the Rails gem check reads the union, failing on a library listed twice; verify reads every file in `spore/`, and fails on an orphan, a duplicate, or a feature whose entry points live in another pair; features that span areas stay in the root. First fix `verify <path>`, which still reads from the current directory
+- The visualiser does not show areas yet: packages could be grouped by their area
 - Rails, next: jobs with their queues and schedules, mailers, the controllers' authentication guards; db/structure.sql and several databases; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
@@ -60,6 +64,5 @@ Keep the sections, even empty ones.
 
 - Exits verify does not see: inside other modules (a third-party logger's `Fatal`, `cobra.CheckErr`), handed in as a function value or an interface, and an `ExitOnError` flag set made in the exempt package but parsed elsewhere
 - Go dependencies are listed under Dependencies in spore.md but not checked against go.mod yet
-- `verify <path>` reads the spore at path but checks the code, and looks for spore.md, in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
 - The page's tests need node; where it is not installed they are skipped, and say so

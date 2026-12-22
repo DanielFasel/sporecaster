@@ -22,6 +22,9 @@ fixing code to match a spore that is right is routine.
 ## Rules
 
 - Read `spore.md`, `spore.yaml` and `progress.md` before changing anything.
+  In a spore split into areas, read the root pair and the pair of each
+  area your change touches — `spore/<area>.md` and `.yaml` — not every
+  area.
 - Run `sporecaster verify` after every change. It must pass.
 - Adding a part or a dependency, or changing a contract, a connection or
   an entry point, means changing the spore in the same change.
@@ -77,6 +80,9 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   this project's language, and what to write for them at each zoom level.
 - **Component** — a piece of the system as `spore.md` describes it; it
   maps to one or more parts, or to none.
+- **Area** — a part of the product with a pair of its own,
+  `spore/<area>.md` and `spore/<area>.yaml`, once the spore is split; the
+  root `spore.md` lists them under *Areas*.
 - **Entry package** — in a language whose spore declares packages, a
   package a program starts in (`kind: entry`); in Go, a `main` package. One
   per program — one per binary a module builds; a library has none.

@@ -78,6 +78,44 @@ instead — its part below says how.
 
 ---
 
+## Areas: a spore split in parts
+
+When `spore.md` no longer reads in one sitting, split it by area of the
+product: one pair per area, beside the root pair, so an agent working in
+one area reads the root and that area, not the whole spec.
+
+```
+spore.md             the app's Intent, Components shared by all areas,
+spore.yaml           ## Areas, features that span areas, app-wide
+spore/lending.md     Dependencies and Decisions
+spore/lending.yaml   one area: its own Intent (purpose, boundaries,
+spore/catalogue.md   non-goals), Components, Features, Dependencies and
+                     Decisions
+```
+
+- The root's **`## Areas`** names each area in backticks, one line each,
+  with what it covers: `` - `lending` — who has which book. `` Backticks
+  there are for area names only. An area's name is lower-case kebab-case,
+  and its files are `spore/<area>.md` and, where the language declares
+  shape in `spore.yaml`, `spore/<area>.yaml`.
+- Once split, the root needs Intent, Components and Areas; its Features
+  section holds only the features that span areas, and may be left out.
+  Each area needs Intent, Components and Features.
+- Each part is described under *Components* of the file that declares it:
+  a package in `spore/lending.yaml` is named in `spore/lending.md`.
+- An entry point serves a feature of its own area, or a root feature.
+  A feature whose entry points belong to several areas lives in the root.
+- Feature ids are unique across all the files, and a library is listed
+  under *Dependencies* in one file only: the root for one the whole app
+  uses, an area for one only it needs.
+
+Zoom 0 checks all of these: the areas listed are exactly the area files,
+every `spore/<area>.yaml` has its `spore/<area>.md`, and each rule above.
+Verify reads the files as one spore; the language part says what an area's
+`spore.yaml` may hold.
+
+---
+
 ## spore.yaml
 
 Read strictly: a field this reference does not describe is an error, a
@@ -126,6 +164,23 @@ The **parts** of a Go spore are its packages.
 | 1 skeleton | every package: `name`, `kind`, `description`, the `files` worth naming | each package exists, type-checks and has its declared name; the module has no package the spore lacks |
 | 2 connections | `imports`; `external_channels` with their commands and `feature:`; `error_handling`; `goroutines` and `internal_channels` that cross a package boundary; shared types in a `shared` package; `flows` | the import graph both ways, command dispatch, process exits, exported sentinels, goroutines and channels |
 | 3 contracts | each package's `exports`, one package at a time | exported names, kinds, signatures, fields, methods, `implements` |
+
+### Areas
+
+An area's `spore/<area>.yaml` holds the area's `packages`, `goroutines`,
+`internal_channels` and `flows`, and its channels; the app's `app`,
+`description`, `language`, `go_layout` and `error_handling` stay in the
+root. A command line that spans areas is declared once, with its `type`,
+and each area adds its own commands by repeating only the channel's name:
+
+```yaml
+external_channels:
+  - name: cli                    # declared in the root spore.yaml
+    commands:
+      - name: lend
+        usage: library lend <book> <member>
+        feature: lend-book       # a feature of this area, or of the root
+```
 
 ### Bringing an existing module in
 

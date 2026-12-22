@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
 const valid = `app: calc
@@ -314,4 +316,100 @@ core: { name: library, go_package: main }
 	if strings.Contains(err.Error(), "kind: entry") {
 		t.Errorf("a Rails spore is told to add a package:\n%v", err)
 	}
+}
+
+// loadSplit writes a root spore.yaml and spore/<area>.yaml files, and loads
+// them.
+func loadSplit(t *testing.T, root string, areas map[string]string) (*spore.Spore, error) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "spore.yaml"), []byte(root), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "spore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for area, content := range areas {
+		if err := os.WriteFile(filepath.Join(dir, "spore", area+".yaml"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return Load(filepath.Join(dir, "spore.yaml"))
+}
+
+// feature: verify-project — a split spore loads as one: each area's
+// packages, flows and commands are marked with their area, and an area adds
+// commands to a channel another file declares.
+func TestAreasMerge(t *testing.T) {
+	s, err := loadSplit(t, `app: calc
+language: golang
+packages:
+  - name: calc
+    kind: entry
+    imports: [parse]
+external_channels:
+  - name: cli
+    type: cli
+    commands:
+      - { name: version, feature: version }
+`, map[string]string{
+		"parsing": `packages:
+  - name: parse
+external_channels:
+  - name: cli
+    commands:
+      - { name: eval, feature: evaluate }
+flows:
+  - { name: evaluate, feature: evaluate, steps: [{package: parse}] }
+`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Packages) != 2 || s.Packages[0].Area != "" || s.Packages[1].Area != "parsing" {
+		t.Errorf("packages %+v", s.Packages)
+	}
+	if len(s.ExternalChannels) != 1 || len(s.ExternalChannels[0].Commands) != 2 || s.ExternalChannels[0].Commands[1].Area != "parsing" {
+		t.Errorf("channels %+v", s.ExternalChannels)
+	}
+	if len(s.Flows) != 1 || s.Flows[0].Area != "parsing" {
+		t.Errorf("flows %+v", s.Flows)
+	}
+}
+
+func TestAreaProblems(t *testing.T) {
+	_, err := loadSplit(t, `app: calc
+language: golang
+packages:
+  - name: calc
+    kind: entry
+`, map[string]string{
+		"a": `app: other
+packages:
+  - name: calc
+  - name: helper
+    imports: [nowhere]
+external_channels:
+  - name: web
+    commands: [{name: x}]
+  - name: cli
+    type: cli
+  - name: cli
+    type: cli
+retired: true
+`,
+	})
+	wantError(t, err,
+		"spore/a.yaml: app: only the root spore.yaml sets it",
+		"spore/a.yaml: packages[calc]: declared more than once",
+		`spore/a.yaml: packages[helper].imports: no package "nowhere"`,
+		"spore/a.yaml: external_channels[web]: no spore file declares this channel",
+		"external_channels[cli]: declared more than once",
+		"spore/a.yaml: line 13: field retired not found",
+	)
+}
+
+func TestRailsAreasHaveNoYAML(t *testing.T) {
+	_, err := loadSplit(t, "app: library\nlanguage: rails\n", map[string]string{"lending": "{}\n"})
+	wantError(t, err, "spore/lending.yaml: a Rails area has no spore.yaml")
 }

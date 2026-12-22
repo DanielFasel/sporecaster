@@ -334,3 +334,21 @@ func TestAssociationDrift(t *testing.T) {
 		}
 	}
 }
+
+// feature: verify-project — a Rails spore split into areas: the models,
+// routes and gems are linked to whichever file describes them.
+func TestSplitSpore(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	lend := "### lend-book: Lend a book\n\n**Serves.** `loans#create`\n\n**Acceptance criteria.**\n- Given a member and a due date, `POST /books/:book_id/loans` records a loan.\n"
+	edit(t, root, "spore.md", lend, "")
+	edit(t, root, "spore.md", "## Features", "## Areas\n\n- `lending` — who has which book.\n\n## Features")
+	edit(t, root, "spore.md", "- `pagy` — paginates the catalogue; lighter than kaminari.\n", "")
+	write(t, root, "spore/lending.md", "# lending\n\n## Intent\n\nRecords loans.\n\n## Components\n\n`Loan` joins a book to a member.\n\n## Features\n\n"+lend+
+		"\n## Dependencies\n\n- `pagy` — pages the list of loans.\n")
+	for _, r := range append((intent.Checker{}).Run(s, root), (Checker{}).Run(s, root)...) {
+		if !r.OK {
+			t.Errorf("zoom %d %s: %s", r.Zoom, r.Label, issues(r))
+		}
+	}
+}

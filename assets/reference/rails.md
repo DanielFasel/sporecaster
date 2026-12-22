@@ -103,6 +103,14 @@ requested.
 | 2 connections | a `**Serves.**` line on each feature that has routes; every gem, under *Dependencies* | every route served by one feature, both ways; every action defined; every association valid, with its foreign key; the gems, both ways |
 | 3 contracts | nothing: the model files and `db/schema.rb` are the contract | — |
 
+### Areas
+
+A Rails area is `spore/<area>.md` alone: Rails records the shape, so there
+is no area `spore.yaml`, and the loader rejects one. Verify reads every
+file as one: a model may be named under the *Components* of whichever
+file describes it, a route served from any feature's `**Serves.**` line,
+and a gem listed under the *Dependencies* of one file.
+
 ### Bringing an existing app in
 
 Zoom 1 fails until the app boots, so install its bundle first. Many routes

@@ -6,6 +6,12 @@
 // every entry point and flow in spore.yaml belongs to a documented feature.
 // These checks keep the two halves linked so neither can drift far without
 // verify failing.
+//
+// A spore may be split into areas: the root spore.md lists them under
+// "## Areas", and each is spore/<area>.md, with spore/<area>.yaml where the
+// language declares shape in spore.yaml. Each area's parts are described
+// in its own file, and its entry points serve its own features or the
+// root's, which holds the features that span areas.
 package intent
 
 import (
@@ -14,6 +20,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
@@ -22,19 +31,112 @@ import (
 // skeleton (zoom 1), because it is what the skeleton is derived from.
 const zoomLevel = 0
 
-var requiredSections = []string{"intent", "components", "features"}
-
 // fileName is the intent half of every spore. It has no other name, and no
 // setting turns these checks off.
 const fileName = "spore.md"
+
+var areaName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // Checker implements verify.Checker for spore.md. It always runs: a project
 // without spore.md fails zoom 0, since a spore is both halves.
 type Checker struct{}
 
+// part is one file of the intent half: the root spore.md, or an area's.
+type part struct {
+	area string // "" for the root
+	file string // as messages name it
+	doc  document
+}
+
+// prefix leads an issue found in p: nothing for the root, which every
+// message has always meant, and the file for an area.
+func (p part) prefix() string {
+	if p.area == "" {
+		return ""
+	}
+	return p.file + ": "
+}
+
+// spec is every file of the intent half, and the area spore.yaml files
+// that have no spore.md.
+type spec struct {
+	parts   []part // the root first, then the areas by name
+	orphans []string
+}
+
+func (sp spec) root() part    { return sp.parts[0] }
+func (sp spec) split() bool   { return len(sp.parts) > 1 || len(sp.orphans) > 0 || sp.hasAreasSection() }
+func (sp spec) areas() []part { return sp.parts[1:] }
+
+func (sp spec) hasAreasSection() bool {
+	_, ok := sp.parts[0].doc.sections["areas"]
+	return ok
+}
+
+// part returns the file of area, if it has one.
+func (sp spec) part(area string) (part, bool) {
+	for _, p := range sp.parts {
+		if p.area == area {
+			return p, true
+		}
+	}
+	return part{}, false
+}
+
+// featureArea returns the area whose file declares the feature id.
+func (sp spec) featureArea(id string) (string, bool) {
+	for _, p := range sp.parts {
+		if p.doc.hasFeature(id) {
+			return p.area, true
+		}
+	}
+	return "", false
+}
+
+// readSpec reads the root spore.md in root and every spore/<area>.md. It
+// fails only when the root file cannot be read.
+func readSpec(root string) (spec, error) {
+	data, err := os.ReadFile(filepath.Join(root, fileName))
+	if err != nil {
+		return spec{}, err
+	}
+	sp := spec{parts: []part{{file: fileName, doc: parse(string(data))}}}
+	entries, err := os.ReadDir(filepath.Join(root, spore.AreaDir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return sp, nil
+	}
+	if err != nil {
+		return spec{}, err
+	}
+	described := map[string]bool{}
+	var yamls []string
+	for _, e := range entries {
+		name := e.Name()
+		switch {
+		case e.IsDir():
+		case strings.HasSuffix(name, ".md"):
+			area := strings.TrimSuffix(name, ".md")
+			data, err := os.ReadFile(filepath.Join(root, spore.AreaDir, name))
+			if err != nil {
+				return spec{}, err
+			}
+			sp.parts = append(sp.parts, part{area: area, file: spore.AreaFile(area, ".md"), doc: parse(string(data))})
+			described[area] = true
+		case strings.HasSuffix(name, ".yaml"):
+			yamls = append(yamls, strings.TrimSuffix(name, ".yaml"))
+		}
+	}
+	for _, area := range yamls {
+		if !described[area] {
+			sp.orphans = append(sp.orphans, area)
+		}
+	}
+	return sp, nil
+}
+
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	name := fileName
-	data, err := os.ReadFile(filepath.Join(root, name))
+	sp, err := readSpec(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return []spore.Result{result(name+" — document present", []string{
 			"no spore.md in the project root: every spore has one, its intent half; .sporecaster/reference.md gives its format",
@@ -43,38 +145,24 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	if err != nil {
 		return []spore.Result{result(name+" — document present", []string{err.Error()})}
 	}
-	doc := parse(string(data))
-	return []spore.Result{
+	results := []spore.Result{
 		result(name+" — document present", nil),
-		checkSections(name, doc),
-		checkFeatureIDs(name, doc),
-		checkComponents(name, s, doc),
-		checkEntryPoints(name, s, doc),
-		checkFlows(name, s, doc),
-		checkPlaceholders(name, s, doc),
+		checkSections(name, sp),
 	}
-}
-
-// checkPlaceholders fails while a template placeholder — text in double
-// braces — is left in spore.md outside code, or in the app's description in
-// spore.yaml. A spore straight from init therefore fails verify, and says
-// what is left to fill in.
-func checkPlaceholders(name string, s *spore.Spore, doc document) spore.Result {
-	var issues []string
-	for _, p := range doc.placeholders {
-		issues = append(issues, fmt.Sprintf("line %d: %s", p.line, shorten(p.text, 72)))
+	if sp.split() {
+		results = append(results, checkAreas(sp))
 	}
-	if p := placeholderRE.FindString(s.Description); p != "" {
-		issues = append(issues, "spore.yaml description: "+shorten(p, 72))
+	results = append(results,
+		checkFeatureIDs(name, sp),
+		checkComponents(name, s, sp),
+		checkEntryPoints(name, s, sp),
+		checkFlows(name, s, sp),
+		checkPlaceholders(name, s, sp),
+	)
+	if sp.split() {
+		results = append(results, checkDependencies(sp))
 	}
-	return result(name+" — no template placeholders left", issues)
-}
-
-func shorten(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…}}"
-	}
-	return s
+	return results
 }
 
 // Describe says what the intent checks cover. They report only at zoom 0.
@@ -82,84 +170,194 @@ func (c Checker) Describe(zoom int) string {
 	if zoom != zoomLevel {
 		return ""
 	}
-	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, and that no template placeholder is left."
+	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, and that no template placeholder is left — and, in a spore split into areas, that the areas listed are the area files, each describing its own parts and features."
 }
 
-func checkSections(name string, doc document) spore.Result {
+// checkSections: the root needs Intent, Components and Features — or, once
+// the spore is split, Areas in place of Features, which may then live in
+// the areas alone; each area needs Intent, Components and Features.
+func checkSections(name string, sp spec) spore.Result {
 	var issues []string
-	for _, sec := range requiredSections {
-		if _, ok := doc.sections[sec]; !ok {
-			issues = append(issues, fmt.Sprintf("missing section \"## %s\"", titleCase(sec)))
+	for _, p := range sp.parts {
+		required := []string{"intent", "components", "features"}
+		if p.area == "" && sp.split() {
+			required = []string{"intent", "components", "areas"}
+		}
+		for _, sec := range required {
+			if _, ok := p.doc.sections[sec]; !ok {
+				issues = append(issues, fmt.Sprintf("%smissing section \"## %s\"", p.prefix(), titleCase(sec)))
+			}
 		}
 	}
-	return result(name+" — required sections (intent, components, features)", issues)
+	label := name + " — required sections (intent, components, features)"
+	if sp.split() {
+		label = name + " — required sections (intent, components, and areas in the root or features in each area)"
+	}
+	return result(label, issues)
 }
 
-func checkFeatureIDs(name string, doc document) spore.Result {
+// checkAreas: the areas the root lists under "## Areas" are exactly the
+// spore/<area>.md files, and every spore/<area>.yaml has its spore.md.
+func checkAreas(sp spec) spore.Result {
 	var issues []string
-	for _, h := range doc.badHeadings {
-		issues = append(issues, fmt.Sprintf("feature heading %q must read \"### <id>: <title>\"", h))
-	}
-	seen := map[string]bool{}
-	for _, f := range doc.features {
-		if !featureID.MatchString(f.ID) {
-			issues = append(issues, fmt.Sprintf("feature id %q must be lower-case kebab-case", f.ID))
+	listed := sp.root().doc.codeSpans("areas")
+	for _, p := range sp.areas() {
+		if !areaName.MatchString(p.area) {
+			issues = append(issues, fmt.Sprintf("%s: an area's name is lower-case kebab-case", p.file))
 		}
-		if seen[f.ID] {
-			issues = append(issues, fmt.Sprintf("feature id %q declared more than once", f.ID))
+		if !listed[p.area] {
+			issues = append(issues, fmt.Sprintf("%s is not listed under \"## Areas\" in spore.md", p.file))
 		}
-		seen[f.ID] = true
 	}
-	if len(doc.features) == 0 && len(doc.badHeadings) == 0 {
+	for area := range listed {
+		if _, ok := sp.part(area); !ok {
+			issues = append(issues, fmt.Sprintf("area %q is listed under \"## Areas\", but there is no %s", area, spore.AreaFile(area, ".md")))
+		}
+	}
+	for _, area := range sp.orphans {
+		issues = append(issues, fmt.Sprintf("%s has no %s: an area is described before its shape is declared", spore.AreaFile(area, ".yaml"), spore.AreaFile(area, ".md")))
+	}
+	sort.Strings(issues)
+	return result(fileName+" — the areas listed are the area files", issues)
+}
+
+func checkFeatureIDs(name string, sp spec) spore.Result {
+	var issues []string
+	seen := map[string]string{} // id → the file that declared it first
+	count := 0
+	for _, p := range sp.parts {
+		for _, h := range p.doc.badHeadings {
+			issues = append(issues, fmt.Sprintf("%sfeature heading %q must read \"### <id>: <title>\"", p.prefix(), h))
+		}
+		for _, f := range p.doc.features {
+			count++
+			if !featureID.MatchString(f.ID) {
+				issues = append(issues, fmt.Sprintf("%sfeature id %q must be lower-case kebab-case", p.prefix(), f.ID))
+			}
+			switch first, ok := seen[f.ID]; {
+			case ok && first == p.file:
+				issues = append(issues, fmt.Sprintf("%sfeature id %q declared more than once", p.prefix(), f.ID))
+			case ok:
+				issues = append(issues, fmt.Sprintf("%sfeature id %q declared more than once (also in %s)", p.prefix(), f.ID, first))
+			default:
+				seen[f.ID] = p.file
+			}
+		}
+		if len(p.doc.badHeadings) > 0 {
+			count++
+		}
+	}
+	if count == 0 {
 		issues = append(issues, "no features declared under \"## Features\"")
 	}
 	return result(name+" — feature ids are unique and well-formed", issues)
 }
 
-// checkComponents requires every package in the spore to be named
-// in `backticks` in the components section. The reverse is not checked:
-// the document may describe components the spore does not cover, which is
-// how doc-only parts of a mixed project are recorded.
-func checkComponents(name string, s *spore.Spore, doc document) spore.Result {
-	spans := doc.codeSpans("components")
+// checkComponents requires every package in the spore to be named in
+// `backticks` in the components section of its own file: the root's for a
+// package the root spore.yaml declares, an area's for one its spore.yaml
+// declares. The reverse is not checked: the document may describe
+// components the spore does not cover, which is how doc-only parts of a
+// mixed project are recorded.
+func checkComponents(name string, s *spore.Spore, sp spec) spore.Result {
 	var issues []string
 	for _, pkg := range s.Packages {
-		if !spans[pkg.Name] {
-			issues = append(issues, fmt.Sprintf("package %q is not named in \"## Components\"", pkg.Name))
+		p, ok := sp.part(pkg.Area)
+		if !ok {
+			continue // checkAreas reports the area without its spore.md
+		}
+		if !p.doc.codeSpans("components")[pkg.Name] {
+			where := ""
+			if p.area != "" {
+				where = " of " + p.file
+			}
+			issues = append(issues, fmt.Sprintf("package %q is not named in \"## Components\"%s", pkg.Name, where))
 		}
 	}
 	return result(name+" — every package in spore.yaml is described as a component", issues)
 }
 
-// checkEntryPoints requires every command to name a feature the
-// document declares, so no way into the system exists without its intent
-// being written down and reviewed.
-func checkEntryPoints(name string, s *spore.Spore, doc document) spore.Result {
+// checkEntryPoints requires every command to name a feature the document
+// declares, so no way into the system exists without its intent being
+// written down and reviewed.
+func checkEntryPoints(name string, s *spore.Spore, sp spec) spore.Result {
 	var issues []string
 	for _, ch := range s.ExternalChannels {
 		for _, cmd := range ch.Commands {
-			issues = appendFeatureIssue(issues, doc, fmt.Sprintf("%s command %q", ch.Name, cmd.Name), cmd.Feature)
+			issues = appendFeatureIssue(issues, sp, fmt.Sprintf("%s command %q", ch.Name, cmd.Name), cmd.Feature, cmd.Area)
 		}
 	}
 	return result(name+" — every entry point belongs to a documented feature", issues)
 }
 
-func checkFlows(name string, s *spore.Spore, doc document) spore.Result {
+func checkFlows(name string, s *spore.Spore, sp spec) spore.Result {
 	var issues []string
 	for _, f := range s.Flows {
-		issues = appendFeatureIssue(issues, doc, fmt.Sprintf("flow %q", f.Name), f.Feature)
+		issues = appendFeatureIssue(issues, sp, fmt.Sprintf("flow %q", f.Name), f.Feature, f.Area)
 	}
 	return result(name+" — every flow belongs to a documented feature", issues)
 }
 
-func appendFeatureIssue(issues []string, doc document, what, id string) []string {
+// appendFeatureIssue checks that what — declared in area, "" for the root —
+// names a feature that is declared in its own file or in the root.
+func appendFeatureIssue(issues []string, sp spec, what, id, area string) []string {
+	if area != "" {
+		what = spore.AreaFile(area, ".yaml") + ": " + what
+	}
+	featureArea, found := sp.featureArea(id)
 	switch {
 	case id == "":
 		return append(issues, what+" has no feature")
-	case !doc.hasFeature(id):
+	case !found:
 		return append(issues, fmt.Sprintf("%s names feature %q, which is not declared under \"## Features\"", what, id))
+	case featureArea != "" && featureArea != area:
+		return append(issues, fmt.Sprintf("%s names feature %q, which is in %s: an entry point lives in its feature's area, and a feature that spans areas in the root", what, id, spore.AreaFile(featureArea, ".md")))
 	}
 	return issues
+}
+
+// checkPlaceholders fails while a template placeholder — text in double
+// braces — is left in a spore.md file outside code, or in the app's
+// description in spore.yaml. A spore straight from init therefore fails
+// verify, and says what is left to fill in.
+func checkPlaceholders(name string, s *spore.Spore, sp spec) spore.Result {
+	var issues []string
+	for _, p := range sp.parts {
+		for _, ph := range p.doc.placeholders {
+			issues = append(issues, fmt.Sprintf("%sline %d: %s", p.prefix(), ph.line, shorten(ph.text, 72)))
+		}
+	}
+	if p := placeholderRE.FindString(s.Description); p != "" {
+		issues = append(issues, "spore.yaml description: "+shorten(p, 72))
+	}
+	return result(name+" — no template placeholders left", issues)
+}
+
+// checkDependencies: in a split spore, each library is listed under
+// "## Dependencies" in one file — the root for the app-wide ones, an area
+// for one only it needs — so its reason has one home.
+func checkDependencies(sp spec) spore.Result {
+	var issues []string
+	where := map[string][]string{}
+	for _, p := range sp.parts {
+		for lib := range p.doc.codeSpans("dependencies") {
+			where[lib] = append(where[lib], p.file)
+		}
+	}
+	for lib, files := range where {
+		if len(files) > 1 {
+			issues = append(issues, fmt.Sprintf("%s: listed under \"## Dependencies\" in %s — list it once, in the root if more than one area needs it", lib, strings.Join(files, " and ")))
+		}
+	}
+	sort.Strings(issues)
+	return result(fileName+" — each dependency listed in one file", issues)
+}
+
+func shorten(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…}}"
+	}
+	return s
 }
 
 func result(label string, issues []string) spore.Result {

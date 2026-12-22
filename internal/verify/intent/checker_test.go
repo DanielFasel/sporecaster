@@ -225,3 +225,157 @@ Not served: ` + "`authors#index`" + `.
 		t.Errorf("features %+v", d.Features)
 	}
 }
+
+const splitRoot = `# calc
+
+## Intent
+
+Evaluates arithmetic.
+
+## Components
+
+` + "`calc` dispatches." + `
+
+## Areas
+
+- ` + "`parsing`" + ` — turning text into values.
+
+## Features
+
+### version: Print the version
+
+## Dependencies
+
+- ` + "`yaml`" + ` — reads the spore.
+`
+
+const parsingArea = `# parsing
+
+## Intent
+
+Turns typed text into a value.
+
+## Components
+
+` + "`parse` reads expressions." + `
+
+## Features
+
+### evaluate: Evaluate an expression
+`
+
+func splitSpore() *spore.Spore {
+	return &spore.Spore{
+		Packages: []spore.Package{{Name: "calc", Kind: "entry"}, {Name: "parse", Area: "parsing"}},
+		ExternalChannels: []spore.ExternalChannel{{Name: "cli", Commands: []spore.Command{
+			{Name: "version", Feature: "version"},
+			{Name: "eval", Feature: "evaluate", Area: "parsing"},
+			{Name: "about", Feature: "version", Area: "parsing"}, // a root feature, from an area
+		}}},
+		Flows: []spore.Flow{{Name: "evaluate", Feature: "evaluate", Area: "parsing"}},
+	}
+}
+
+// runSplit writes the root spore.md and the files under spore/, and runs
+// the checker.
+func runSplit(t *testing.T, rootDoc string, files map[string]string, s *spore.Spore) map[string][]string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "spore.md"), []byte(rootDoc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "spore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(root, "spore", name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failed := map[string][]string{}
+	for _, r := range (Checker{}).Run(s, root) {
+		if !r.OK {
+			failed[r.Label] = r.Issues
+		}
+	}
+	return failed
+}
+
+// feature: verify-project — a spore split into areas passes when the root
+// lists its areas, each area describes its own parts and features, and its
+// entry points serve its own features or the root's.
+func TestSplitPasses(t *testing.T) {
+	if failed := runSplit(t, splitRoot, map[string]string{"parsing.md": parsingArea, "parsing.yaml": ""}, splitSpore()); len(failed) > 0 {
+		t.Errorf("unexpected failures: %v", failed)
+	}
+}
+
+func TestAreasListedAreTheAreaFiles(t *testing.T) {
+	root := strings.Replace(splitRoot, "- `parsing`", "- `parsing`, `ghost`", 1)
+	failed := runSplit(t, root, map[string]string{"parsing.md": parsingArea, "extra.md": parsingArea, "Bad_Name.md": parsingArea, "orphan.yaml": ""}, splitSpore())
+	assertIssue(t, failed, `area "ghost" is listed under "## Areas", but there is no spore/ghost.md`)
+	assertIssue(t, failed, `spore/extra.md is not listed under "## Areas" in spore.md`)
+	assertIssue(t, failed, `spore/Bad_Name.md: an area's name is lower-case kebab-case`)
+	assertIssue(t, failed, `spore/orphan.yaml has no spore/orphan.md`)
+}
+
+func TestAreaDescribesItsOwnParts(t *testing.T) {
+	root := strings.Replace(splitRoot, "`calc` dispatches.", "`calc` dispatches to `parse`.", 1)
+	area := strings.Replace(parsingArea, "`parse` reads expressions.", "Reads expressions.", 1)
+	failed := runSplit(t, root, map[string]string{"parsing.md": area}, splitSpore())
+	assertIssue(t, failed, `package "parse" is not named in "## Components" of spore/parsing.md`)
+}
+
+func TestEntryPointServesAFeatureOfItsOwnArea(t *testing.T) {
+	s := splitSpore()
+	s.ExternalChannels[0].Commands[0].Feature = "evaluate" // a root command, an area's feature
+	failed := runSplit(t, splitRoot, map[string]string{"parsing.md": parsingArea}, s)
+	assertIssue(t, failed, `cli command "version" names feature "evaluate", which is in spore/parsing.md: an entry point lives in its feature's area`)
+	for _, issues := range failed {
+		for _, i := range issues {
+			if strings.Contains(i, `"about"`) {
+				t.Errorf("an area's entry point may serve a root feature: %s", i)
+			}
+		}
+	}
+}
+
+func TestAreaSectionsIDsAndPlaceholders(t *testing.T) {
+	area := strings.Replace(parsingArea, "### evaluate: Evaluate an expression", "### version: Again\n\n{{left over}}", 1)
+	area = strings.Replace(area, "## Intent", "## Purpose", 1)
+	failed := runSplit(t, strings.Replace(splitRoot, "## Areas", "## Map", 1), map[string]string{"parsing.md": area}, &spore.Spore{})
+	assertIssue(t, failed, `missing section "## Areas"`)
+	assertIssue(t, failed, `spore/parsing.md: missing section "## Intent"`)
+	assertIssue(t, failed, `spore/parsing.md: feature id "version" declared more than once (also in spore.md)`)
+	assertIssue(t, failed, `spore/parsing.md: line 15: {{left over}}`)
+}
+
+func TestDependencyListedOnce(t *testing.T) {
+	area := parsingArea + "\n## Dependencies\n\n- `yaml` — again.\n"
+	failed := runSplit(t, splitRoot, map[string]string{"parsing.md": area}, splitSpore())
+	assertIssue(t, failed, `yaml: listed under "## Dependencies" in spore.md and spore/parsing.md`)
+}
+
+// A language's checker reads every file of a split spore as one.
+func TestReadJoinsTheAreas(t *testing.T) {
+	root := t.TempDir()
+	area := parsingArea + "\n**Serves.** `parse#show`\n\n## Dependencies\n\n- `pagy` — pages.\n"
+	for path, content := range map[string]string{"spore.md": splitRoot, "spore/parsing.md": area} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, err := Read(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Components["calc"] || !d.Components["parse"] || !d.Dependencies["yaml"] || !d.Dependencies["pagy"] {
+		t.Errorf("components %v, dependencies %v", d.Components, d.Dependencies)
+	}
+	if len(d.Features) != 2 || d.Features[1].ID != "evaluate" || strings.Join(d.Features[1].Serves, ",") != "parse#show" {
+		t.Errorf("features %+v", d.Features)
+	}
+}

@@ -18,6 +18,23 @@ The **parts** of a Go spore are its packages.
 | 2 connections | `imports`; `external_channels` with their commands and `feature:`; `error_handling`; `goroutines` and `internal_channels` that cross a package boundary; shared types in a `shared` package; `flows` | the import graph both ways, command dispatch, process exits, exported sentinels, goroutines and channels |
 | 3 contracts | each package's `exports`, one package at a time | exported names, kinds, signatures, fields, methods, `implements` |
 
+### Areas
+
+An area's `spore/<area>.yaml` holds the area's `packages`, `goroutines`,
+`internal_channels` and `flows`, and its channels; the app's `app`,
+`description`, `language`, `go_layout` and `error_handling` stay in the
+root. A command line that spans areas is declared once, with its `type`,
+and each area adds its own commands by repeating only the channel's name:
+
+```yaml
+external_channels:
+  - name: cli                    # declared in the root spore.yaml
+    commands:
+      - name: lend
+        usage: library lend <book> <member>
+        feature: lend-book       # a feature of this area, or of the root
+```
+
 ### Bringing an existing module in
 
 - `kind: entry` for each main package; `kind: shared` for data contracts

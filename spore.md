@@ -96,8 +96,9 @@ The core loop. The developer, or an agent after each change, runs verify
 to learn whether the code and the spore still agree.
 
 **Flow.** `sporecaster verify [path]` reads `spore.yaml` (default
-`./spore.yaml`), runs the intent checks and the language checks against
-the current directory, and prints every check grouped by zoom level, with
+`./spore.yaml`; a directory means its `spore.yaml`), and the area files
+beside it in a split spore, runs the intent checks and the language checks
+against the directory the spore is in, and prints every check grouped by zoom level, with
 the issues under each failure.
 
 **Acceptance criteria.**
@@ -124,6 +125,20 @@ the issues under each failure.
 - Given a cli channel, its commands are looked for in the package its
   `handled_by` names, or else in the only entry package; with commands and
   neither, the spore does not load.
+- Given a path to a spore in another directory, or that directory, verify
+  checks the project there, wherever it is run from.
+- Given a spore split into areas, verify reads `spore/<area>.yaml` into
+  the one spore, each package, command and flow marked with its area; an
+  area channel with only a name adds its commands to the channel declared
+  elsewhere; an area file that sets the app's own fields, declares a
+  channel twice, or exists in a Rails spore does not load.
+- Given a spore split into areas, zoom 0 fails when the root's `## Areas`
+  and the `spore/<area>.md` files differ, a `spore/<area>.yaml` has no
+  `.md`, a file lacks its sections (Intent, Components and Areas in the
+  root; Intent, Components and Features in an area), a feature id repeats
+  across files, a package is not named under the *Components* of its own
+  file, an entry point names a feature of another area, a placeholder is
+  left in any file, or a library is listed in two files.
 - Given no `spore.md` in the directory verify checks, zoom 0 fails with one
   issue saying so, and verify exits 1.
 - Zoom 0 fails when `spore.md` lacks a required section, a package is not
@@ -305,6 +320,15 @@ spore:
   checked both ways — a second record of everything, whose only new facts
   were the route→feature links, and which grew "leave it out" rules
   (implied columns, implied models, PUT twins) only to manage the copy.
+- **A large spore splits by area.** `spore/<area>.md`, and
+  `spore/<area>.yaml` where the language declares shape there, beside the
+  root pair; the root lists the areas and keeps what spans them. Verify
+  reads all the files as one spore, so the language checkers need not know
+  about areas, and zoom 0 checks that each area describes its own parts
+  and features. An agent reads the root and the areas its change touches.
+  Rejected: one ever-growing `spore.md`, which every agent reads in full
+  before every change; splitting by layer, which every feature crosses;
+  an area `spore.yaml` for Rails, which has no shape there to declare.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

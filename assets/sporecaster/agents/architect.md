@@ -133,6 +133,11 @@ appear as parts here.
 For a new feature on an existing project, identify which parts — existing
 or new — the feature touches, and update their descriptions.
 
+When `spore.md` no longer reads in one sitting, propose splitting it into
+areas, as `reference.md` describes and `method.md` explains; in a split
+spore, a new feature goes in the area it stays inside, or in the root if
+it spans areas.
+
 Before moving on, confirm the skeleton with the user in plain language.
 *"Does this match what you want?"* Revise until they say yes.
 

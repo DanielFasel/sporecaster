@@ -1,8 +1,6 @@
 package intent
 
 import (
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -167,17 +165,26 @@ type Feature struct {
 	Serves []string
 }
 
-// Read reads the spore.md in root. A missing file is an error wrapping
+// Read reads the spore.md in root and, in a spore split into areas, every
+// spore/<area>.md, as one document: the components, features and
+// dependencies of all of them. A missing root file is an error wrapping
 // fs.ErrNotExist; zoom 0 reports it, so a caller need not say why.
 func Read(root string) (*Document, error) {
-	data, err := os.ReadFile(filepath.Join(root, fileName))
+	sp, err := readSpec(root)
 	if err != nil {
 		return nil, err
 	}
-	doc := parse(string(data))
-	d := &Document{Components: doc.codeSpans("components"), Dependencies: doc.codeSpans("dependencies")}
-	for _, f := range doc.features {
-		d.Features = append(d.Features, Feature{ID: f.ID, Serves: f.Serves})
+	d := &Document{Components: map[string]bool{}, Dependencies: map[string]bool{}}
+	for _, p := range sp.parts {
+		for name := range p.doc.codeSpans("components") {
+			d.Components[name] = true
+		}
+		for name := range p.doc.codeSpans("dependencies") {
+			d.Dependencies[name] = true
+		}
+		for _, f := range p.doc.features {
+			d.Features = append(d.Features, Feature{ID: f.ID, Serves: f.Serves})
+		}
 	}
 	return d, nil
 }

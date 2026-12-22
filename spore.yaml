@@ -115,6 +115,12 @@ packages:
         role: All shared type declarations, no logic
     imports: []
     exports:
+      - name: AreaDir
+        kind: const
+        type: string
+      - name: AreaFile
+        kind: func
+        signature: "(area, ext string) string"
       - name: Result
         kind: struct
         fields:
@@ -139,6 +145,7 @@ packages:
           - { name: Files,        type: "[]File" }
           - { name: Imports,      type: "[]string" }
           - { name: Exports,      type: "[]Export" }
+          - { name: Area,         type: string }
       - name: Field
         kind: struct
         fields:
@@ -173,6 +180,7 @@ packages:
           - { name: Usage,       type: string }
           - { name: Description, type: string }
           - { name: Feature,     type: string }
+          - { name: Area,        type: string }
       - name: ExternalChannel
         kind: struct
         fields:
@@ -209,6 +217,7 @@ packages:
           - { name: Steps,   type: "[]FlowStep" }
           - { name: Outcome, type: string }
           - { name: Feature, type: string }
+          - { name: Area,    type: string }
       - name: Spore
         kind: struct
         fields:

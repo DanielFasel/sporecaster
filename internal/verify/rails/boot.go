@@ -72,6 +72,10 @@ const (
 // config unfreeze it and the boot rewrite it, boot puts it back and fails.
 // When the app does not boot, the error carries the end of its own output.
 func boot(root string) (*app, error) {
+	// The runner starts in root, so a relative root would be resolved twice.
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
 	rails := filepath.Join(root, "bin", "rails")
 	if _, err := os.Stat(rails); err != nil {
 		return nil, fmt.Errorf("no bin/rails in the project root")

@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/DanielFasel/sporecaster/internal/loader"
 	"github.com/DanielFasel/sporecaster/internal/scaffold"
@@ -30,10 +31,7 @@ func main() {
 
 	switch os.Args[1] {
 	case "verify":
-		path := "spore.yaml"
-		if len(os.Args) > 2 {
-			path = os.Args[2]
-		}
+		path, root := sporePath(os.Args[2:])
 		s, err := loader.Load(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -45,15 +43,12 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("verifying spore: %s\n\n", s.App)
-		if !verify.Run(checker, s, ".", os.Stdout) {
+		if !verify.Run(checker, s, root, os.Stdout) {
 			os.Exit(1)
 		}
 
 	case "inspect":
-		path := "spore.yaml"
-		if len(os.Args) > 2 {
-			path = os.Args[2]
-		}
+		path, root := sporePath(os.Args[2:])
 		s, err := loader.Load(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -61,7 +56,7 @@ func main() {
 		}
 		var results []spore.Result
 		if checker, err := checkerFor(s.Language); err == nil {
-			results = checker.Run(s, ".")
+			results = checker.Run(s, root)
 		}
 		fmt.Printf("visualizing spore: %s\n", s.App)
 		fmt.Printf("serving at http://%s\n", inspectAddr)
@@ -132,6 +127,24 @@ func main() {
 	}
 }
 
+// sporePath returns the spore.yaml a command's arguments name — a file, or
+// the directory that holds it; ./spore.yaml by default — and the project
+// root, the directory it is in, where the code and spore.md are checked.
+func sporePath(args []string) (path, root string) {
+	path = "spore.yaml"
+	if len(args) > 0 {
+		path = args[0]
+	}
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		path = filepath.Join(path, "spore.yaml")
+	}
+	root = filepath.Dir(path)
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	return path, root
+}
+
 func isSupported(lang string) bool {
 	for _, l := range supportedLanguages {
 		if l == lang {
@@ -160,9 +173,9 @@ func printUsage() {
 	fmt.Println("sporecaster — spec-driven development tool")
 	fmt.Println()
 	fmt.Println("commands:")
-	fmt.Println("  verify [path]   verify codebase against spore.yaml (default: ./spore.yaml)")
+	fmt.Println("  verify [path]   verify the project of a spore.yaml, or of the directory holding it (default: ./spore.yaml)")
 	fmt.Println("  init            scaffold or convert a project")
-	fmt.Println("  inspect [path]  launch web visualizer (default: ./spore.yaml)")
+	fmt.Println("  inspect [path]  launch the web visualizer for the same (default: ./spore.yaml)")
 	fmt.Println()
 	fmt.Println("run `sporecaster init` without flags for init usage.")
 }

@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,7 +18,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Load reads the spore.yaml at path. It rejects a file that is not a
+// Load reads the spore.yaml at path, and each spore/<area>.yaml beside it,
+// into one spore. It rejects a file that is not a
 // well-formed spore and reports every problem it finds at once: invalid YAML,
 // a field the spore model does not define — with directions, for one an
 // earlier format had — a missing app or language, a package declared twice,
@@ -29,24 +33,17 @@ func Load(path string) (*spore.Spore, error) {
 	}
 
 	var s spore.Spore
-	var problems []string
 	old := readOld(data)
-	earlierFormat := false
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true) // a misspelt key must not switch a check off silently
-	if err := dec.Decode(&s); err != nil && !errors.Is(err, io.EOF) {
-		// A TypeError still decodes everything it does not list, so the
-		// names can be checked too; anything else leaves nothing to check.
-		var typeErr *yaml.TypeError
-		if !errors.As(err, &typeErr) {
-			return nil, fmt.Errorf("parsing %s: %w", path, err)
-		}
-		for _, msg := range typeErr.Errors {
-			explained, retired := explainRetired(msg, old)
-			problems = append(problems, explained)
-			earlierFormat = earlierFormat || retired
-		}
+	problems, earlierFormat, err := decode(data, &s, old, "")
+	if err != nil {
+		return nil, fmt.Errorf("parsing %s: %w", path, err)
 	}
+	areaProblems, areaEarlier, err := loadAreas(&s, filepath.Join(filepath.Dir(path), spore.AreaDir), old)
+	if err != nil {
+		return nil, err
+	}
+	problems = append(problems, areaProblems...)
+	earlierFormat = earlierFormat || areaEarlier
 	problems = append(problems, validate(&s, old)...)
 	problems = append(problems, dialect(&s, topLevelLines(data))...)
 
@@ -62,6 +59,111 @@ func Load(path string) (*spore.Spore, error) {
 	default:
 		return nil, fmt.Errorf("%s has %d problems:\n  %s%s", path, len(problems), strings.Join(problems, "\n  "), note)
 	}
+}
+
+// decode reads one spore.yaml file into s, strictly, and returns the
+// problems it found, each prefixed with prefix, and whether one was a field
+// an earlier format had. It returns an error only for a file it cannot read
+// at all.
+func decode(data []byte, s *spore.Spore, o old, prefix string) ([]string, bool, error) {
+	var problems []string
+	earlier := false
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true) // a misspelt key must not switch a check off silently
+	if err := dec.Decode(s); err != nil && !errors.Is(err, io.EOF) {
+		// A TypeError still decodes everything it does not list, so the
+		// names can be checked too; anything else leaves nothing to check.
+		var typeErr *yaml.TypeError
+		if !errors.As(err, &typeErr) {
+			return nil, false, err
+		}
+		for _, msg := range typeErr.Errors {
+			explained, retired := explainRetired(msg, o)
+			problems = append(problems, prefix+explained)
+			earlier = earlier || retired
+		}
+	}
+	return problems, earlier, nil
+}
+
+// loadAreas merges each spore/<area>.yaml under dir into s: its packages,
+// goroutines, internal channels and flows are added, marked with their
+// area, and its channels are added — or, for a channel another file
+// declares, only its commands, so one command line can span areas. Only the
+// root names the app and its app-wide settings. A Rails area has no
+// spore.yaml: Rails records its shape itself.
+func loadAreas(s *spore.Spore, dir string, o old) ([]string, bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	var problems []string
+	earlier := false
+	var extensions []spore.ExternalChannel
+	extendedIn := map[int]string{} // extensions index → its file
+	for _, e := range entries {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".yaml" {
+			continue
+		}
+		area := strings.TrimSuffix(e.Name(), ".yaml")
+		file := spore.AreaFile(area, ".yaml")
+		if s.Language == "rails" {
+			problems = append(problems, file+": a Rails area has no spore.yaml — Rails records its own shape; keep "+spore.AreaFile(area, ".md")+" only")
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, false, err
+		}
+		var a spore.Spore
+		found, retired, err := decode(data, &a, o, file+": ")
+		if err != nil {
+			return nil, false, fmt.Errorf("parsing %s: %w", file, err)
+		}
+		problems = append(problems, found...)
+		earlier = earlier || retired
+		for field, set := range map[string]bool{
+			"app": a.App != "", "description": a.Description != "", "language": a.Language != "",
+			"go_layout": a.GoLayout != "", "error_handling": a.ErrorHandling != (spore.ErrorHandling{}),
+		} {
+			if set {
+				problems = append(problems, fmt.Sprintf("%s: %s: only the root spore.yaml sets it", file, field))
+			}
+		}
+		for _, p := range a.Packages {
+			p.Area = area
+			s.Packages = append(s.Packages, p)
+		}
+		s.Goroutines = append(s.Goroutines, a.Goroutines...)
+		s.InternalChannels = append(s.InternalChannels, a.InternalChannels...)
+		for _, f := range a.Flows {
+			f.Area = area
+			s.Flows = append(s.Flows, f)
+		}
+		for _, ch := range a.ExternalChannels {
+			for i := range ch.Commands {
+				ch.Commands[i].Area = area
+			}
+			if ch.Type == "" && ch.Description == "" && ch.HandledBy == "" {
+				extendedIn[len(extensions)] = file
+				extensions = append(extensions, ch)
+				continue
+			}
+			s.ExternalChannels = append(s.ExternalChannels, ch)
+		}
+	}
+	for i, ext := range extensions {
+		j := slices.IndexFunc(s.ExternalChannels, func(ch spore.ExternalChannel) bool { return ch.Name == ext.Name })
+		if j < 0 {
+			problems = append(problems, fmt.Sprintf("%s: external_channels[%s]: no spore file declares this channel — give it a type to declare it here, or add its commands where it is declared", extendedIn[i], ext.Name))
+			continue
+		}
+		s.ExternalChannels[j].Commands = append(s.ExternalChannels[j].Commands, ext.Commands...)
+	}
+	return problems, earlier, nil
 }
 
 // Language reads only the language of the spore.yaml at path, and leniently:
@@ -203,6 +305,14 @@ func validate(s *spore.Spore, o old) []string {
 		}
 	}
 
+	channels := map[string]bool{}
+	for _, ch := range s.ExternalChannels {
+		if channels[ch.Name] {
+			add("external_channels[%s]: declared more than once — declare a channel once, and add commands to it from other areas by its name alone", ch.Name)
+		}
+		channels[ch.Name] = true
+	}
+
 	ref := func(field, name string) {
 		if name != "" && !declared[name] {
 			add("%s: no package %q in spore.yaml", field, name)
@@ -253,8 +363,12 @@ func validate(s *spore.Spore, o old) []string {
 // packageLabel names a package in a message: by its name, or by its position
 // when it has none.
 func packageLabel(i int, p spore.Package) string {
-	if p.Name == "" {
-		return "packages[" + strconv.Itoa(i) + "]"
+	where := ""
+	if p.Area != "" {
+		where = spore.AreaFile(p.Area, ".yaml") + ": "
 	}
-	return "packages[" + p.Name + "]"
+	if p.Name == "" {
+		return where + "packages[" + strconv.Itoa(i) + "]"
+	}
+	return where + "packages[" + p.Name + "]"
 }

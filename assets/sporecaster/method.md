@@ -160,6 +160,21 @@ always reach a model, a sequence proves nothing, and `spore.yaml` has no
 flows: writing one would describe the same behaviour a second time, next
 to the test that already checks it.
 
+## Splitting into areas
+
+A spore is read before every change, so its length is a cost every agent
+pays. Once `spore.md` no longer reads in one sitting, split it by area of
+the product — lending, catalogue, billing — not by layer: an area is what
+a change usually stays inside, so an agent reads the root and one area.
+The root keeps what every area needs: the app's intent, the shared
+components, the features that cross areas, the app-wide decisions. A
+feature or a library that two areas need belongs in the root; that it
+does not fit one area is the signal.
+
+Split late rather than early. Areas drawn before the product has shown
+where its seams are get redrawn, and every redraw moves features between
+files.
+
 ## Keeping the halves linked
 
 Zoom 0 checks that the halves still point at each other, not that the prose

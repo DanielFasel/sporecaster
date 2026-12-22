@@ -1,5 +1,14 @@
 package spore
 
+// AreaDir is the directory, beside the root spore.md and spore.yaml, that
+// holds a split spore's areas: spore/<area>.md, and spore/<area>.yaml where
+// the language declares shape in spore.yaml.
+const AreaDir = "spore"
+
+// AreaFile is where an area's file with the extension ext lives, relative to
+// the project root, as messages name it.
+func AreaFile(area, ext string) string { return AreaDir + "/" + area + ext }
+
 type Result struct {
 	Zoom        int      `json:"zoom"`
 	Label       string   `json:"label"`
@@ -43,6 +52,9 @@ type Package struct {
 	Files       []File   `yaml:"files"         json:"files"`
 	Imports     []string `yaml:"imports"       json:"imports"`
 	Exports     []Export `yaml:"exports"       json:"exports"`
+	// Area is the area whose spore/<area>.yaml declares the package, or ""
+	// for the root spore.yaml. The loader sets it; it is never written.
+	Area string `yaml:"-" json:"area"`
 }
 
 type ErrorHandling struct {
@@ -56,6 +68,7 @@ type Command struct {
 	Usage       string `yaml:"usage"       json:"usage"`
 	Description string `yaml:"description" json:"description"`
 	Feature     string `yaml:"feature"     json:"feature"`
+	Area        string `yaml:"-"           json:"area"` // as Package.Area
 }
 
 type ExternalChannel struct {
@@ -92,6 +105,7 @@ type Flow struct {
 	Steps   []FlowStep `yaml:"steps"   json:"steps"`
 	Outcome string     `yaml:"outcome" json:"outcome"`
 	Feature string     `yaml:"feature" json:"feature"`
+	Area    string     `yaml:"-"       json:"area"` // as Package.Area
 }
 
 type Spore struct {
