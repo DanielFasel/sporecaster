@@ -49,7 +49,7 @@ Keep the sections, even empty ones.
 - Feature → test link: verify that every feature id is referenced by at least one test
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: verify that declared routes have handlers wired to the declared handler package; a route table and the features from spore.md in the visualiser
-- Rails: real checks for routes, models and associations, service objects
+- Rails: first routes, models with the schema, and gems; then jobs, mailers and the controllers' authentication guards; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
 ## Open questions

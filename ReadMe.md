@@ -23,9 +23,9 @@ The codebase is what grows from them. Sporecaster keeps all three in step.
 
 **2. Define the shape.** `spore.yaml` declares the packages and how they connect. Every command, route and flow names the feature it serves in `spore.md`.
 
-Each fact lives in one of the two, decided per component: a central Go package is shape-heavy, a Rails page lives in `spore.md`. The rule is in [the README every agent reads](assets/sporecaster/README.md#rules), the reasoning in [method.md](assets/sporecaster/method.md).
+Each fact lives in one of the two, decided per component: a library whose contracts other code depends on is mostly shape, in `spore.yaml`; a page or a business rule is mostly intent, in `spore.md`. The rule is in [the README every agent reads](assets/sporecaster/README.md#rules), the reasoning in [method.md](assets/sporecaster/method.md).
 
-**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, imports, public contracts, goroutines and channels — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature, no template placeholder left.
+**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, how the packages depend on each other, the entry points, the public contracts — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature, no template placeholder left.
 
 A green verify means the shape is intact. It does not mean the code is correct: verify checks shape, tests check behaviour. Both are necessary.
 
@@ -66,7 +66,7 @@ sporecaster inspect                             # web view at http://127.0.0.1:7
 sporecaster init --update    # refresh .sporecaster/ after upgrading sporecaster
 ```
 
-Verifying a Go project needs the `go` command, as building it does: verify loads the module the way `go build` does.
+Verify reads the code through the language's own toolchain, the way a build does, so it needs what building the project needs — for Go, the `go` command.
 
 In this repo, the shipped files live in `assets/`; the repo's own `.sporecaster/` is generated from them.
 
@@ -82,7 +82,7 @@ Early and experimental. Go is supported. Rails is the next target; until it has 
 
 - **Feature tests** — verify that every feature in `spore.md` is referenced by at least one test.
 - **Flow checks** — verify that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows.
-- **Rails support** — checks for Rails conventions: routes, models and associations, service objects.
+- **Rails support** — first routes, models with the database schema, and gems; then background jobs, mailers and the controllers' authentication guards. Views stay in `spore.md`.
 
 ---
 
