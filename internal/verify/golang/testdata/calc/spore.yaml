@@ -1,0 +1,145 @@
+# The spore for the checker tests' fixture: a small calculator whose code
+# matches this file. Each test copies the project, breaks one thing, and
+# expects verify to report it.
+app: calc
+description: Evaluates arithmetic expressions from the command line or over HTTP.
+language: golang
+go_layout: internal
+
+error_handling:
+  terminates_at: main
+  strategy: Packages return wrapped errors; main prints them and exits 1.
+  sentinels_are_exported: true
+
+core:
+  name: calc
+  kind: entry
+  go_path: cmd/calc
+  go_package: main
+  files:
+    - name: main.go
+  imports: [eval, history, ops, ops/add, parse, web]
+
+packages:
+  - name: expr
+    kind: shared
+    files:
+      - name: expr.go
+    imports: []
+    exports:
+      - name: Expr
+        kind: interface
+        methods:
+          - { name: String, signature: "() string" }
+      - name: Op
+        kind: type
+      - name: Number
+        kind: struct
+        fields:
+          - { name: Value, type: float64 }
+      - name: Binary
+        kind: struct
+        fields:
+          - { name: Op,    type: Op }
+          - { name: Left,  type: Expr }
+          - { name: Right, type: Expr }
+
+  - name: parse
+    kind: internal
+    files:
+      - name: parse.go
+    imports: [expr]
+    exports:
+      - name: Parse
+        kind: func
+        signature: "(s string) (expr.Expr, error)"
+      - name: ErrSyntax
+        kind: var
+
+  - name: ops
+    kind: internal
+    imports: []
+    exports:
+      - name: Operation
+        kind: interface
+        methods:
+          - { name: Symbol, signature: "() string" }
+          - { name: Apply,  signature: "(a, b float64) (float64, error)" }
+      - name: Register
+        kind: func
+        signature: "(op Operation)"
+      - name: Lookup
+        kind: func
+        signature: "(symbol string) (Operation, error)"
+      - name: ErrUnknown
+        kind: var
+
+  - name: ops/add
+    parent: ops
+    kind: internal
+    imports: [ops]
+    exports:
+      - name: Add
+        kind: struct
+        implements: [ops.Operation]
+
+  - name: eval
+    kind: internal
+    imports: [expr, ops]
+    exports:
+      - name: Eval
+        kind: func
+        signature: "(e expr.Expr) (float64, error)"
+      - name: MaxDepth
+        kind: const
+        type: int
+      - name: ErrTooDeep
+        kind: var
+
+  - name: history
+    kind: internal
+    imports: []
+    exports:
+      - name: Entry
+        kind: struct
+        fields:
+          - { name: Input,  type: string }
+          - { name: Result, type: float64 }
+      - name: Start
+        kind: func
+        signature: "(path string) (chan<- Entry, <-chan error, error)"
+
+  - name: web
+    kind: internal
+    go_path: web
+    imports: [eval, parse]
+    exports:
+      - name: Handler
+        kind: func
+        signature: "() http.Handler"
+
+goroutines:
+  - name: writeLoop
+    started_by: history
+    stopped_by: calc
+
+internal_channels:
+  - name: entries
+    type: chan Entry
+    owned_by: history
+    senders: [calc]
+    receivers: [history]
+    closed_by: calc
+  - name: done
+    type: chan error
+    owned_by: history
+    senders: [history]
+    receivers: [calc]
+    closed_by: history
+
+external_channels:
+  - name: cli
+    type: cli
+    commands:
+      - { name: eval,  usage: "calc eval <expression>" }
+      - { name: serve, usage: "calc serve" }

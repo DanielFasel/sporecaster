@@ -11,6 +11,7 @@
 - Zoom 2 — connections: import graph (declared vs actual, both directions), CLI commands handled in core, os.Exit only in `terminates_at`, sentinel errors exported, goroutines started/stopped and internal channels made/sent/received/closed where declared
 - Zoom 3 — contracts: symbols by name and kind in both directions; func signatures; struct fields; interface methods; var/const types; `implements` assertions present
 - Rails: placeholder checker reports "not implemented" instead of passing
+- Checker tests: `internal/verify/golang/testdata/calc` is a small project that matches its spore; each test case breaks one thing and expects the matching zoom 1–3 issue
 
 ### Spore model
 - Packages, core, exports (func, struct, interface, var, const), error handling, external channels (commands, routes), goroutines, internal channels, flows
@@ -29,7 +30,6 @@
 ## Next
 
 ### Tests
-- Fixture-based tests for the Go checker (zoom 1–3): a small `testdata/` project that passes, plus broken copies for each check
 - Feature → test link: verify that every feature id is referenced by at least one test
 
 ### Flows

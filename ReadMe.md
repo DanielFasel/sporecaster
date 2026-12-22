@@ -78,7 +78,6 @@ Early and experimental. Go is supported. Rails is the next target; until it has 
 
 ## Roadmap
 
-- **Checker tests** — fixture projects that exercise every Go check.
 - **Feature tests** — verify that every feature in `spore.md` is referenced by at least one test.
 - **Flow checks** — verify that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows.
 - **Rails support** — checks for Rails conventions: routes, models and associations, service objects.
