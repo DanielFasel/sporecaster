@@ -144,6 +144,10 @@ the issues under each failure.
   `spore.yaml` does not declare, a declared model the app does not define,
   and a table in `db/schema.rb` that no declared model, join table or gem
   model has; zoom 0 fails for a model not named under Components.
+- Given `language: rails`, zoom 2 fails for a route the app's own files
+  draw that `spore.yaml` does not declare, a declared route the app does
+  not draw, and a route whose controller lacks its action; routes a gem
+  draws are counted per gem, not compared.
 - Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
   under DEPENDENCIES with the declared `dependencies`, both ways, without
   booting the app; and verify fails for what the Rails checker does not

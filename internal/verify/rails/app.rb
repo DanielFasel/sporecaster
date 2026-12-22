@@ -9,9 +9,10 @@ require "json"
 root = Rails.root.to_s + "/"
 gem_specs = Gem.loaded_specs.values.sort_by { |s| -s.full_gem_path.length }
 
-# where tells, for a source file, whether the app wrote it or a gem did.
+# where tells, for a source file, whether the app wrote it or a gem did. A
+# source Rails cannot tell counts as the app's: it is compared, never skipped.
 where = lambda do |file|
-  next { app: false, gem: nil } unless file
+  next { app: true, gem: nil } unless file
   spec = gem_specs.find { |s| file.start_with?(s.full_gem_path + "/") }
   next { app: false, gem: spec.name } if spec
   { app: file.start_with?(root), gem: nil, file: file.delete_prefix(root) }

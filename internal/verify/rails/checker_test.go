@@ -263,3 +263,66 @@ func TestTableWithoutAModel(t *testing.T) {
 		t.Errorf("got %v", r)
 	}
 }
+
+// The comparison, on routes as app.rb reports them, without a boot.
+func TestCompareRoutes(t *testing.T) {
+	drawn := []route{
+		{Verb: "GET", Path: "/books", Controller: "books", Action: "index", Available: true, App: true, Source: "config/routes.rb:2"},
+		{Verb: "PATCH", Path: "/books/:id", Controller: "books", Action: "update", Available: true, App: true},
+		{Verb: "PUT", Path: "/books/:id", Controller: "books", Action: "update", Available: true, App: true},
+		{Verb: "GET|POST", Path: "/search", Controller: "search", Action: "show", Available: true, App: true},
+		{Verb: "", Path: "/jobs", Mount: "MissionControl::Jobs::Engine", App: true},
+		{Verb: "GET", Path: "/old", Redirect: true, App: true, Source: "config/routes.rb:9"},
+		{Verb: "GET", Path: "/stats", Controller: "books", Action: "stats", Available: false, App: true},
+		{Verb: "GET", Path: "/rails/active_storage/blobs", Controller: "active_storage/blobs", Action: "show", Gem: "activestorage"},
+	}
+	declared := []spore.Route{
+		{Method: "GET", Path: "/books", Handler: "books#index"},
+		{Method: "PATCH", Path: "/books/:id", Handler: "books#update"},
+		{Method: "PUT", Path: "/books/:id", Handler: "books#update"},
+		{Method: "GET", Path: "/search", Handler: "search#show"},
+		{Method: "ANY", Path: "/jobs", Handler: "MissionControl::Jobs::Engine"},
+		{Method: "GET", Path: "/stats", Handler: "books#stats"},
+		{Method: "DELETE", Path: "/books/:id", Handler: "books#destroy"},
+	}
+	got := strings.Join(compareRoutes(declared, drawn), "\n")
+	for _, want := range []string{
+		"PUT /books/:id → books#update: implied by its PATCH",
+		"POST /search → search#show (): drawn, but not declared",
+		"GET /old (config/routes.rb:9): a redirect, which spore.yaml cannot declare yet",
+		"GET /stats → books#stats: the controller has no such action",
+		"DELETE /books/:id → books#destroy: declared, but the app does not draw it",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no issue %q in:\n%s", want, got)
+		}
+	}
+	// Declared and drawn alike, or drawn by a gem: no issue.
+	for _, line := range strings.Split(got, "\n") {
+		for _, clean := range []string{"GET /books →", "PATCH /books/:id →", "GET /search →", "ANY /jobs →", "GET /rails/active_storage"} {
+			if strings.HasPrefix(line, clean) {
+				t.Errorf("unexpected issue: %s", line)
+			}
+		}
+	}
+}
+
+func TestRouteDrift(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	web := &s.ExternalChannels[0]
+	web.Routes = append(web.Routes, spore.Route{Method: "DELETE", Path: "/books/:id", Handler: "books#destroy", Feature: "manage-catalogue"})
+	s.ExternalChannels[2].Routes = nil // the health check, no longer declared
+	r := result(t, s, root, "routes — the app's own")
+	for _, want := range []string{
+		"DELETE /books/:id → books#destroy: declared, but the app does not draw it",
+		"GET /health → health#show (config/routes.rb:13): drawn, but not declared",
+	} {
+		if !strings.Contains(issues(r), want) {
+			t.Errorf("no issue %q in:\n%s", want, issues(r))
+		}
+	}
+	if g := result(t, s, root, "routes drawn by gems"); !strings.HasSuffix(g.Label, ": none") || !g.OK {
+		t.Errorf("gem routes: %v", g)
+	}
+}

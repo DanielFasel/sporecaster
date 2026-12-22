@@ -109,6 +109,12 @@ A handler is `controller#action`. A mounted app is written `method: ANY`,
 with the mounted constant as its handler. Controllers are not declared:
 checking every route both ways covers every controller that serves one.
 
+Zoom 2 compares the routes the app's own files draw with the declared ones,
+both ways, on method, path and handler, and checks that each controller has
+its action. A route drawn by a gem is counted, per gem, and not compared; a
+route whose source Rails cannot tell counts as the app's. A redirect cannot
+be declared yet, and fails with a direction.
+
 ### Flows
 
 A Rails flow has a trigger, an outcome and its feature, and no steps:

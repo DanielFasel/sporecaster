@@ -355,6 +355,8 @@ packages:
         role: Reads db/schema.rb, failing on any line it does not understand
       - name: zoom1_models.go
         role: "Zoom 1 checks: models, tables, databases"
+      - name: zoom2_routes.go
+        role: "Zoom 2 check: routes, both ways"
     imports:
       - spore
     exports:
