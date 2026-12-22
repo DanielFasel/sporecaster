@@ -65,11 +65,11 @@ regenerable.
 
 The first question of the one-home table — would a reviewer notice or care
 if it changed silently between two regenerations? — is what keeps the
-spore small. A package's name, its public functions and their signatures,
-the types that cross package boundaries, interface contracts, the error
-values callers depend on, the dependency graph, the lifecycle of
-long-running goroutines, the external channels — and what a feature does
-for its user, and why a component exists. All of these pass.
+spore small. A part's name, its public contract — functions and their
+signatures, a model's fields — the types that cross between parts, the
+error values callers depend on, how the parts connect, the lifecycle of
+long-running goroutines, the entry points — and what a feature does for
+its user, and why a component exists. All of these pass.
 
 Function bodies, local variable names, how helper code is organised, the
 wording of an error message, the style of a loop: none of these matter to a
@@ -102,7 +102,7 @@ Promoted too early, a moving shape turns every change into churn.
 ## Three layers of verification
 
 - **Shape** — `sporecaster verify` confirms the code matches `spore.yaml`.
-  Green means the shape is intact, not that the code works: two packages
+  Green means the shape is intact, not that the code works: two parts
   with identical signatures can behave completely differently.
 - **Intent** — `spore.md` says what the system and each part is *for*. No
   script can check that `eval` computes the right value; this layer rests
@@ -132,27 +132,25 @@ written yet never passes for one that someone has.
 
 ## Flows
 
-A flow has two halves:
+A flow's behaviour lives in `spore.md`, under its feature: the trigger,
+what the user sees, the edge cases, the acceptance criteria. This works for
+any software — a CLI, a page, an event handler. Its test lives in the
+project's own test framework: trigger the action, assert the outcome.
 
-- **Behaviour, in `spore.md`**, under its feature: the trigger, what the
-  user sees, the edge cases, the acceptance criteria. This works for any
-  software — a CLI, a page, an event handler.
-- **The checkable mapping, in `spore.yaml`**: the entry point the trigger
-  reaches and, where it means something, the packages that handle it in
-  order.
-
-Declare the package sequence when packages genuinely pass work along — a
-pipeline, a command that loads, checks and reports. Leave it out when the
-framework decides the path: in Rails a controller can always reach a model,
-so the sequence proves nothing. A flow is also the source of an integration
-test: trigger the action, assert the outcome.
+`spore.yaml` adds a flow only where it can check something the test does
+not: in Go, the packages that handle it in order, when packages genuinely
+pass work along — a pipeline, a command that loads, checks and reports.
+Where the framework decides the path, as in Rails, where a controller can
+always reach a model, a sequence proves nothing, and `spore.yaml` has no
+flows: writing one would describe the same behaviour a second time, next
+to the test that already checks it.
 
 ## Keeping the halves linked
 
 Zoom 0 checks that the halves still point at each other, not that the prose
 is true. Review covers the rest: a shape change should nearly always come
 with a `spore.md` change in the same commit — a new command extends a
-feature, a new package gets a sentence under *Components*. A shape diff
+feature, a new part gets a sentence under *Components*. A shape diff
 with no intent diff is the clearest sign of drift. `agents/reviewer.md`
 lists what to check on every change and why.
 

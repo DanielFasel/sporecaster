@@ -189,7 +189,7 @@ flows:
 		"line 4: packages: not checked for Rails yet",
 		`routes[GET /books/:id].handler: "BooksController" — write it as controller#action`,
 		"external_channels[tasks]: commands are not checked for Rails yet",
-		"flows[lend].steps: in Rails the framework decides the path",
+		"flows: not a Rails section",
 		"external_channels[web].routes[GET /books]: declared more than once (also under web)",
 	)
 	for _, ok := range []string{"routes[GET /books].handler", "routes[ANY /jobs]", "routes[POST /ping]"} {

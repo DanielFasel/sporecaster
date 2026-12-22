@@ -28,7 +28,7 @@ var languages = map[string]map[string]bool{
 	"rails": {
 		"Spore.GoLayout": true, "Spore.ErrorHandling": true, "Spore.Packages": true,
 		"Spore.Goroutines": true, "Spore.InternalChannels": true,
-		"ExternalChannel.HandledBy": true, "ExternalChannel.Commands": true, "Flow.Steps": true,
+		"ExternalChannel.HandledBy": true, "ExternalChannel.Commands": true, "Spore.Flows": true,
 	},
 }
 

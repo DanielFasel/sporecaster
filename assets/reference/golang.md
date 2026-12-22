@@ -8,6 +8,31 @@ field. Verify loads the module the way `go build` does, so it needs the `go`
 command: a package is what the build system sees — files a build tag
 excludes do not count — and a package must type-check.
 
+The **parts** of a Go spore are its packages.
+
+### By zoom level
+
+| Level | Fill in | Verify checks |
+|---|---|---|
+| 1 skeleton | every package: `name`, `kind`, `description`, the `files` worth naming | each package exists, type-checks and has its declared name; the module has no package the spore lacks |
+| 2 connections | `imports`; `external_channels` with their commands and `feature:`; `error_handling`; `goroutines` and `internal_channels` that cross a package boundary; shared types in a `shared` package; `flows` | the import graph both ways, command dispatch, process exits, exported sentinels, goroutines and channels |
+| 3 contracts | each package's `exports`, one package at a time | exported names, kinds, signatures, fields, methods, `implements` |
+
+### Bringing an existing module in
+
+- `kind: entry` for each main package; `kind: shared` for data contracts
+  (few imports, mainly types); `kind: internal` for everything else.
+- `imports` lists this module's packages only — not the standard library,
+  not third-party modules.
+- Add `handled_by` to a cli channel where this reference requires it, or
+  where the `switch` that dispatches its commands lives outside the entry
+  package.
+- If a package other than the entry packages ends the process, leave
+  `terminates_at` out and record each place as an open question in
+  `progress.md`: giving the exits one home changes code, which comes after
+  the conversion.
+- Only the public API goes under `exports`; unexported helpers stay out.
+
 ### Packages
 
 Every part of the app's code is a package under `packages`, including the
@@ -220,15 +245,18 @@ or several, it is required. Every command needs a `case` in a `switch` in
 that package: a string literal (`case "eval":`) or a string constant
 (`case cmdEval:`).
 
-### Flow steps
+### Flows
 
-A Go flow may list, in `steps`, the packages that handle it in order —
-where the order proves something, as in a pipeline:
+A flow is the checkable half of a feature's Flow: the trigger, the
+outcome, the feature it belongs to, and — where the order proves
+something, as in a pipeline — the packages that handle it, in `steps`. The
+behaviour itself, what the user sees and the edge cases, lives under the
+feature in `spore.md`.
 
 ```yaml
 flows:
   - name: evaluate
-    feature: evaluate
+    feature: evaluate            # a feature id from spore.md
     trigger: calc eval <expression>
     steps:                       # optional: leave out when the order proves nothing
       - package: calc

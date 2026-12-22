@@ -112,7 +112,7 @@ the issues under each failure.
   lives now, from the old values, and the error says that `init --update`
   installs the reference for the current format.
 - Given a section the spore's language does not check — routes in a Go
-  spore; packages, goroutines, cli channels or flow steps in a Rails one —
+  spore; packages, goroutines, cli channels or flows in a Rails one —
   or a Rails route handler that is neither `controller#action` nor a Rack
   app's constant, or a `model` on an attachment or rich-text relation, the
   spore does not load, and the problem says where the fact goes instead.
@@ -248,7 +248,7 @@ spore:
 
 - **Architect** shapes the spore, zoom level by zoom level, starting from
   intent.
-- **Builder** implements one package at a time against `spore.yaml` and
+- **Builder** implements one part at a time against `spore.yaml` and
   the feature's acceptance criteria in `spore.md`.
 - **Debugger** fixes failures without drifting from the spore.
 - **Reviewer** checks every change for drift between intent, shape and
@@ -259,7 +259,10 @@ spore:
 - Each agent tells the reader which files to read first and what it must
   not change.
 - The agents use the words defined in `.sporecaster/README.md` and agree
-  with it on where each kind of fact lives.
+  with it on where each kind of fact lives. They are written for every
+  language: they say *part*, and each language's reference part says what
+  a part is and what to fill in at each zoom level, so a language is added
+  by adding its reference part, not by branching every agent file.
 - Each piece of guidance has one home: the rules and the words in
   `README.md`, the reasons in `method.md`, the formats in `reference.md`,
   the progress sections in the `progress.md` template. An agent file adds
@@ -283,6 +286,19 @@ spore:
   home. Rejected: putting flows and descriptions only in `spore.yaml` —
   package-sequence flows do not fit convention-driven frameworks such as
   Rails, and `description` strings in YAML rot unreviewed.
+- **A Rails spore has no flows.** Rails decides the path a request takes,
+  so a flow in `spore.yaml` could hold only a trigger and an outcome —
+  the feature's Flow in `spore.md` again, beside the app's own integration
+  or system test that already checks it. The loader rejects the section.
+  Rejected: trigger-and-outcome flows, unchecked prose in YAML; and
+  checking a flow's trigger against the routes, which links two things
+  the routes' `feature:` already links.
+- **Agents say *part*.** The agent files and the shared reference are
+  written once for every language; a part is a package in Go and a model
+  in Rails, and the language's reference part lists what to fill in at
+  each zoom level. Rejected: Go wording with "in Rails, instead" branches
+  and a note to read *model* for *package*, which grows a branch in every
+  file with each language.
 - **"Spore" names the whole spec; the files are `spore.md` and
   `spore.yaml`.** Rejected: calling the intent file `architecture.md`,
   because "architecture" was already used to mean the shape, and readers

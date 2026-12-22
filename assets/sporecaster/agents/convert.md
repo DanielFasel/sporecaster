@@ -15,20 +15,22 @@ Delete this file when the conversion is complete.
 
 1. Read `.sporecaster/method.md` — what belongs in the spore, how to decide
    between the two files per component, and why the halves move together —
-   and `.sporecaster/reference.md` for the format of both.
+   and `.sporecaster/reference.md` for the format of both. Its language
+   part lists what to fill in at each zoom level, and what to watch for
+   when bringing existing code in.
 2. Read `spore.md` and `spore.yaml`: the templates `init` wrote.
 3. Read `progress.md`. On the first session, copy the checklist below under
    *In progress*, and tick it off as you go.
 4. Survey the project: its README, its top-level directories, its main
-   packages or models, and the commands and routes a user can reach.
+   parts, and the commands and routes a user can reach.
 
 Do not change any code. You are mapping the code into the spore.
 
 ```markdown
 - [ ] spore.md drafted — zoom 0 fails at most for the questions to the user
-- [ ] Every package or model declared, and named under Components — zoom 1 passes
-- [ ] Connections, commands, routes and flows declared, each with its feature — zoom 2 passes
-- [ ] Contracts declared, one package or model at a time — zoom 3 passes
+- [ ] Every part declared, and named under Components — zoom 1 passes
+- [ ] Connections and entry points declared, each entry point with its feature — zoom 2 passes
+- [ ] Contracts declared, one part at a time — zoom 3 passes
 - [ ] Intent and Non-goals corrected by the user — zoom 0 passes
 - [ ] Components and acceptance criteria revised to today's behaviour
 - [ ] .sporecaster/agents/convert.md deleted
@@ -51,9 +53,8 @@ have written — only, at most, for the questions waiting on the user.
   the only zoom 0 failures to carry on with, and the conversion is not
   done until they are answered.
 - **Components** — replace the overview placeholder with a first sentence
-  on how the project is put together, and give the entry package's line
-  what it receives and where it hands off. Every other package gets its
-  sentence at zoom 1; revise them all at the end.
+  on how the project is put together. Every part gets its sentence at
+  zoom 1; revise them all at the end.
 - **Features** — one heading per capability a user can reach, in place of
   the template's first feature, each with a sentence of description.
   Acceptance criteria come at the end.
@@ -65,58 +66,27 @@ questions.
 
 ### Zoom 1 — skeleton
 
-Zoom 1 lists every package in the code that `spore.yaml` does not declare
-yet. That list is your work. For each package:
-
-- add an entry under `packages` with `name`, `kind` and a one-line
-  `description` — `kind: entry` for each main package;
-  `kind: shared` for data contracts (few imports, mainly types);
-  `kind: internal` for everything else;
-- list the source files worth naming under `files`;
-- give it a sentence under *Components* in `spore.md`, naming it in
-  backticks.
-
-In a Rails app, zoom 1 lists the models instead: add each under `models`
-with its `name`, give it a sentence under *Components*, and leave its
-`fields` and `relations` for later zooms. Zoom 1 also fails until the app
-boots — `reference.md` says what verify needs to run it.
+Zoom 1 lists every part in the code that `spore.yaml` does not declare
+yet. That list is your work. For each part, add what `reference.md` lists
+for zoom 1, and give it a sentence under *Components* in `spore.md`,
+naming it in backticks.
 
 Run verify after each batch, until zoom 1 passes.
 
 ### Zoom 2 — connections
 
-For each package, list under `imports` the packages of this project it
-imports — not the standard library, not third-party modules.
-
-If the project has a CLI, add an `external_channels` entry of `type: cli`
-with each subcommand under `commands`, and `handled_by` where `reference.md`
-requires it or where the `switch` that dispatches them lives outside the
-entry package. Add routes the same way. Give every command, route and flow
-the `feature:` it serves.
-
-Fill in `error_handling`: `terminates_at` names where the process may end —
-`main` covers every entry package, and `reference.md` says what counts as
-ending it — and `strategy` how errors travel. If a package other than the
-entry packages ends the process, leave `terminates_at` out and record each
-place as an open question in `progress.md`: giving the exits one home
-changes code, which comes after the conversion.
-
-In a Rails app, zoom 2 asks instead for each model's `relations`, the gems
-under `dependencies`, and every route the app's own files draw, one line
-each under an `http` channel, with the `feature:` it serves. Many routes
-share a feature; a route that serves none points to a feature `spore.md`
-does not have yet — draft it, and add it to the questions for the user.
+Add what `reference.md` lists for zoom 2: the connections between parts,
+and every entry point a user can reach, each with the `feature:` it
+serves. An entry point that serves no feature yet points to one `spore.md`
+does not have — draft it, and add it to the questions for the user.
 
 Run verify until zoom 2 passes.
 
 ### Zoom 3 — contracts
 
-One package at a time, list its exported functions with their signatures,
-its exported types with their fields and methods, and its interfaces with
-theirs, as `reference.md` describes. Leave unexported helpers out: only the
-public API belongs. In a Rails app, list instead each model's `fields`, the
-columns of its table. Run verify after each package or model, until zoom 3
-passes.
+One part at a time, add its contract as `reference.md` lists it for zoom
+3. Only what other code depends on belongs: leave internals out. Run
+verify after each part, until zoom 3 passes.
 
 ## When you're done
 

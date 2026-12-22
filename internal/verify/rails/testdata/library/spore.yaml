@@ -65,9 +65,3 @@ external_channels:
     description: What the load balancer polls.
     routes:
       - { method: GET, path: /health, handler: health#show, feature: health-check }
-
-flows:
-  - name: lend-book
-    feature: lend-book
-    trigger: POST /books/:book_id/loans
-    outcome: a loan of the book to the member, due on the chosen day

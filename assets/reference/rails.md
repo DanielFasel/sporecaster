@@ -13,13 +13,31 @@ with the bundle frozen, so it does not rewrite `Gemfile.lock` — and asks
 Rails what it drew and defined. It reads `db/schema.rb` and `Gemfile.lock`
 as files, and opens no database connection of its own: what the app opens
 while it boots is the app's. Should the app's `.bundle/config` unfreeze the
-bundle and the boot change `Gemfile.lock`, verify puts it back and fails. It needs what running the app's tests
-needs: Ruby, and the app's bundle installed.
+bundle and the boot change `Gemfile.lock`, verify puts it back and fails.
+It needs what running the app's tests needs: Ruby, and the app's bundle
+installed.
 
-A Rails spore has no `packages`, `goroutines`, `internal_channels`,
-`error_handling` or cli channels, and its flows have no steps: Rails decides
-the path a request takes. Controllers, service objects, jobs and rake tasks
-are described in `spore.md` until their checks exist.
+The **parts** of a Rails spore are its models. It has no `packages`,
+`goroutines`, `internal_channels`, `error_handling`, cli channels or
+`flows`. Rails decides the path a request takes, so a feature's Flow in
+`spore.md` describes it, and the app's own integration or system tests
+check it; a flow in `spore.yaml` would only say it a second time.
+Controllers, service objects, jobs and rake tasks are described in
+`spore.md` until their checks exist.
+
+### By zoom level
+
+| Level | Fill in | Verify checks |
+|---|---|---|
+| 1 skeleton | each model's `name` under `models` | the app boots; the models are the app's, both ways; every table has its model |
+| 2 connections | each model's `relations`; `dependencies`; every route the app's own files draw, under an `http` channel, with its `feature:` | relations, gems and routes, both ways |
+| 3 contracts | each model's `fields` | the columns of its table, both ways |
+
+### Bringing an existing app in
+
+Zoom 1 fails until the app boots, so install its bundle first. Many routes
+share a feature; a route that serves none points to a feature `spore.md`
+does not have yet — draft it, and add it to the questions for the user.
 
 ### What Rails fixes, and the spore does not restate
 
@@ -131,15 +149,3 @@ its action. A route drawn by a gem is counted, per gem, and not compared; a
 route whose source Rails cannot tell counts as the app's. A redirect cannot
 be declared yet, nor can a route to a block or lambda, which has no name to
 write: each fails with a direction.
-
-### Flows
-
-A Rails flow has a trigger, an outcome and its feature, and no steps:
-
-```yaml
-flows:
-  - name: lend-book
-    feature: lend-book
-    trigger: POST /books/:book_id/loans from the book's page
-    outcome: a loan of the book to the member; the book's page shows it as lent
-```

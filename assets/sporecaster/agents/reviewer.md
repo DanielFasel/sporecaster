@@ -56,14 +56,14 @@ have moved with it, usually in the same commit:
 
 | `spore.yaml` change | Expected `spore.md` change |
 |---|---|
-| new package or model | a sentence under *Components* saying what it is and why it is separate |
-| package or model removed or merged | the component description updated; a *Decisions* entry if the split was deliberate |
+| new part | a sentence under *Components* saying what it is and why it is separate |
+| part removed or merged | the component description updated; a *Decisions* entry if the split was deliberate |
 | new command, route or flow | a new feature, or new behaviour under an existing one |
-| changed public contract (signature, type, interface, a model's fields) | the features that depend on it still describe true behaviour |
-| new import edge between packages, or new relation between models | the components prose still describes the dependency direction honestly |
+| changed contract | the features that depend on it still describe true behaviour |
+| new connection between parts | the components prose still describes the dependency direction honestly |
 | new dependency | a *Decisions* entry saying why it is there, and what it brings with it |
 
-*Why:* verify only checks that each package, model and entry point is
+*Why:* verify only checks that each part and entry point is
 *mentioned*. It cannot tell whether the sentence about a component still
 describes what it does. A shape diff with no `spore.md` diff is the most
 common way `spore.md` starts to rot — every change looks reasonable on
@@ -127,9 +127,8 @@ promoted leaves contracts other code depends on unchecked.
 
 For every feature added or changed, check that it has acceptance criteria
 written from the outside (trigger, outcome, edge cases), and that the
-change includes or updates tests for them. Where a `spore.yaml` flow exists for
-the feature, look for an integration test that triggers it and asserts
-the outcome.
+change includes or updates tests for them, including an integration test
+of its Flow.
 
 *Why:* `spore.md` is the descriptive layer and tests are the behavioural
 layer. Acceptance criteria are where the two meet. A feature with no

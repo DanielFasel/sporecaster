@@ -12,7 +12,7 @@ Keep the sections, even empty ones.
 
 ## Done
 
-<!-- What is complete, per feature or package, and to which zoom level. -->
+<!-- What is complete, per feature or part, and to which zoom level. -->
 
 ## In progress
 

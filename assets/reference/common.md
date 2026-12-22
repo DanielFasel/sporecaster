@@ -18,7 +18,7 @@ sitting. Four sections, in this order:
 1. **`## Intent`** — what the app is for, who uses it, and what it
    deliberately does not do: its **Non-goals**.
 2. **`## Components`** — the main parts and how they fit, as prose. Name
-   every `spore.yaml` package in `backticks`. Describe the parts
+   every part `spore.yaml` declares in `backticks`. Describe the parts
    `spore.yaml` does not cover too, and say which those are.
 3. **`## Features`** — one heading per feature, `### <id>: <Title>`. Under
    it: a short description, the **Flow** — the trigger, then what the user
@@ -59,7 +59,7 @@ template left to fill in. Verify fails while one is left outside code.
 - the Intent, Components and Features sections exist;
 - feature headings read `### <id>: <Title>`, ids are well-formed and
   unique, and there is at least one feature;
-- every package in `spore.yaml` is named in backticks under
+- every part `spore.yaml` declares is named in backticks under
   Components;
 - every command, route and flow in `spore.yaml` names, with `feature:`, a
   feature declared here;
@@ -101,23 +101,6 @@ channel, `routes` for an http one. Every entry point names, with
 `feature:`, the feature it serves in `spore.md`. Which entry points a
 language checks, and how their handlers are written, is in its part.
 
-### Flows
-
-The checkable half of a feature's flow: the trigger, the outcome, and the
-feature it belongs to. The behaviour itself — what the user sees, the edge
-cases — lives under the feature in `spore.md`.
-
-```yaml
-flows:
-  - name: evaluate
-    feature: evaluate            # a feature id from spore.md
-    trigger: calc eval <expression>
-    outcome: prints the value and exits 0; exits 1 on any error
-```
-
-Where a language lets the packages that handle a flow be listed in order,
-its part shows `steps`.
-
 ### What spore.yaml does not capture
 
 - **Function bodies, unexported helpers, local names** — the code's job.
@@ -125,5 +108,5 @@ its part shows `steps`.
 - **Third-party dependencies** — except where a language's part says
   otherwise, as Rails's does for the gems the `Gemfile` names.
 - **Tests** — linking features to tests is a planned check.
-- **Intent and behaviour** — why a package exists, what a feature does for
+- **Intent and behaviour** — why a part exists, what a feature does for
   its user, edge cases and decisions belong in `spore.md`.

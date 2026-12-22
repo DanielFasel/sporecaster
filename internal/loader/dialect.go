@@ -85,10 +85,8 @@ func dialect(s *spore.Spore, lines map[string]int) []string {
 				}
 			}
 		}
-		for _, f := range s.Flows {
-			if len(f.Steps) > 0 {
-				add("flows", "flows[%s].steps: in Rails the framework decides the path, so a flow has no steps — keep its trigger and outcome", f.Name)
-			}
+		if len(s.Flows) > 0 {
+			add("flows", "flows: not a Rails section — the framework decides the path, so the feature's Flow in spore.md describes it and the app's own integration or system tests check it")
 		}
 	}
 	return problems

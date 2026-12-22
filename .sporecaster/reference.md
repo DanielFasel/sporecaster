@@ -18,7 +18,7 @@ sitting. Four sections, in this order:
 1. **`## Intent`** — what the app is for, who uses it, and what it
    deliberately does not do: its **Non-goals**.
 2. **`## Components`** — the main parts and how they fit, as prose. Name
-   every `spore.yaml` package in `backticks`. Describe the parts
+   every part `spore.yaml` declares in `backticks`. Describe the parts
    `spore.yaml` does not cover too, and say which those are.
 3. **`## Features`** — one heading per feature, `### <id>: <Title>`. Under
    it: a short description, the **Flow** — the trigger, then what the user
@@ -59,7 +59,7 @@ template left to fill in. Verify fails while one is left outside code.
 - the Intent, Components and Features sections exist;
 - feature headings read `### <id>: <Title>`, ids are well-formed and
   unique, and there is at least one feature;
-- every package in `spore.yaml` is named in backticks under
+- every part `spore.yaml` declares is named in backticks under
   Components;
 - every command, route and flow in `spore.yaml` names, with `feature:`, a
   feature declared here;
@@ -101,23 +101,6 @@ channel, `routes` for an http one. Every entry point names, with
 `feature:`, the feature it serves in `spore.md`. Which entry points a
 language checks, and how their handlers are written, is in its part.
 
-### Flows
-
-The checkable half of a feature's flow: the trigger, the outcome, and the
-feature it belongs to. The behaviour itself — what the user sees, the edge
-cases — lives under the feature in `spore.md`.
-
-```yaml
-flows:
-  - name: evaluate
-    feature: evaluate            # a feature id from spore.md
-    trigger: calc eval <expression>
-    outcome: prints the value and exits 0; exits 1 on any error
-```
-
-Where a language lets the packages that handle a flow be listed in order,
-its part shows `steps`.
-
 ### What spore.yaml does not capture
 
 - **Function bodies, unexported helpers, local names** — the code's job.
@@ -125,7 +108,7 @@ its part shows `steps`.
 - **Third-party dependencies** — except where a language's part says
   otherwise, as Rails's does for the gems the `Gemfile` names.
 - **Tests** — linking features to tests is a planned check.
-- **Intent and behaviour** — why a package exists, what a feature does for
+- **Intent and behaviour** — why a part exists, what a feature does for
   its user, edge cases and decisions belong in `spore.md`.
 
 ---
@@ -136,6 +119,31 @@ How `spore.yaml` maps onto a Go module, and what verify checks for each
 field. Verify loads the module the way `go build` does, so it needs the `go`
 command: a package is what the build system sees — files a build tag
 excludes do not count — and a package must type-check.
+
+The **parts** of a Go spore are its packages.
+
+### By zoom level
+
+| Level | Fill in | Verify checks |
+|---|---|---|
+| 1 skeleton | every package: `name`, `kind`, `description`, the `files` worth naming | each package exists, type-checks and has its declared name; the module has no package the spore lacks |
+| 2 connections | `imports`; `external_channels` with their commands and `feature:`; `error_handling`; `goroutines` and `internal_channels` that cross a package boundary; shared types in a `shared` package; `flows` | the import graph both ways, command dispatch, process exits, exported sentinels, goroutines and channels |
+| 3 contracts | each package's `exports`, one package at a time | exported names, kinds, signatures, fields, methods, `implements` |
+
+### Bringing an existing module in
+
+- `kind: entry` for each main package; `kind: shared` for data contracts
+  (few imports, mainly types); `kind: internal` for everything else.
+- `imports` lists this module's packages only — not the standard library,
+  not third-party modules.
+- Add `handled_by` to a cli channel where this reference requires it, or
+  where the `switch` that dispatches its commands lives outside the entry
+  package.
+- If a package other than the entry packages ends the process, leave
+  `terminates_at` out and record each place as an open question in
+  `progress.md`: giving the exits one home changes code, which comes after
+  the conversion.
+- Only the public API goes under `exports`; unexported helpers stay out.
 
 ### Packages
 
@@ -349,15 +357,18 @@ or several, it is required. Every command needs a `case` in a `switch` in
 that package: a string literal (`case "eval":`) or a string constant
 (`case cmdEval:`).
 
-### Flow steps
+### Flows
 
-A Go flow may list, in `steps`, the packages that handle it in order —
-where the order proves something, as in a pipeline:
+A flow is the checkable half of a feature's Flow: the trigger, the
+outcome, the feature it belongs to, and — where the order proves
+something, as in a pipeline — the packages that handle it, in `steps`. The
+behaviour itself, what the user sees and the edge cases, lives under the
+feature in `spore.md`.
 
 ```yaml
 flows:
   - name: evaluate
-    feature: evaluate
+    feature: evaluate            # a feature id from spore.md
     trigger: calc eval <expression>
     steps:                       # optional: leave out when the order proves nothing
       - package: calc
