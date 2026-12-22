@@ -1,7 +1,7 @@
 package golang
 
-// feature: verify-project — with terminates_at, every standard-library way
-// to end the process fails outside the package it names; panics do not.
+// feature: verify-project — with terminates_at, the standard library's exits
+// the reference lists fail outside the package it names; panics do not.
 
 import (
 	"os"
@@ -16,6 +16,7 @@ func TestProcessExitDrift(t *testing.T) {
 	cases := []struct {
 		name  string
 		code  func(t *testing.T, root string)
+		spore func(t *testing.T, s *spore.Spore)
 		issue string
 	}{
 		{
@@ -83,6 +84,22 @@ func TestProcessExitDrift(t *testing.T) {
 			issue: "calls flag.Parse, which ends the process on a bad flag",
 		},
 		{
+			name: "the default flag set's Parse",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "web/web.go", "\"fmt\"", "\"flag\"\n\t\"fmt\"")
+				appendTo(t, root, "web/web.go", "\nfunc Flags(args []string) error { return flag.CommandLine.Parse(args) }\n")
+			},
+			issue: "calls flag.CommandLine.Parse, which ends the process on a bad flag",
+		},
+		{
+			name: "a package named after main, not declared as an entry",
+			code: func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "calctool/main", Kind: "internal", GoPath: "cmd/calctool"})
+			},
+			issue: "calctool/main — no process exit: main.go:11: calls os.Exit",
+		},
+		{
 			name: "a flag set that exits",
 			code: func(t *testing.T, root string) {
 				edit(t, root, "web/web.go", "\"fmt\"", "\"flag\"\n\t\"fmt\"")
@@ -104,6 +121,9 @@ func TestProcessExitDrift(t *testing.T) {
 			t.Parallel()
 			root, s := fixture(t)
 			tc.code(t, root)
+			if tc.spore != nil {
+				tc.spore(t, s)
+			}
 			wantIssue(t, (Checker{}).Run(s, root), 2, tc.issue)
 		})
 	}
@@ -128,6 +148,36 @@ func TestReferenceNamesEveryProcessExit(t *testing.T) {
 			t.Errorf("assets/reference/golang.md does not name %s", want)
 		}
 	}
+}
+
+// A library has no entry package. terminates_at: main then means that no
+// package may end the process: every package is checked, and naming no
+// package is not itself a failure.
+func TestLibraryWithTerminatesAtMain(t *testing.T) {
+	library := func(t *testing.T, subBody string) (string, *spore.Spore) {
+		root := t.TempDir()
+		write(t, root, "go.mod", "module example.com/lib\n\ngo 1.22\n")
+		write(t, root, "lib.go", "// Package lib is a library.\npackage lib\n\n// Answer is the answer.\nfunc Answer() int { return 42 }\n")
+		write(t, root, "sub/sub.go", "// Package sub helps lib.\npackage sub\n\n"+subBody)
+		return root, &spore.Spore{
+			App: "lib", Language: "golang",
+			ErrorHandling: spore.ErrorHandling{TerminatesAt: "main"},
+			Packages: []spore.Package{
+				{Name: "lib", Kind: "internal", GoPath: "."},
+				{Name: "sub", Kind: "internal"},
+			},
+		}
+	}
+
+	root, s := library(t, "// Help helps.\nfunc Help() {}\n")
+	for _, r := range (Checker{}).Run(s, root) {
+		if !r.OK {
+			t.Errorf("clean library: zoom %d %s: %v", r.Zoom, r.Label, r.Issues)
+		}
+	}
+
+	root, s = library(t, "import \"log\"\n\n// Help gives up.\nfunc Help() { log.Fatal(\"no\") }\n")
+	wantIssue(t, (Checker{}).Run(s, root), 2, "sub — no process exit: sub.go:7: calls log.Fatal")
 }
 
 func TestProcessExitAccepts(t *testing.T) {

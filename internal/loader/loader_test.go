@@ -150,11 +150,51 @@ func TestLanguageReadsASporeTheLoaderRejects(t *testing.T) {
 func TestCoreSaysWhereItWent(t *testing.T) {
 	old := strings.Replace(valid, "packages:\n  - name: calc\n    kind: entry\n    imports: [parse]\n",
 		"core:\n  name: calc\n  go_package: main\n  imports: [parse]\npackages:\n", 1)
-	err := load(t, old)
-	wantError(t, err, "line 3: core: moved", "kind: entry", "drop go_package")
-	if strings.Contains(err.Error(), `no package "calc"`) {
-		t.Errorf("the names referring to the old core must still resolve:\n%v", err)
+	// With a cli channel too: moving the core must stay the one problem,
+	// not also leave the channel without a package to check it in.
+	err := load(t, old+cliChannel)
+	wantError(t, err, "line 3: core: moved", "kind: entry", "drop go_package", "sporecaster init --update")
+	for _, cascade := range []string{`no package "calc"`, "problems:", "handled_by"} {
+		if strings.Contains(err.Error(), cascade) {
+			t.Errorf("moving the core must be the one problem; found %q in:\n%v", cascade, err)
+		}
 	}
+}
+
+// A core that was not a main package becomes an ordinary package.
+func TestCoreThatWasNotMain(t *testing.T) {
+	err := load(t, "app: lib\nlanguage: golang\ncore:\n  name: lib\n  go_path: .\n  go_package: lib\n")
+	wantError(t, err, "line 3: core: moved", "without kind: entry", "it is package lib")
+}
+
+// A spore half way through the move: the core is already a package, but the
+// old section is still there. The direction is the one problem.
+func TestHalfMovedCore(t *testing.T) {
+	err := load(t, strings.Replace(valid, "packages:\n", "core:\n  name: calc\npackages:\n", 1))
+	wantError(t, err, "core: moved")
+	if strings.Contains(err.Error(), "declared more than once") {
+		t.Errorf("calc is declared once under packages:\n%v", err)
+	}
+}
+
+func TestIntentNamingAnotherFile(t *testing.T) {
+	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\nintent: docs/intent.md\n", 1))
+	wantError(t, err, "line 3: intent: removed", "move docs/intent.md there")
+}
+
+func TestArchitectureSaysWhereItWent(t *testing.T) {
+	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\narchitecture: architecture.md\n", 1))
+	wantError(t, err, "line 3: architecture: removed", "rename architecture.md to spore.md")
+}
+
+func TestNamelessPackageIsLabelledByPosition(t *testing.T) {
+	err := load(t, strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - kind: lib\n", 1))
+	wantError(t, err, "packages[4]: name is required", `packages[4].kind: "lib" is not entry`)
+}
+
+func TestCLIChannelTypeIsNotCaseSensitive(t *testing.T) {
+	none := strings.Replace(valid, "    kind: entry\n", "", 1)
+	wantError(t, load(t, none+strings.Replace(cliChannel, "type: cli", "type: CLI", 1)), "handled_by: required")
 }
 
 func TestRetiredIntentFieldIsRejected(t *testing.T) {

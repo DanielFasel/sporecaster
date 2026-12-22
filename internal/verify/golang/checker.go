@@ -84,7 +84,9 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	if t := s.ErrorHandling.TerminatesAt; t != "" {
 		exempt := false
 		for _, u := range units {
-			if t == u.name || t == u.goName {
+			// A package is named by its spore name or its Go name, and the
+			// Go name main belongs to entry packages only.
+			if t == u.name || (t == u.goName && u.entry == (u.goName == "main")) {
 				exempt = true
 				continue
 			}
@@ -92,7 +94,9 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 				results = append(results, checkNoProcessExit(u))
 			}
 		}
-		if !exempt {
+		// main with no entry package is a library's way to say that no
+		// package may end the process.
+		if !exempt && t != "main" {
 			results = append(results, spore.Result{
 				Zoom:   2,
 				Label:  "error_handling.terminates_at names a package",

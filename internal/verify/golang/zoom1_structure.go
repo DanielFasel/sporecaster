@@ -56,15 +56,18 @@ func checkPackage(u *unit) spore.Result {
 		r.fail("no Go package in %s", u.rel)
 		return r.Result
 	}
-	if u.pkg.Name != "" && u.pkg.Name != u.goName {
-		switch {
-		case u.entry:
-			r.fail("package %s, want main — kind: entry is a main package", u.pkg.Name)
-		case u.pkg.Name == "main":
-			r.fail("package main, want %s — a main package is declared with kind: entry", u.goName)
-		default:
-			r.fail("package %s, want %s", u.pkg.Name, u.goName)
-		}
+	// kind: entry and package main go together, both ways; any other package
+	// has the Go name its spore name ends in.
+	switch name := u.pkg.Name; {
+	case name == "":
+	case u.entry && name != "main":
+		r.fail("package %s, want main — kind: entry is a main package", name)
+	case !u.entry && name == "main":
+		r.fail("package main — a main package is declared with kind: entry")
+	case !u.entry && u.goName == "main":
+		r.fail("package %s — a name ending in main is for a main package, declared with kind: entry; name this one after its package clause", name)
+	case name != u.goName:
+		r.fail("package %s, want %s", name, u.goName)
 	}
 	for _, e := range errorsOf(u.pkg, 5) {
 		r.fail("%s", e)

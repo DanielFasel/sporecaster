@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
@@ -43,8 +44,9 @@ func checkImports(u *unit, byImportPath map[string]*unit, mod *module) spore.Res
 
 // checkCLIChannels checks the commands of every cli channel in the package
 // that handles them: the one its handled_by names, or else the only entry
-// package. The loader rejects a channel with neither; one built without the
-// loader fails here instead, so commands are never left unchecked.
+// package. The loader rejects a channel with neither, or with a handled_by
+// that names nothing; a spore built without the loader fails here instead.
+// A handler whose directory is missing fails at zoom 1, not here.
 func checkCLIChannels(channels []spore.ExternalChannel, units []*unit, loaded func(string) *unit) []spore.Result {
 	var entries []string
 	for _, u := range units {
@@ -54,7 +56,7 @@ func checkCLIChannels(channels []spore.ExternalChannel, units []*unit, loaded fu
 	}
 	var results []spore.Result
 	for _, ch := range channels {
-		if ch.Type != "cli" || len(ch.Commands) == 0 {
+		if !strings.EqualFold(ch.Type, "cli") || len(ch.Commands) == 0 {
 			continue
 		}
 		handler := ch.HandledBy
@@ -69,11 +71,28 @@ func checkCLIChannels(channels []spore.ExternalChannel, units []*unit, loaded fu
 			})
 			continue
 		}
+		if !declared(units, handler) {
+			results = append(results, spore.Result{
+				Zoom:   2,
+				Label:  "cli channel " + ch.Name + " — names the package that handles its commands",
+				Issues: []string{fmt.Sprintf("handled_by names %q, which spore.yaml does not declare", handler)},
+			})
+			continue
+		}
 		if u := loaded(handler); u != nil {
 			results = append(results, checkCLICommands(u, ch)...)
 		}
 	}
 	return results
+}
+
+func declared(units []*unit, name string) bool {
+	for _, u := range units {
+		if u.name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // checkCLICommands: every command of ch has a case in a switch in u. A case
@@ -137,6 +156,29 @@ func checkNoProcessExit(u *unit) spore.Result {
 			}
 		}
 	}
+	// flag.CommandLine.Parse is flag.Parse under another name: the default
+	// flag set ends the process on a bad flag.
+	inspect(u.pkg, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Parse" {
+			return true
+		}
+		var recv types.Object
+		switch x := ast.Unparen(sel.X).(type) {
+		case *ast.SelectorExpr:
+			recv = u.pkg.TypesInfo.Uses[x.Sel]
+		case *ast.Ident:
+			recv = u.pkg.TypesInfo.Uses[x]
+		}
+		if v, ok := recv.(*types.Var); ok && v.Pkg() != nil && v.Pkg().Path() == "flag" && v.Name() == "CommandLine" {
+			r.fail("%s: calls flag.CommandLine.Parse, which ends the process on a bad flag", position(u.pkg, call))
+		}
+		return true
+	})
 	return r.Result
 }
 

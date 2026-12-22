@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
@@ -18,7 +19,8 @@ import (
 // well-formed spore and reports every problem it finds at once: invalid YAML,
 // a field the spore model does not define — with directions, for one an
 // earlier format had — a missing app or language, a package declared twice,
-// an unknown kind, or a name that refers to no declared package.
+// an unknown kind, a cli channel with commands and nothing to check them in,
+// or a name that refers to no declared package.
 func Load(path string) (*spore.Spore, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -27,6 +29,8 @@ func Load(path string) (*spore.Spore, error) {
 
 	var s spore.Spore
 	var problems []string
+	old := readOld(data)
+	earlierFormat := false
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true) // a misspelt key must not switch a check off silently
 	if err := dec.Decode(&s); err != nil && !errors.Is(err, io.EOF) {
@@ -37,18 +41,24 @@ func Load(path string) (*spore.Spore, error) {
 			return nil, fmt.Errorf("parsing %s: %w", path, err)
 		}
 		for _, msg := range typeErr.Errors {
-			problems = append(problems, explainRetired(msg))
+			explained, retired := explainRetired(msg, old)
+			problems = append(problems, explained)
+			earlierFormat = earlierFormat || retired
 		}
 	}
-	problems = append(problems, validate(&s, oldCoreName(data))...)
+	problems = append(problems, validate(&s, old)...)
 
+	note := ""
+	if earlierFormat {
+		note = "\nspore.yaml is in an earlier format: `sporecaster init --update` installs the reference for the current one in .sporecaster/reference.md."
+	}
 	switch len(problems) {
 	case 0:
 		return &s, nil
 	case 1:
-		return nil, fmt.Errorf("%s: %s", path, problems[0])
+		return nil, fmt.Errorf("%s: %s%s", path, problems[0], note)
 	default:
-		return nil, fmt.Errorf("%s has %d problems:\n  %s", path, len(problems), strings.Join(problems, "\n  "))
+		return nil, fmt.Errorf("%s has %d problems:\n  %s%s", path, len(problems), strings.Join(problems, "\n  "), note)
 	}
 }
 
@@ -72,50 +82,64 @@ func Language(path string) (string, error) {
 	return head.Language, nil
 }
 
-// retired maps a field an earlier format had, keyed "field in type", to
-// where its fact lives now. A spore written for that format then fails with
-// directions, not only with "field not found".
-var retired = map[string]string{
-	"core in spore.Spore": "core: moved — make it the first item under packages, " +
-		"with kind: entry, and drop go_package: an entry package is package main " +
-		"(.sporecaster/reference.md)",
-	"go_package in spore.Package": "go_package: removed — a package with kind: entry " +
-		"is package main; any other package's Go name is the last element of its name",
-	"intent in spore.Spore": "intent: removed — zoom 0 always checks spore.md in the " +
-		"project root; delete this line",
-	"architecture in spore.Spore": "architecture: removed — the intent half is always " +
-		"spore.md in the project root; rename the file to spore.md and delete this line",
+// old holds the values of fields an earlier format had, read leniently, so
+// the directions for moving them can be specific and the names they gave
+// still resolve.
+type old struct {
+	Core struct {
+		Name      string `yaml:"name"`
+		GoPackage string `yaml:"go_package"`
+	} `yaml:"core"`
+	Intent       string `yaml:"intent"`
+	Architecture string `yaml:"architecture"`
+}
+
+func readOld(data []byte) old {
+	var o old
+	_ = yaml.Unmarshal(data, &o)
+	return o
 }
 
 // unknownField matches the decoder's message for a field the model lacks,
 // "line 5: field core not found in type spore.Spore". The decoder, yaml.v3,
-// is frozen, and a test pins the message.
+// is frozen, and the tests of every retired field pin the message.
 var unknownField = regexp.MustCompile(`^(line \d+): field (\S+) not found in type (\S+)$`)
 
-// explainRetired rewrites the decoder's message for a retired field into
-// directions, keeping its line number. Other messages pass unchanged.
-func explainRetired(msg string) string {
+// explainRetired rewrites the decoder's message for a field an earlier
+// format had into directions to where its fact lives now, keeping the line
+// number, and reports whether it did. Other messages pass unchanged.
+func explainRetired(msg string, o old) (string, bool) {
 	m := unknownField.FindStringSubmatch(msg)
 	if m == nil {
-		return msg
+		return msg, false
 	}
-	if hint, ok := retired[m[2]+" in "+m[3]]; ok {
-		return m[1] + ": " + hint
+	line, field, typ := m[1], m[2], m[3]
+	var hint string
+	switch {
+	case field == "core" && typ == "spore.Spore":
+		if gp := o.Core.GoPackage; gp != "" && gp != "main" {
+			hint = "core: moved — make it an item under packages without kind: entry, and drop go_package: it is package " + gp + ", not a main package, and a package's Go name is the last element of its name"
+		} else {
+			hint = "core: moved — make it the first item under packages, with kind: entry, and drop go_package: an entry package is package main"
+		}
+	case field == "go_package" && typ == "spore.Package":
+		hint = "go_package: removed — a package with kind: entry is package main; any other package's Go name is the last element of its name"
+	case field == "intent" && typ == "spore.Spore":
+		if f := o.Intent; f != "" && f != "spore.md" {
+			hint = "intent: removed — zoom 0 always checks spore.md in the project root: move " + f + " there, then delete this line"
+		} else {
+			hint = "intent: removed — zoom 0 always checks spore.md in the project root; delete this line"
+		}
+	case field == "architecture" && typ == "spore.Spore":
+		f := o.Architecture
+		if f == "" {
+			f = "that file"
+		}
+		hint = "architecture: removed — the intent half is always spore.md in the project root: rename " + f + " to spore.md, then delete this line"
+	default:
+		return msg, false
 	}
-	return msg
-}
-
-// oldCoreName is the name an old core section gives, read leniently, so that
-// the fields naming it still resolve: moving the core is then the one
-// problem an old spore reports.
-func oldCoreName(data []byte) string {
-	var old struct {
-		Core struct {
-			Name string `yaml:"name"`
-		} `yaml:"core"`
-	}
-	_ = yaml.Unmarshal(data, &old)
-	return old.Core.Name
+	return line + ": " + hint, true
 }
 
 var kinds = map[string]bool{"": true, "entry": true, "internal": true, "shared": true}
@@ -123,7 +147,7 @@ var kinds = map[string]bool{"": true, "entry": true, "internal": true, "shared":
 // validate returns every problem that would leave a checker unable to trust
 // s: required fields, known kinds, and names that must resolve to a declared
 // package. What the names mean is each checker's business, not the loader's.
-func validate(s *spore.Spore, oldCore string) []string {
+func validate(s *spore.Spore, o old) []string {
 	var problems []string
 	add := func(format string, args ...any) {
 		problems = append(problems, fmt.Sprintf(format, args...))
@@ -136,24 +160,35 @@ func validate(s *spore.Spore, oldCore string) []string {
 		add("language is required")
 	}
 
+	// declared resolves names; seen finds packages declared twice. An old
+	// core's name resolves, so moving the core is reported once, as moved,
+	// and not again at every field that names it.
 	declared := map[string]bool{}
-	if oldCore != "" {
-		declared[oldCore] = true // reported once, as moved, not at every reference
-	}
+	seen := map[string]bool{}
 	var entries []string
 	for i, p := range s.Packages {
+		label := packageLabel(i, p)
 		switch {
 		case p.Name == "":
-			add("packages[%d]: name is required", i)
-		case declared[p.Name]:
-			add("packages[%s]: declared more than once", p.Name)
+			add("%s: name is required", label)
+		case seen[p.Name]:
+			add("%s: declared more than once", label)
 		}
-		declared[p.Name] = true
+		if p.Name != "" {
+			if p.Kind == "entry" && !seen[p.Name] {
+				entries = append(entries, p.Name)
+			}
+			seen[p.Name] = true
+			declared[p.Name] = true
+		}
 		if !kinds[p.Kind] {
-			add("packages[%s].kind: %q is not entry, internal or shared", p.Name, p.Kind)
+			add("%s.kind: %q is not entry, internal or shared", label, p.Kind)
 		}
-		if p.Kind == "entry" {
-			entries = append(entries, p.Name)
+	}
+	if c := o.Core.Name; c != "" && !declared[c] {
+		declared[c] = true
+		if gp := o.Core.GoPackage; gp == "" || gp == "main" {
+			entries = append(entries, c) // where the directions put it
 		}
 	}
 
@@ -168,23 +203,22 @@ func validate(s *spore.Spore, oldCore string) []string {
 		}
 	}
 
-	for _, p := range s.Packages {
-		refs("packages["+p.Name+"].imports", p.Imports)
-		ref("packages["+p.Name+"].parent", p.Parent)
+	for i, p := range s.Packages {
+		refs(packageLabel(i, p)+".imports", p.Imports)
+		ref(packageLabel(i, p)+".parent", p.Parent)
 	}
 	for _, ch := range s.ExternalChannels {
 		field := "external_channels[" + ch.Name + "].handled_by"
+		cli := strings.EqualFold(ch.Type, "cli")
 		switch {
-		case ch.HandledBy != "" && ch.Type != "cli":
+		case ch.HandledBy != "" && !cli:
 			add("%s: only a cli channel names the package that handles it; each route names its own handler", field)
 		case ch.HandledBy != "":
 			ref(field, ch.HandledBy)
-		case ch.Type == "cli" && len(ch.Commands) > 0 && len(entries) != 1 && oldCore == "":
-			if len(entries) == 0 {
-				add("%s: required — no package has kind: entry, so nothing says where the commands are handled", field)
-			} else {
-				add("%s: required — %d packages have kind: entry (%s); name the one that handles these commands", field, len(entries), strings.Join(entries, ", "))
-			}
+		case cli && len(ch.Commands) > 0 && len(entries) == 0:
+			add("%s: required — no package has kind: entry, so nothing says where the commands are handled", field)
+		case cli && len(ch.Commands) > 0 && len(entries) > 1:
+			add("%s: required — %d packages have kind: entry (%s); name the one that handles these commands", field, len(entries), strings.Join(entries, ", "))
 		}
 		for _, r := range ch.Routes {
 			ref("external_channels["+ch.Name+"].routes["+r.Method+" "+r.Path+"].handler", r.Handler)
@@ -206,4 +240,13 @@ func validate(s *spore.Spore, oldCore string) []string {
 		}
 	}
 	return problems
+}
+
+// packageLabel names a package in a message: by its name, or by its position
+// when it has none.
+func packageLabel(i int, p spore.Package) string {
+	if p.Name == "" {
+		return "packages[" + strconv.Itoa(i) + "]"
+	}
+	return "packages[" + p.Name + "]"
 }

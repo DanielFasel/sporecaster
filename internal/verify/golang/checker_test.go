@@ -101,7 +101,7 @@ func TestReportsDrift(t *testing.T) {
 				s.Packages = append(s.Packages, spore.Package{Name: "calctool", Kind: "internal", GoPath: "cmd/calctool"})
 			},
 			zoom:  1,
-			issue: "package main, want calctool — a main package is declared with kind: entry",
+			issue: "calctool — Go package calctool, type-checks: package main — a main package is declared with kind: entry",
 		},
 		{
 			name:  "second binary not in the spore",
@@ -151,6 +151,30 @@ func TestReportsDrift(t *testing.T) {
 			code:  func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
 			zoom:  2,
 			issue: "cli channel cli — names the package that handles its commands: 2 entry packages and no handled_by",
+		},
+		{
+			name:  "handled_by naming no package, past the loader",
+			spore: func(t *testing.T, s *spore.Spore) { s.ExternalChannels[0].HandledBy = "nosuch" },
+			zoom:  2,
+			issue: `handled_by names "nosuch", which spore.yaml does not declare`,
+		},
+		{
+			name: "a cli channel whose type is capitalised",
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.ExternalChannels[0].Type = "CLI"
+				s.ExternalChannels[0].Commands[0].Name = "bogus"
+			},
+			zoom:  2,
+			issue: `no case "bogus"`,
+		},
+		{
+			name: "a package named after main, not declared as an entry",
+			code: func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "calctool/main", Kind: "internal", GoPath: "cmd/calctool"})
+			},
+			zoom:  1,
+			issue: "calctool/main — Go package main, type-checks: package main — a main package is declared with kind: entry",
 		},
 		{
 			name: "cli command without a case",

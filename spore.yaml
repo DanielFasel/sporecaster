@@ -242,7 +242,7 @@ packages:
         signature: "(path string) (string, error)"
       - name: Load
         kind: func
-        description: Reads the spore.yaml at path. Returns one error listing every problem — unreadable file, invalid YAML, unknown field, missing app or language, duplicate package, name that resolves to no package.
+        description: Reads the spore.yaml at path strictly; returns one error listing every problem.
         signature: "(path string) (*spore.Spore, error)"
 
   - name: verify
@@ -432,7 +432,9 @@ flows:
     trigger: "sporecaster init --update"
     steps:
       - package: sporecaster
-        action: read the language from ./spore.yaml unless --language is given
+        action: take the language from --language, or else from the loader
+      - package: loader
+        action: read only the language of ./spore.yaml, leniently
       - package: scaffold
         action: rewrite .sporecaster/ and the AGENTS.md block
       - package: assets

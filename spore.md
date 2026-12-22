@@ -99,10 +99,13 @@ the issues under each failure.
   not define, lacks `app` or `language`, or names a package it does not
   declare, verify prints every such problem to stderr and exits 1 without
   running checks.
-- Given a field an earlier format had — `core`, `go_package`, `intent` —
-  the problem names its line and says where the fact lives now.
+- Given a field an earlier format had — `core`, `go_package`, `intent`,
+  `architecture` — the problem names its line and says where the fact
+  lives now, from the old values, and the error says that `init --update`
+  installs the reference for the current format.
 - Given a Go `main` package not declared with `kind: entry`, or an entry
-  package that is not `package main`, verify fails at zoom 1.
+  package that is not `package main`, verify fails at zoom 1; only an
+  entry package counts as `main` for `terminates_at`.
 - Given a cli channel, its commands are looked for in the package its
   `handled_by` names, or else in the only entry package; with commands and
   neither, the spore does not load.
@@ -118,9 +121,10 @@ the issues under each failure.
   or in the app's `description`, zoom 0 fails listing each one.
 - Given `error_handling.terminates_at`, zoom 2 fails for each place another
   package ends the process through the standard library — `os.Exit`,
-  `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse` or
-  `flag.ExitOnError` — naming the file, the line and the call. A panic is
-  not reported.
+  `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`,
+  `flag.CommandLine.Parse` or `flag.ExitOnError` — naming the file, the
+  line and the call. A panic is not reported. In a library, with no entry
+  package, `terminates_at: main` means that no package may end it.
 - Given `language: rails`, verify fails with "structural checks not
   implemented" rather than passing.
 
