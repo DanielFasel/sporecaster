@@ -302,7 +302,7 @@ packages:
       - name: zoom1_structure.go
         role: Zoom 1 checks
       - name: zoom2_connections.go
-        role: Zoom 2 checks for imports, CLI commands, os.Exit and sentinel errors
+        role: Zoom 2 checks for imports, CLI commands, process exits and sentinel errors
       - name: zoom2_concurrency.go
         role: Zoom 2 checks for goroutines and internal channels
       - name: zoom3_exports.go

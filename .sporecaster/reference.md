@@ -145,7 +145,8 @@ error_handling:
 ```
 
 `strategy` is one line. The reasoning behind it belongs under Decisions in
-`spore.md`.
+`spore.md`. Which calls end the process depends on the language: see its
+part below.
 
 ### External channels
 
@@ -335,11 +336,18 @@ generic function writes its type parameters first:
 
 ### Error handling
 
-- `terminates_at` names the one package that may use `os.Exit` — by its
+- `terminates_at` names the one package that may end the process — by its
   name in `spore.yaml` or by its Go package name, so `main` names every
-  entry package.
-  A use of `os.Exit` anywhere else fails, whatever name `os` is imported
-  under.
+  entry package. Anywhere else, whatever name a package is imported under,
+  verify fails for a use of `os.Exit`, `syscall.Exit`, `log.Fatal`,
+  `log.Fatalf` or `log.Fatalln` — as functions, or as methods of a
+  `*log.Logger` — for `flag.Parse`, and for `flag.ExitOnError`, which
+  makes a flag set end the process on a bad flag. A dispatcher outside
+  `main` parses with `flag.ContinueOnError` and returns the error.
+- A panic does not count: a caller can recover it, and it reports a bug
+  rather than ending on an error. Verify does not look inside other
+  modules, so a third-party logger's `Fatal` passes, and so does an exit
+  handed in from another package as a function value or an interface.
 - `sentinels_are_exported: true` requires every package-level var
   initialised by `errors.New` or `fmt.Errorf` to be exported, so callers
   can compare against it.

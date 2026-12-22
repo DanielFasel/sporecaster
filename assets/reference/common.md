@@ -145,7 +145,8 @@ error_handling:
 ```
 
 `strategy` is one line. The reasoning behind it belongs under Decisions in
-`spore.md`.
+`spore.md`. Which calls end the process depends on the language: see its
+part below.
 
 ### External channels
 

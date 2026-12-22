@@ -20,7 +20,7 @@ Keep the sections, even empty ones.
 - Zoom 0 — intent: spore.md has its sections, names every package as a component, every command, route and flow names a documented feature, and no template placeholder is left (always; a missing spore.md fails it)
 - The Go checker loads the module once through `go/packages`, with types: build tags count, calls are resolved by type
 - Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
-- Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the package their channel names, by default the only entry package (literal or constant cases); os.Exit only in `terminates_at`, under any import name; sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
+- Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the package their channel names, by default the only entry package (literal or constant cases); the process ended only in `terminates_at` — `os.Exit`, `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`, `flag.ExitOnError` — under any import name; sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
 - Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields, embedded ones too; methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
 - Rails: the placeholder checker reports "not implemented" instead of passing
 - Tests: `internal/verify/golang/testdata/calc` matches its spore, and each case breaks one thing and expects the matching issue; the intent checker, the loader and init have tests from their acceptance criteria
@@ -53,10 +53,9 @@ Keep the sections, even empty ones.
 
 ## Open questions
 
-- Should `terminates_at` also govern `log.Fatal` and its kin, which end the process as surely as `os.Exit`?
-
 ## Known gaps
 
+- Exits verify does not see: inside other modules (a third-party logger's `Fatal`, `cobra.CheckErr`), handed in as a function value or an interface, `flag.CommandLine.Parse`, and an `ExitOnError` flag set made in the exempt package but parsed elsewhere
 - External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
 - `verify <path>` reads the spore at path but checks the code, and looks for spore.md, in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline

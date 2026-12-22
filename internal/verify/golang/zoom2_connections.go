@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/token"
+	"go/types"
 	"path/filepath"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
@@ -103,13 +104,37 @@ func checkCLICommands(u *unit, ch spore.ExternalChannel) []spore.Result {
 	return results
 }
 
-// checkNoOsExit: the unit never refers to os.Exit, under any import name.
-// Only the package error_handling.terminates_at names may.
-func checkNoOsExit(u *unit) spore.Result {
-	r := newResult(2, u, "no os.Exit calls")
+// processExits are the standard library's ways to end the process, by their
+// full name — a method's includes its receiver, so a FlagSet's Parse is not
+// flag.Parse — with what a finding adds to explain it.
+var processExits = map[string]string{
+	"os.Exit":               "",
+	"syscall.Exit":          "",
+	"log.Fatal":             "",
+	"log.Fatalf":            "",
+	"log.Fatalln":           "",
+	"(*log.Logger).Fatal":   "",
+	"(*log.Logger).Fatalf":  "",
+	"(*log.Logger).Fatalln": "",
+	"flag.Parse":            ", which ends the process on a bad flag",
+}
+
+// checkNoProcessExit: the unit never ends the process, by any of the
+// standard library's ways and under any import name. Only the package
+// error_handling.terminates_at names may. A panic does not count: a caller
+// can recover it, and it reports a bug rather than ending on an error.
+func checkNoProcessExit(u *unit) spore.Result {
+	r := newResult(2, u, "no process exit")
 	for id, obj := range u.pkg.TypesInfo.Uses {
-		if isFunc(obj, "os", "Exit") {
-			r.fail("%s: calls os.Exit", position(u.pkg, id))
+		switch obj := obj.(type) {
+		case *types.Func:
+			if why, ok := processExits[obj.FullName()]; ok {
+				r.fail("%s: calls %s%s", position(u.pkg, id), obj.FullName(), why)
+			}
+		case *types.Const:
+			if obj.Pkg() != nil && obj.Pkg().Path() == "flag" && obj.Name() == "ExitOnError" {
+				r.fail("%s: uses flag.ExitOnError, which makes a flag set end the process on a bad flag", position(u.pkg, id))
+			}
 		}
 	}
 	return r.Result

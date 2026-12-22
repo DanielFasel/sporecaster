@@ -25,7 +25,7 @@ Sporecaster is a single CLI binary. `spore.yaml` covers every part of it.
 `sporecaster` is the entry package: the main package. It parses the subcommand and
 its flags, selects the language checker for the spore's `language`,
 combines it with the intent checker, and dispatches. It does no work of its
-own, and it is the only package allowed to call `os.Exit`; everything else
+own, and it is the only package that ends the process; everything else
 returns errors.
 
 `spore` is the shared vocabulary: every struct that represents a parsed
@@ -116,6 +116,11 @@ the issues under each failure.
   package that imports it.
 - Given a template placeholder (`{{…}}`) left in `spore.md` outside code,
   or in the app's `description`, zoom 0 fails listing each one.
+- Given `error_handling.terminates_at`, zoom 2 fails for each place another
+  package ends the process through the standard library — `os.Exit`,
+  `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse` or
+  `flag.ExitOnError` — naming the file, the line and the call. A panic is
+  not reported.
 - Given `language: rails`, verify fails with "structural checks not
   implemented" rather than passing.
 
@@ -298,6 +303,16 @@ spore:
   Rejected: checking only the packages the spore declares, which let an
   agent add a package, import it, and keep verify green — the drift
   sporecaster exists to catch.
+- **`terminates_at` covers the standard library's ways to end the
+  process, not panics.** Each is found by type, like every call verify
+  checks, and matched by its full name, so a flag set that returns its
+  errors is not mistaken for `flag.Parse`. Rejected: `os.Exit` alone,
+  which let `log.Fatal` pass while the spore promised otherwise; a call
+  graph through the dependencies, which flagged most of this repo's
+  packages through `fmt.Errorf` and could not be suppressed; a list of
+  calls in `spore.yaml`, which configures the checker rather than
+  describing the app; and counting panics, which callers can recover and
+  Must functions use for bugs.
 - **Contracts are compared as source; relations are decided by type.**
   Signatures, fields and types are compared as the Go source `spore.yaml`
   writes them, without parameter names, which are not part of a contract.

@@ -9,7 +9,7 @@ language: golang
 go_layout: internal     # packages other than entries live under internal/
 
 error_handling:
-  terminates_at: main   # only the main package may call os.Exit
+  terminates_at: main   # only the main package may end the process
   strategy: Packages return wrapped errors; main prints them and exits 1.
   sentinels_are_exported: true
 

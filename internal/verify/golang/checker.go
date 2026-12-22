@@ -3,7 +3,7 @@
 //
 // The module is loaded once, with type information, and every check reads
 // from that one load: package names come from the build system, so build tags
-// count; calls are resolved by type, so an import alias cannot hide os.Exit;
+// count; calls are resolved by type, so an import alias cannot hide a process exit;
 // and channels are matched by element type, not by any channel at all.
 package golang
 
@@ -89,7 +89,7 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 				continue
 			}
 			if u.pkg != nil {
-				results = append(results, checkNoOsExit(u))
+				results = append(results, checkNoProcessExit(u))
 			}
 		}
 		if !exempt {
@@ -157,7 +157,7 @@ func (c Checker) Describe(zoom int) string {
 	case 1:
 		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name — main for an entry package — that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
 	case 2:
-		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled in the package their channel names, os.Exit is used only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
+		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled in the package their channel names, the process is ended only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
 	case 3:
 		return "Checking the public contracts: exported symbols and their kinds, signatures (parameter names aside), struct fields, the methods of interfaces and of types that declare them, var/const types, and implements."
 	}
