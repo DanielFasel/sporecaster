@@ -208,7 +208,7 @@ it.
 **Acceptance criteria.**
 - Exactly one of `--new`, `--existing` and `--update` is required.
 - `--language` is required for `--new` and `--existing`, and must be
-  supported (today: `golang`); otherwise the supported languages are
+  supported (today: `golang` and `rails`); otherwise the supported languages are
   listed and it exits 1.
 - `spore.md`, `spore.yaml` and `progress.md` are written only when missing
   and never by `--update`.

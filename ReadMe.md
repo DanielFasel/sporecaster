@@ -11,7 +11,7 @@ Sporecaster is a spec-driven workflow for building software with AI agents. Inst
 A spore is two files:
 
 - **`spore.md`** — the *intent*: what the app is for, its components, its features with acceptance criteria, and the decisions behind them. Prose that a human reviews.
-- **`spore.yaml`** — the *shape*: packages, public contracts, imports, entry points and flows, precisely enough for a script to check.
+- **`spore.yaml`** — the *shape*: the parts of the code, their contracts and connections, the entry points and the flows, precisely enough for a script to check.
 
 The codebase is what grows from them. Sporecaster keeps all three in step.
 
@@ -21,11 +21,11 @@ The codebase is what grows from them. Sporecaster keeps all three in step.
 
 **1. Write the intent.** `spore.md` states what the app is for, what it is made of, and what each feature does for its user.
 
-**2. Define the shape.** `spore.yaml` declares the packages and how they connect. Every command, route and flow names the feature it serves in `spore.md`.
+**2. Define the shape.** `spore.yaml` declares the parts of the code and how they connect. Every command, route and flow names the feature it serves in `spore.md`.
 
 Each fact lives in one of the two, decided per component: a library whose contracts other code depends on is mostly shape, in `spore.yaml`; a page or a business rule is mostly intent, in `spore.md`. The rule is in [the README every agent reads](assets/sporecaster/README.md#rules), the reasoning in [method.md](assets/sporecaster/method.md).
 
-**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, how the packages depend on each other, the entry points, the public contracts — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature, no template placeholder left.
+**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every part declared, how the parts depend on each other, the entry points, the contracts — and that the two files still link up: every part described in `spore.md`, every entry point and flow tied to a documented feature, no template placeholder left.
 
 A green verify means the shape is intact. It does not mean the code is correct: verify checks shape, tests check behaviour. Both are necessary.
 
@@ -34,7 +34,7 @@ A green verify means the shape is intact. It does not mean the code is correct: 
 | Agent | Role |
 |---|---|
 | **Architect** | Shapes the spore, from intent down to contracts |
-| **Builder** | Implements packages from the spore |
+| **Builder** | Implements the spore in code |
 | **Debugger** | Fixes failures without drifting from the spore |
 | **Reviewer** | Checks each change for drift between intent, shape and behaviour that verify cannot see |
 | **Convert** | Brings an existing codebase under a spore |
@@ -46,8 +46,8 @@ The instructions are plain markdown, so they work with any agent tool that reads
 ## Getting started
 
 ```
-sporecaster init --new --language golang        # a new project
-sporecaster init --existing --language golang   # an existing codebase
+sporecaster init --new --language golang        # a new project: golang or rails
+sporecaster init --existing --language rails    # an existing codebase
 sporecaster verify
 sporecaster inspect                             # web view at http://127.0.0.1:7171
 ```
@@ -66,7 +66,7 @@ sporecaster inspect                             # web view at http://127.0.0.1:7
 sporecaster init --update    # refresh .sporecaster/ after upgrading sporecaster
 ```
 
-Verify reads the code through the language's own toolchain, the way a build does, so it needs what building the project needs — for Go, the `go` command.
+Verify reads the code through the language's own toolchain, the way a build does, so it needs what building the project needs — for Go, the `go` command; for Rails, Ruby and the app's bundle, since it boots the app in its test environment.
 
 In this repo, the shipped files live in `assets/`; the repo's own `.sporecaster/` is generated from them.
 
@@ -74,7 +74,7 @@ In this repo, the shipped files live in `assets/`; the repo's own `.sporecaster/
 
 ## Status
 
-Early and experimental. Go is supported. Rails is the next target; until it has real checks, a Rails spore fails verify with "not implemented" rather than passing.
+Early and experimental. Go is supported. Rails has its first slice: gems, models with their relations and fields from the database schema, and routes; what it does not check yet belongs in `spore.md`.
 
 ---
 
@@ -82,7 +82,9 @@ Early and experimental. Go is supported. Rails is the next target; until it has 
 
 - **Feature tests** — verify that every feature in `spore.md` is referenced by at least one test.
 - **Flow checks** — verify that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows.
-- **Rails support** — first routes, models with the database schema, and gems; then background jobs, mailers and the controllers' authentication guards. Views stay in `spore.md`.
+- **Rails support** — background jobs, mailers and the controllers' authentication guards, after the routes, models and gems that are checked today. Views stay in `spore.md`.
+- **Split spores** — one pair of files per area of a large app, each with its own intent.
+- **Go dependencies** — the modules `go.mod` requires, declared like Rails' gems.
 
 ---
 

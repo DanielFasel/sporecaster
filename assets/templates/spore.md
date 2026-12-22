@@ -14,9 +14,9 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 
 ## Components
 
-{{How the app is put together, as prose. Name each spore.yaml package in backticks where you describe it, and say for each part whether spore.yaml covers it or this file alone does.}}
+{{How the app is put together, as prose. Name each spore.yaml package or model in backticks where you describe it, and say for each part whether spore.yaml covers it or this file alone does.}}
 
-- `my-app` — {{the entry package: what it receives and where it hands off.}}
+- `my-app` — {{where the app starts: what it receives and where it hands off.}}
 
 ## Features
 

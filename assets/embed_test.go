@@ -93,7 +93,7 @@ func TestToolFilesUnknownLanguage(t *testing.T) {
 // feature: init-project — the spore.yaml init writes must load, so a fresh
 // project starts from a spore verify accepts.
 func TestSporeTemplatesLoad(t *testing.T) {
-	for _, language := range []string{"golang"} {
+	for _, language := range []string{"golang", "rails"} {
 		tmpl, err := SporeTemplate(language)
 		if err != nil {
 			t.Fatal(err)

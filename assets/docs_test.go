@@ -95,28 +95,30 @@ func yamlFields(t reflect.Type, seen map[reflect.Type]bool, rejected map[string]
 // placeholders and for nothing else, so verify's first report is the list of
 // what to fill in.
 func TestTemplatesFailOnlyForPlaceholders(t *testing.T) {
-	root := t.TempDir()
-	tmpl, err := SporeTemplate("golang")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var s spore.Spore
-	if err := yaml.Unmarshal(tmpl, &s); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "spore.md"), TemplateIntent, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	placeholders := false
-	for _, r := range (intent.Checker{}).Run(&s, root) {
-		switch {
-		case strings.Contains(r.Label, "placeholders"):
-			placeholders = !r.OK
-		case !r.OK:
-			t.Errorf("template fails %q: %v", r.Label, r.Issues)
+	for language := range languages {
+		root := t.TempDir()
+		tmpl, err := SporeTemplate(language)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if !placeholders {
-		t.Error("the templates pass zoom 0 untouched; their placeholders must fail it")
+		var s spore.Spore
+		if err := yaml.Unmarshal(tmpl, &s); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "spore.md"), TemplateIntent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		placeholders := false
+		for _, r := range (intent.Checker{}).Run(&s, root) {
+			switch {
+			case strings.Contains(r.Label, "placeholders"):
+				placeholders = !r.OK
+			case !r.OK:
+				t.Errorf("%s template fails %q: %v", language, r.Label, r.Issues)
+			}
+		}
+		if !placeholders {
+			t.Errorf("the %s templates pass zoom 0 untouched; their placeholders must fail it", language)
+		}
 	}
 }

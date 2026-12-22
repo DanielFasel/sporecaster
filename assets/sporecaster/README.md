@@ -6,8 +6,9 @@ is kept in line with.
 - **`spore.md`** — the *intent*: what the app is for, its components, its
   features with acceptance criteria, and the decisions behind them. Prose,
   reviewed by people. Where intent and behaviour are decided.
-- **`spore.yaml`** — the *shape*: packages, public contracts, imports, entry
-  points, flows. Where shape is decided. `sporecaster verify` checks the
+- **`spore.yaml`** — the *shape*: the parts of the code — packages, or
+  models — with their contracts and connections, the entry points, the
+  flows. Where shape is decided. `sporecaster verify` checks the
   code against it.
 
 The spore and the code agree at all times. When they don't, check from the
@@ -21,8 +22,10 @@ fixing code to match a spore that is right is routine.
 
 - Read `spore.md`, `spore.yaml` and `progress.md` before changing anything.
 - Run `sporecaster verify` after every change. It must pass.
-- Adding a package, or changing a public contract, an import or an entry
-  point, means changing `spore.yaml` in the same change.
+- Adding a part `spore.yaml` declares — a package, a model, a dependency —
+  or changing a contract, a connection or an entry point, means changing
+  `spore.yaml` in the same change. `reference.md` lists what it declares
+  in this project's language.
 - Changing behaviour a user would notice means changing its feature in
   `spore.md` in the same change.
 - Each fact has one home:
@@ -42,7 +45,7 @@ fixing code to match a spore that is right is routine.
 | Task | Read |
 |---|---|
 | Shape a new project or feature, or change the spore | `agents/architect.md` |
-| Implement packages from the spore | `agents/builder.md` |
+| Implement the spore in code | `agents/builder.md` |
 | Find and fix a failure | `agents/debugger.md` |
 | Review a change | `agents/reviewer.md` |
 | Bring existing code under the spore (only while the file exists) | `agents/convert.md` |
@@ -59,7 +62,7 @@ Paths are relative to `.sporecaster/`. Also there:
 
 ```
 sporecaster verify [path]   # check the code against the spore (default ./spore.yaml)
-sporecaster inspect [path]  # web view of packages and verify results at http://127.0.0.1:7171
+sporecaster inspect [path]  # web view of the spore and verify results at http://127.0.0.1:7171
 sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 ```
 
@@ -69,10 +72,13 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   **shape** in `spore.yaml`; **behaviour** is what the code does, checked
   by tests.
 - **Component** — a part of the system as `spore.md` describes it; it maps
-  to one or more **packages** in `spore.yaml`, or to none.
-- **Entry package** — a package a program starts in (`kind: entry`); in Go,
-  a `main` package. One per program — one per binary a module builds; a
-  library has none.
+  to one or more **packages** or **models** in `spore.yaml`, or to none.
+  The agent instructions say *package*; in a spore that declares models,
+  read *model*, and declare only what `reference.md` lists for this
+  language.
+- **Entry package** — in a language whose spore declares packages, a
+  package a program starts in (`kind: entry`); in Go, a `main` package. One
+  per program — one per binary a module builds; a library has none.
 - **Feature** — a capability someone would notice if it disappeared. Each
   has a heading `### <id>: <title>` in `spore.md`; the id is stable, and
   `spore.yaml` and tests refer to it.
@@ -86,7 +92,10 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 
   | Level | Checks | A failure means |
   |---|---|---|
-  | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left | a missing `spore.md`, a package not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
-  | 1 skeleton | every package exists, with its files, and the code has no package the spore lacks | something was moved, renamed, never created, or added without a decision |
-  | 2 connections | imports, entry points, process exits, sentinel errors, goroutines, channels | the dependency graph has drifted, or the process ends, or an error is hidden, where `error_handling` does not allow |
-  | 3 contracts | exported names, signatures, fields, methods | a contract changed in the code or in `spore.yaml` but not both |
+  | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left | a missing `spore.md`, a package or model not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
+  | 1 skeleton | every declared part exists — packages, or models — and the code has none the spore lacks | something was moved, renamed, never created, or added without a decision |
+  | 2 connections | how the parts connect and how users reach them: imports, entry points, process exits and errors in Go; relations, routes and gems in Rails | the dependency graph has drifted, or an entry point or dependency changed without a decision |
+  | 3 contracts | the detail of each contract: exported names and signatures in Go, a model's fields in Rails | a contract changed in the code or in `spore.yaml` but not both |
+
+  Verify heads each level with exactly what it checks in this project's
+  language.

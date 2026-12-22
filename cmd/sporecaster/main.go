@@ -15,7 +15,7 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/visualizer"
 )
 
-var supportedLanguages = []string{"golang"}
+var supportedLanguages = []string{"golang", "rails"}
 
 // inspectAddr is where inspect serves its page: a loopback address, as an IP
 // so the address bound is the one printed. visualizer.Serve refuses any

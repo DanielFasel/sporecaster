@@ -29,6 +29,9 @@ var referenceRails []byte
 //go:embed templates/golang/spore.yaml
 var templateGolang []byte
 
+//go:embed templates/rails/spore.yaml
+var templateRails []byte
+
 //go:embed templates/spore.md
 var TemplateIntent []byte
 
@@ -72,6 +75,8 @@ func SporeTemplate(language string) ([]byte, error) {
 	switch language {
 	case "golang":
 		return templateGolang, nil
+	case "rails":
+		return templateRails, nil
 	default:
 		return nil, fmt.Errorf("no spore.yaml template for language %q", language)
 	}

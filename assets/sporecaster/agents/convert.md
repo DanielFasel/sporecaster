@@ -20,15 +20,15 @@ Delete this file when the conversion is complete.
 3. Read `progress.md`. On the first session, copy the checklist below under
    *In progress*, and tick it off as you go.
 4. Survey the project: its README, its top-level directories, its main
-   packages, and the commands and routes a user can reach.
+   packages or models, and the commands and routes a user can reach.
 
 Do not change any code. You are mapping the code into the spore.
 
 ```markdown
 - [ ] spore.md drafted — zoom 0 fails at most for the questions to the user
-- [ ] Every package declared, and named under Components — zoom 1 passes
-- [ ] Imports, commands, routes and flows declared, each with its feature — zoom 2 passes
-- [ ] Exports declared, one package at a time — zoom 3 passes
+- [ ] Every package or model declared, and named under Components — zoom 1 passes
+- [ ] Connections, commands, routes and flows declared, each with its feature — zoom 2 passes
+- [ ] Contracts declared, one package or model at a time — zoom 3 passes
 - [ ] Intent and Non-goals corrected by the user — zoom 0 passes
 - [ ] Components and acceptance criteria revised to today's behaviour
 - [ ] .sporecaster/agents/convert.md deleted
@@ -76,6 +76,11 @@ yet. That list is your work. For each package:
 - give it a sentence under *Components* in `spore.md`, naming it in
   backticks.
 
+In a Rails app, zoom 1 lists the models instead: add each under `models`
+with its `name`, give it a sentence under *Components*, and leave its
+`fields` and `relations` for later zooms. Zoom 1 also fails until the app
+boots — `reference.md` says what verify needs to run it.
+
 Run verify after each batch, until zoom 1 passes.
 
 ### Zoom 2 — connections
@@ -96,6 +101,12 @@ entry packages ends the process, leave `terminates_at` out and record each
 place as an open question in `progress.md`: giving the exits one home
 changes code, which comes after the conversion.
 
+In a Rails app, zoom 2 asks instead for each model's `relations`, the gems
+under `dependencies`, and every route the app's own files draw, one line
+each under an `http` channel, with the `feature:` it serves. Many routes
+share a feature; a route that serves none points to a feature `spore.md`
+does not have yet — draft it, and add it to the questions for the user.
+
 Run verify until zoom 2 passes.
 
 ### Zoom 3 — contracts
@@ -103,7 +114,9 @@ Run verify until zoom 2 passes.
 One package at a time, list its exported functions with their signatures,
 its exported types with their fields and methods, and its interfaces with
 theirs, as `reference.md` describes. Leave unexported helpers out: only the
-public API belongs. Run verify after each package, until zoom 3 passes.
+public API belongs. In a Rails app, list instead each model's `fields`, the
+columns of its table. Run verify after each package or model, until zoom 3
+passes.
 
 ## When you're done
 

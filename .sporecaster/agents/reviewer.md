@@ -56,15 +56,16 @@ have moved with it, usually in the same commit:
 
 | `spore.yaml` change | Expected `spore.md` change |
 |---|---|
-| new package | a sentence under *Components* saying what it is and why it is separate |
-| package removed or merged | the component description updated; a *Decisions* entry if the split was deliberate |
+| new package or model | a sentence under *Components* saying what it is and why it is separate |
+| package or model removed or merged | the component description updated; a *Decisions* entry if the split was deliberate |
 | new command, route or flow | a new feature, or new behaviour under an existing one |
-| changed public contract (signature, type, interface) | the features that depend on it still describe true behaviour |
-| new import edge between packages | the components prose still describes the dependency direction honestly |
+| changed public contract (signature, type, interface, a model's fields) | the features that depend on it still describe true behaviour |
+| new import edge between packages, or new relation between models | the components prose still describes the dependency direction honestly |
+| new dependency | a *Decisions* entry saying why it is there, and what it brings with it |
 
-*Why:* verify only checks that each package and entry point is *mentioned*.
-It cannot tell whether the sentence about a package still describes what
-the package does. A shape diff with no `spore.md` diff is the most
+*Why:* verify only checks that each package, model and entry point is
+*mentioned*. It cannot tell whether the sentence about a component still
+describes what it does. A shape diff with no `spore.md` diff is the most
 common way `spore.md` starts to rot — every change looks reasonable on
 its own, and after ten of them `spore.md` describes a different system.
 
