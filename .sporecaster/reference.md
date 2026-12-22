@@ -93,9 +93,9 @@ spore/catalogue.md   non-goals), Components, Features, Dependencies and
                      Decisions
 ```
 
-- The root's **`## Areas`** names each area in backticks, one line each,
-  with what it covers: `` - `lending` — who has which book. `` Backticks
-  there are for area names only. An area's name is lower-case kebab-case,
+- The root's **`## Areas`** lists each area as an item that starts with
+  its name in backticks, then says what it covers:
+  `` - `lending` — who has which book. `` An area's name is lower-case kebab-case,
   and its files are `spore/<area>.md` and, where the language declares
   shape in `spore.yaml`, `spore/<area>.yaml`.
 - Once split, the root needs Intent, Components and Areas; its Features

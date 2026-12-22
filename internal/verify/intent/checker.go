@@ -200,7 +200,7 @@ func checkSections(name string, sp spec) spore.Result {
 // spore/<area>.md files, and every spore/<area>.yaml has its spore.md.
 func checkAreas(sp spec) spore.Result {
 	var issues []string
-	listed := sp.root().doc.codeSpans("areas")
+	listed := sp.root().doc.listNames("areas")
 	for _, p := range sp.areas() {
 		if !areaName.MatchString(p.area) {
 			issues = append(issues, fmt.Sprintf("%s: an area's name is lower-case kebab-case", p.file))

@@ -20,7 +20,9 @@ for (const [name, sc] of Object.entries(scenarios)) {
   ctx.api.showAppDetail(sc.spore, sc.results || []);
   out[name] = {
     nodeIds: nodes.map(n => n.data.id),
-    unplaced: nodes.filter(n => n.data.nodeType !== 'app' && !positions[n.data.id]).map(n => n.data.id),
+    unplaced: nodes.filter(n => !['app', 'area'].includes(n.data.nodeType) && !positions[n.data.id]).map(n => n.data.id),
+    parents: Object.fromEntries(nodes.filter(n => n.data.parent).map(n => [n.data.id, n.data.parent])),
+    xs: Object.fromEntries(Object.entries(positions).map(([id, p]) => [id, p.x])),
     externalEdges: edges.filter(e => e.data.edgeType === 'external').map(e => e.data.source + '->' + e.data.target),
     handledBy: Object.fromEntries(nodes.filter(n => n.data.nodeType === 'external-channel').map(n => [n.data.id, n.data.handledBy])),
     terminatesAt: ctx.api.terminatesAtIds(sc.spore),

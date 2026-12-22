@@ -1,0 +1,57 @@
+packages:
+  - name: visualizer
+    kind: internal
+    description: Serves the local web UI on a loopback address and blocks until interrupted.
+    files:
+      - name: visualizer.go
+        role: Serve, which wires the spore and the verify results to the HTTP handler
+    imports:
+      - spore
+      - visualizer/server
+    exports:
+      - name: Serve
+        kind: func
+        description: Serves the visualizer UI on addr, refusing any address that is not loopback, and blocks until interrupted.
+        signature: "(s *spore.Spore, results []spore.Result, addr string) error"
+
+  - name: visualizer/server
+    parent: visualizer
+    kind: internal
+    description: "HTTP handler for the web UI: embedded static files plus /api/spore and /api/verify."
+    files:
+      - name: server.go
+        role: HTTP mux, /api/spore and /api/verify JSON endpoints, embedded static file server
+    imports:
+      - spore
+    exports:
+      - name: Handler
+        kind: func
+        description: Returns an http.Handler that serves the embedded static UI and the /api/spore and /api/verify JSON endpoints, to requests addressed to a loopback host only.
+        signature: "(s *spore.Spore, results []spore.Result) http.Handler"
+
+external_channels:
+  - name: cli
+    commands:
+      - name: inspect
+        usage: "sporecaster inspect [path]"
+        description: Serve a local web view of the packages, their connections and the current verification status.
+        feature: inspect-project
+
+flows:
+  - name: inspect-project
+    feature: inspect-project
+    trigger: "sporecaster inspect [path]"
+    steps:
+      - package: sporecaster
+        action: parse path argument, select language checker
+      - package: loader
+        action: read spore.yaml strictly into a *spore.Spore
+      - package: verify/intent
+        action: check the links between spore.md and spore.yaml (zoom 0)
+      - package: verify/golang
+        action: check the code against spore.yaml (zoom 1-3)
+      - package: visualizer
+        action: start HTTP server with spore data and verify results
+      - package: visualizer/server
+        action: serve embedded static UI and /api/spore + /api/verify JSON endpoints
+    outcome: interactive package graph available at http://127.0.0.1:7171

@@ -317,6 +317,7 @@ h1 {
 .kind-internal { background: #e0e7ff; color: #3730a3; }
 .lang-badge    { background: var(--accent); color: #fff; }
 .type-badge    { background: #fce7f3; color: #9d174d; }
+.area-badge    { background: #eef2ff; color: #4338ca; }
 
 .import-badge {
   display: inline-block;

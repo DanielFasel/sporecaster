@@ -1,0 +1,164 @@
+packages:
+  - name: loader
+    kind: internal
+    description: Reads spore.yaml into a *spore.Spore and rejects a malformed spore, with directions for fields an earlier format had.
+    files:
+      - name: loader.go
+        role: Strict YAML decoding, directions for retired fields, and the checks that kinds are known and names resolve
+    imports:
+      - spore
+    exports:
+      - name: Language
+        kind: func
+        description: Reads only the language of the spore.yaml at path, leniently, for init --update.
+        signature: "(path string) (string, error)"
+      - name: Load
+        kind: func
+        description: Reads the spore.yaml at path strictly; returns one error listing every problem.
+        signature: "(path string) (*spore.Spore, error)"
+
+  - name: verify
+    kind: internal
+    description: Owns the Checker interface, Combine, and the report verify prints.
+    files:
+      - name: verify.go
+        role: Checker interface, Combine, orchestration, terminal output
+    imports:
+      - spore
+    exports:
+      - name: Checker
+        kind: interface
+        description: Implemented by each language's checker and by the intent checker. main selects the concrete Checker and passes it to Run.
+        methods:
+          - name: Run
+            signature: "(s *spore.Spore, root string) []spore.Result"
+          - name: Describe
+            signature: "(zoom int) string"
+      - name: Combine
+        kind: func
+        description: Returns a Checker that runs each checker in order, concatenating their results, and joins their descriptions of each level. main uses it to run a language checker alongside the intent checker.
+        signature: "(checkers ...Checker) Checker"
+      - name: Run
+        kind: func
+        description: Runs checker against s rooted at root, writes the results to out grouped by zoom level under the checker's descriptions, and returns true if all checks passed.
+        signature: "(checker Checker, s *spore.Spore, root string, out io.Writer) bool"
+
+  - name: verify/intent
+    parent: verify
+    kind: internal
+    description: "Language-independent Checker for zoom 0: the links between spore.md and spore.yaml."
+    files:
+      - name: checker.go
+        role: The zoom 0 checks
+      - name: document.go
+        role: Reads spore.md into sections, feature headings with their Serves lines, and code spans
+    imports:
+      - spore
+    exports:
+      - name: Checker
+        kind: struct
+        methods:
+          - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Describe, signature: "(zoom int) string" }
+        implements: [verify.Checker]
+      - name: Document
+        kind: struct
+        description: spore.md as a language's checker reads it
+        fields:
+          - { name: Components,   type: "map[string]bool" }
+          - { name: Features,     type: "[]Feature" }
+          - { name: Dependencies, type: "map[string]bool" }
+      - name: Feature
+        kind: struct
+        fields:
+          - { name: ID,     type: string }
+          - { name: Serves, type: "[]string" }
+      - name: Read
+        kind: func
+        signature: "(root string) (*Document, error)"
+
+  - name: verify/golang
+    parent: verify
+    kind: internal
+    description: Go Checker for zoom 1 (skeleton), 2 (connections) and 3 (contracts), over one type-checked load of the module.
+    files:
+      - name: checker.go
+        role: Checker, Run and Describe; the packages as units
+      - name: load.go
+        role: Loads the module once through the go command, with types
+      - name: zoom1_structure.go
+        role: Zoom 1 checks
+      - name: zoom2_connections.go
+        role: Zoom 2 checks for imports, CLI commands, process exits and sentinel errors
+      - name: zoom2_concurrency.go
+        role: Zoom 2 checks for goroutines and internal channels
+      - name: zoom3_exports.go
+        role: Zoom 3 checks for exported contracts
+      - name: signature.go
+        role: The form signatures and types are compared in
+      - name: helpers.go
+        role: File system helpers
+    imports:
+      - spore
+    exports:
+      - name: Checker
+        kind: struct
+        methods:
+          - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Describe, signature: "(zoom int) string" }
+        implements: [verify.Checker]
+
+  - name: verify/rails
+    parent: verify
+    kind: internal
+    description: Checks a Rails app against spore.md — models under Components, routes on features' Serves lines — by booting it and reading db/schema.rb.
+    files:
+      - name: checker.go
+        role: Checker, Run and Describe
+      - name: boot.go
+        role: Boots the app through bin/rails runner and reads what it reports
+      - name: app.rb
+        role: The Ruby the booted app runs to report its routes and models
+      - name: schema.go
+        role: Reads db/schema.rb, failing on any line it does not understand
+      - name: zoom1_models.go
+        role: "Zoom 1 checks: models, tables, databases"
+      - name: zoom2_routes.go
+        role: "Zoom 2 checks: each route served by one feature, both ways; each action defined"
+      - name: zoom2_associations.go
+        role: "Zoom 2 check: associations valid, with their foreign keys"
+    imports:
+      - spore
+      - verify/intent
+    exports:
+      - name: Checker
+        kind: struct
+        methods:
+          - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Describe, signature: "(zoom int) string" }
+        implements: [verify.Checker]
+
+external_channels:
+  - name: cli
+    commands:
+      - name: verify
+        usage: "sporecaster verify [path]"
+        description: "Verify the project against the spore at path, a spore.yaml or its directory (default ./spore.yaml), wherever it is run from. Exits 1 on any failure."
+        feature: verify-project
+
+flows:
+  - name: verify-project
+    feature: verify-project
+    trigger: "sporecaster verify [path]"
+    steps:
+      - package: sporecaster
+        action: parse path argument (default ./spore.yaml), select language checker, wire dependencies
+      - package: loader
+        action: read spore.yaml strictly into a *spore.Spore
+      - package: verify/intent
+        action: check the links between spore.md and spore.yaml (zoom 0)
+      - package: verify/golang
+        action: check the code against spore.yaml (zoom 1-3)
+      - package: verify
+        action: aggregate results, print grouped report to stdout
+    outcome: exits 0 if all checks pass, exits 1 on any failure

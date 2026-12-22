@@ -31,12 +31,13 @@ Keep the sections, even empty ones.
 - `feature:` on commands and flows; a `**Serves.**` line on a feature in spore.md for a framework's routes
 
 **Areas**
-- A spore splits by area: `spore/<area>.md`, and `spore/<area>.yaml` outside Rails, beside the root pair; the loader merges the area YAML (packages, flows and commands marked with their area; an area adds commands to a channel by its name alone); zoom 0 checks the root's `## Areas` against the files, sections per file, feature ids across files, each package described in its own file, entry points serving their own area's features or the root's, placeholders everywhere, each library listed once; Rails reads all files as one
+- A spore splits by area: `spore/<area>.md`, and `spore/<area>.yaml` outside Rails, beside the root pair; the loader merges the area YAML (packages, flows and commands marked with their area; an area adds commands to a channel by its name alone); zoom 0 checks the root's `## Areas` against the files, sections per file, feature ids across files, each package described in its own file, entry points serving their own area's features or the root's, placeholders everywhere, each library listed once; Rails reads all files as one; the visualiser draws a box per area around its packages, side by side so boxes never overlap
+- This repo's own spore is split: verification, inspection, setup; the root keeps `sporecaster` and `spore`
 - `verify [path]` and `inspect [path]` check the directory the spore is in, and take a directory
 
 **Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
-- The page's decisions — the terminates_at marker, channel edges, goroutine nodes, the summary — are tested by running the real viz.js under node
+- The page's decisions — the terminates_at marker, channel edges, goroutine nodes, area boxes, the summary — are tested by running the real viz.js under node
 - Each checker describes its own zoom levels in the report; `verify` knows nothing about any language
 - `init` lives in `scaffold`; `main` only parses and dispatches
 
@@ -54,7 +55,6 @@ Keep the sections, even empty ones.
 - Feature → test link: verify that every feature id is referenced by at least one test
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: routes in Go spores; a route table and the features from spore.md in the visualiser
-- The visualiser does not show areas yet: packages could be grouped by their area
 - Rails, next: jobs with their queues and schedules, mailers, the controllers' authentication guards; db/structure.sql and several databases; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 

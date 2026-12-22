@@ -138,6 +138,22 @@ func (d document) hasFeature(id string) bool {
 	return false
 }
 
+// listNames returns, for each list item in the named section, its first
+// `inline code` token: the name the item is about, as in "## Areas", where
+// the rest of the line may use code spans freely.
+func (d document) listNames(section string) map[string]bool {
+	names := map[string]bool{}
+	for _, line := range strings.Split(d.sections[section], "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "- ") {
+			continue
+		}
+		if m := codeSpan.FindStringSubmatch(line); m != nil {
+			names[strings.TrimSpace(m[1])] = true
+		}
+	}
+	return names
+}
+
 // codeSpans returns every `inline code` token in the named section.
 func (d document) codeSpans(section string) map[string]bool {
 	spans := map[string]bool{}

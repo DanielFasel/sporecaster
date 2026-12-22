@@ -19,13 +19,15 @@ import (
 )
 
 type pageDecisions struct {
-	NodeIDs        []string          `json:"nodeIds"`
-	Unplaced       []string          `json:"unplaced"`
-	ExternalEdges  []string          `json:"externalEdges"`
-	HandledBy      map[string]string `json:"handledBy"`
-	TerminatesAt   []string          `json:"terminatesAt"`
-	Banner         string            `json:"banner"`
-	ListsSporeWide bool              `json:"listsSporeWide"`
+	NodeIDs        []string           `json:"nodeIds"`
+	Unplaced       []string           `json:"unplaced"`
+	Parents        map[string]string  `json:"parents"`
+	Xs             map[string]float64 `json:"xs"`
+	ExternalEdges  []string           `json:"externalEdges"`
+	HandledBy      map[string]string  `json:"handledBy"`
+	TerminatesAt   []string           `json:"terminatesAt"`
+	Banner         string             `json:"banner"`
+	ListsSporeWide bool               `json:"listsSporeWide"`
 }
 
 type scenario struct {
@@ -88,6 +90,17 @@ func TestPageDecisions(t *testing.T) {
 			ErrorHandling: spore.ErrorHandling{TerminatesAt: "golang"},
 			Packages:      []spore.Package{{Name: "sc", Kind: "entry"}, {Name: "verify/golang"}},
 		}},
+		"areas": {Spore: &spore.Spore{
+			App: "calc", Language: "golang",
+			Packages: []spore.Package{
+				{Name: "calc", Kind: "entry", Imports: []string{"parser", "render"}},
+				{Name: "lexer", Area: "parsing"},
+				{Name: "render", Area: "output", Imports: []string{"types"}},
+				{Name: "parser", Area: "parsing", Imports: []string{"lexer", "types"}},
+				{Name: "types", Kind: "shared"},
+			},
+			Goroutines: []spore.Goroutine{{Name: "scan", StartedBy: "lexer"}},
+		}},
 		"library": {Spore: &spore.Spore{
 			App: "lib", Language: "golang",
 			ErrorHandling: spore.ErrorHandling{TerminatesAt: "main"},
@@ -126,6 +139,34 @@ func TestPageDecisions(t *testing.T) {
 	}
 	if goName := got["go name"]; !slices.Equal(goName.TerminatesAt, []string{"pkg-verify/golang"}) {
 		t.Errorf("terminates_at: golang marks %v", goName.TerminatesAt)
+	}
+	areas := got["areas"]
+	wantParents := map[string]string{
+		"area-parsing": "app", "area-output": "app",
+		"pkg-calc": "app", "pkg-types": "app",
+		"pkg-lexer": "area-parsing", "pkg-parser": "area-parsing", "pkg-render": "area-output",
+		"gr-lexer/scan": "area-parsing",
+	}
+	for id, want := range wantParents {
+		if areas.Parents[id] != want {
+			t.Errorf("areas: %s is drawn inside %q; want %q", id, areas.Parents[id], want)
+		}
+	}
+	// The boxes must not overlap: every node of one block lies a full
+	// column away from every node of another, whatever order the packages
+	// were declared in
+	block := func(id string) string {
+		if p := areas.Parents[id]; p != "app" {
+			return p
+		}
+		return "root"
+	}
+	for a, xa := range areas.Xs {
+		for b, xb := range areas.Xs {
+			if block(a) != block(b) && block(a) < block(b) && xa-xb < 200 && xb-xa < 200 {
+				t.Errorf("areas: %s (x %v, in %s) and %s (x %v, in %s) are less than a column apart", a, xa, block(a), b, xb, block(b))
+			}
+		}
 	}
 	lib := got["library"]
 	if len(lib.TerminatesAt) != 0 || slices.Contains(lib.NodeIDs, "core") {

@@ -175,6 +175,22 @@ function goroutineId(gr) {
   return 'gr-' + (gr.started_by || '') + '/' + gr.name;
 }
 
+// The blocks the packages are drawn in, left to right: each area in the
+// order its first package is declared, with "" — the root's own packages,
+// the entry among them — in the middle, above and below what it ties
+// together.
+function areasOf(spore) {
+  const areas = [];
+  for (const pkg of spore.packages || []) {
+    const a = pkg.area || '';
+    if (!areas.includes(a)) areas.push(a);
+  }
+  if (!areas.includes('')) return areas;
+  const named = areas.filter(a => a);
+  const half = Math.floor(named.length / 2);
+  return [...named.slice(0, half), '', ...named.slice(half)];
+}
+
 function escHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -185,7 +201,11 @@ function computePositions(spore) {
   const COL_W = 215;
   const ROW_H = 195;
   const nameToId = n => 'pkg-' + n;
+  const GR_SLOT = 0.9;  // columns a goroutine takes beside its starter
+  const AREA_GAP = 0.5; // columns between two areas' boxes
   const knownNames = new Set((spore.packages || []).map(p => p.name));
+  const areaOf = {};
+  for (const pkg of spore.packages || []) areaOf[pkg.name] = pkg.area || '';
 
   const importsOf = {};
   for (const pkg of spore.packages || []) importsOf[pkg.name] = pkg.imports || [];
@@ -235,17 +255,38 @@ function computePositions(spore) {
     if (pkg.kind === 'shared') rank[pkg.name] = maxBehavioralRank + 1;
   }
 
-  // Group by rank and assign x/y
-  const byRank = {};
-  for (const [name, r] of Object.entries(rank)) {
-    (byRank[r] = byRank[r] || []).push(nameToId(name));
-  }
+  // Each area is a column block of its own, so the boxes drawn around the
+  // areas never overlap; the root's packages sit in the middle. Inside a block,
+  // a package sits on its rank's row, with room to its right for the
+  // goroutines it starts.
+  const grCount = {};
+  for (const gr of spore.goroutines || []) grCount[gr.started_by] = (grCount[gr.started_by] ?? 0) + 1;
+  const slot = name => 1 + (grCount[name] ?? 0) * GR_SLOT;
+  const blocks = areasOf(spore);
+  const blockRows = blocks.map(area => {
+    const rows = {};
+    for (const [name, r] of Object.entries(rank)) {
+      if ((areaOf[name] || '') === area) (rows[r] = rows[r] || []).push(name);
+    }
+    return rows;
+  });
+  const blockWidth = blockRows.map(rows => Math.max(1, ...Object.values(rows)
+    .map(names => names.reduce((w, n) => w + slot(n), 0))));
+  const gap = blocks.some(a => a) ? AREA_GAP : 0;
+  const total = blockWidth.reduce((a, b) => a + b, 0) + gap * (blocks.length - 1);
   const positions = {};
-  for (const [r, ids] of Object.entries(byRank)) {
-    ids.forEach((id, i) => {
-      positions[id] = { x: (i - (ids.length - 1) / 2) * COL_W, y: Number(r) * ROW_H };
-    });
-  }
+  let left = -total / 2;
+  blockRows.forEach((rows, b) => {
+    for (const [r, names] of Object.entries(rows)) {
+      const rowWidth = names.reduce((w, n) => w + slot(n), 0);
+      let cursor = left + (blockWidth[b] - rowWidth) / 2;
+      for (const name of names) {
+        positions[nameToId(name)] = { x: (cursor + 0.5) * COL_W, y: Number(r) * ROW_H };
+        cursor += slot(name);
+      }
+    }
+    left += blockWidth[b] + gap;
+  });
 
   // External channels: one row above the entries, outside the compound box
   (spore.external_channels || []).forEach((ch, i, arr) => {
@@ -263,7 +304,7 @@ function computePositions(spore) {
     const sid = nameToId(gr.started_by);
     const sp = positions[sid] ?? { x: COL_W, y: maxRank * ROW_H };
     const n = (grOffsets[sid] = (grOffsets[sid] ?? 0) + 1);
-    positions[goroutineId(gr)] = { x: sp.x + n * COL_W * 0.9, y: sp.y + ROW_H * 0.45 };
+    positions[goroutineId(gr)] = { x: sp.x + n * COL_W * GR_SLOT, y: sp.y + ROW_H * 0.45 };
   }
 
   // Internal channels: midpoint between first sender and first receiver
@@ -316,10 +357,18 @@ function buildElements(spore) {
     ...(spore.internal_channels || []).flatMap(c => [...(c.senders || []), ...(c.receivers || [])]),
   ]);
 
+  // An area is a box inside the app's, around the packages its file declares
+  const areaParent = {};
+  for (const area of areasOf(spore)) {
+    if (!area) continue;
+    addNode({ id: 'area-' + area, label: area, parent: 'app', nodeType: 'area', area });
+  }
+  for (const pkg of spore.packages || []) areaParent[pkg.name] = pkg.area ? 'area-' + pkg.area : 'app';
+
   for (const pkg of spore.packages || []) {
     addNode({
       id: 'pkg-' + pkg.name, label: pkg.name, kind: pkg.kind || 'internal',
-      parent: 'app', nodeType: 'package',
+      parent: areaParent[pkg.name], nodeType: 'package', area: pkg.area || '',
       description: pkg.description || '', goPath: pkg.go_path || '',
       files: pkg.files || [], imports: pkg.imports || [], exports: pkg.exports || [],
       startsGoroutines: goroutineStarters.has(pkg.name),
@@ -329,7 +378,7 @@ function buildElements(spore) {
 
   for (const gr of spore.goroutines || []) {
     addNode({
-      id: goroutineId(gr), label: gr.name, parent: 'app', nodeType: 'goroutine',
+      id: goroutineId(gr), label: gr.name, parent: areaParent[gr.started_by] || 'app', nodeType: 'goroutine',
       description: '', startedBy: gr.started_by || '', stoppedBy: gr.stopped_by || '',
     });
   }
@@ -420,7 +469,9 @@ function applyVerifyStatus(cy, spore, results) {
 
 function applyFlowHighlight(cy, flow, spore) {
   clearFlowHighlight(cy);
-  cy.elements().addClass('flow-dim');
+  // A box's opacity is its children's too: dimming the app or an area
+  // would dim the flow's own steps, so the boxes stay as they are
+  cy.elements().not('node[nodeType="app"], node[nodeType="area"]').addClass('flow-dim');
 
   const stepIds = (flow.steps || []).map(s => 'pkg-' + s.package);
 
@@ -466,6 +517,18 @@ function buildStyle() {
         'text-margin-y': -10, 'font-size': 12, 'font-weight': 'bold',
         'font-family': 'SF Mono, Fira Code, Cascadia Code, monospace',
         'color': '#94a3b8', 'padding': '32px',
+      },
+    },
+    {
+      selector: 'node[nodeType="area"]',
+      style: {
+        'background-color': '#eef2ff', 'background-opacity': 0.35,
+        'border-color': '#a5b4fc', 'border-width': 1, 'border-style': 'dashed',
+        'shape': 'round-rectangle',
+        'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center',
+        'text-margin-y': -6, 'font-size': 11,
+        'font-family': 'SF Mono, Fira Code, Cascadia Code, monospace',
+        'color': '#6366f1', 'padding': '20px',
       },
     },
     {
@@ -588,6 +651,7 @@ function showAppDetail(spore, verifyResults) {
     html += `<div class="detail-section"><div class="detail-label">flows</div><ul class="detail-list">`;
     for (const f of spore.flows) {
       html += `<li><span class="mono">${esc(f.name)}</span>`;
+      if (f.area) html += ` ${badge('area-badge', f.area)}`;
       if (f.trigger) html += `<div class="detail-file-role">${esc(f.trigger)}</div>`;
       html += '</li>';
     }
@@ -595,6 +659,27 @@ function showAppDetail(spore, verifyResults) {
   }
 
   document.getElementById('detail-content').innerHTML = html;
+}
+
+// What an area's file declares: its packages, the commands and flows it
+// adds, and where its intent is written.
+function areaDetail(spore, area, esc) {
+  let html = `<div class="detail-section"><span class="detail-label">written in</span> <span class="mono">spore/${esc(area)}.md</span>, <span class="mono">spore/${esc(area)}.yaml</span></div>`;
+  const list = (label, items) => {
+    if (!items.length) return;
+    html += `<div class="detail-section"><div class="detail-label">${label}</div><ul class="detail-list">`;
+    for (const [name, note] of items) {
+      html += `<li><span class="mono">${esc(name)}</span>`;
+      if (note) html += `<div class="detail-file-role">${esc(firstTwoSentences(note))}</div>`;
+      html += '</li>';
+    }
+    html += '</ul></div>';
+  };
+  list('packages', (spore.packages || []).filter(p => p.area === area).map(p => [p.name, p.description]));
+  list('commands', (spore.external_channels || []).flatMap(ch => (ch.commands || [])
+    .filter(c => c.area === area).map(c => [c.usage || c.name, c.description])));
+  list('flows', (spore.flows || []).filter(f => f.area === area).map(f => [f.name, f.trigger]));
+  return html;
 }
 
 function showFlowDetail(flow) {
@@ -633,6 +718,7 @@ function showNodeDetail(d, verifyResults, spore) {
 
   if (d.nodeType === 'package') {
     if (d.kind) html += badge('kind-' + d.kind, d.kind);
+    if (d.area) html += ' ' + badge('area-badge', 'area ' + d.area);
     if (d.goPath) html += ` <span class="detail-path">${esc(d.goPath)}</span>`;
 
     const status = index[d.id];
@@ -683,6 +769,9 @@ function showNodeDetail(d, verifyResults, spore) {
       }
       html += '</ul></div>';
     }
+
+  } else if (d.nodeType === 'area') {
+    html += areaDetail(spore, d.area, esc);
 
   } else if (d.nodeType === 'goroutine') {
     if (d.startedBy) html += `<div class="detail-section"><span class="detail-label">started by</span> <span class="mono">${esc(d.startedBy)}</span></div>`;

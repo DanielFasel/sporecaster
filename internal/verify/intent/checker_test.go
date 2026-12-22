@@ -238,7 +238,7 @@ Evaluates arithmetic.
 
 ## Areas
 
-- ` + "`parsing`" + ` — turning text into values.
+- ` + "`parsing`" + ` — turning text into values, as ` + "`parse`" + ` reads it.
 
 ## Features
 
@@ -311,7 +311,7 @@ func TestSplitPasses(t *testing.T) {
 }
 
 func TestAreasListedAreTheAreaFiles(t *testing.T) {
-	root := strings.Replace(splitRoot, "- `parsing`", "- `parsing`, `ghost`", 1)
+	root := strings.Replace(splitRoot, "- `parsing`", "- `ghost` — nowhere.\n- `parsing`", 1)
 	failed := runSplit(t, root, map[string]string{"parsing.md": parsingArea, "extra.md": parsingArea, "Bad_Name.md": parsingArea, "orphan.yaml": ""}, splitSpore())
 	assertIssue(t, failed, `area "ghost" is listed under "## Areas", but there is no spore/ghost.md`)
 	assertIssue(t, failed, `spore/extra.md is not listed under "## Areas" in spore.md`)

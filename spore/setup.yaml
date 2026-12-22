@@ -1,0 +1,129 @@
+packages:
+  - name: assets
+    kind: internal
+    go_path: assets
+    description: Embeds everything init writes into a project; ToolFiles defines the contents of .sporecaster/.
+    files:
+      - name: embed.go
+        role: Embeds and exposes the shipped files; ToolFiles defines the contents of .sporecaster/
+      - name: sporecaster/README.md
+        role: The rules and the words every agent reads first; shipped as .sporecaster/README.md
+      - name: sporecaster/method.md
+        role: Reasoning for the architect, reviewer and convert agents; shipped as .sporecaster/method.md
+      - name: sporecaster/agents/architect.md
+        role: Architect agent instructions
+      - name: sporecaster/agents/builder.md
+        role: Builder agent instructions
+      - name: sporecaster/agents/debugger.md
+        role: Debugger agent instructions
+      - name: sporecaster/agents/reviewer.md
+        role: Reviewer agent instructions — what to check on every change, and why
+      - name: sporecaster/agents/convert.md
+        role: Conversion guide for existing projects
+      - name: reference/common.md
+        role: The format of spore.md and the spore.yaml fields every language shares; the start of .sporecaster/reference.md
+      - name: reference/golang.md
+        role: The Go part of .sporecaster/reference.md
+      - name: reference/rails.md
+        role: The Rails part of .sporecaster/reference.md
+      - name: templates/spore.md
+        role: spore.md starter, with placeholders zoom 0 reports
+      - name: templates/golang/spore.yaml
+        role: spore.yaml starter for Go
+      - name: templates/rails/spore.yaml
+        role: spore.yaml starter for Rails
+      - name: templates/progress.md
+        role: progress.md starter; its sections are the progress format
+      - name: templates/agents-pointer.md
+        role: The sentence init prints for the project's agent file
+    imports: []
+    exports:
+      - name: ToolFiles
+        kind: func
+        description: Returns the contents of a project's .sporecaster/ for language, keyed by path; the convert agent only when withConvert is set.
+        signature: "(language string, withConvert bool) (map[string][]byte, error)"
+      - name: SporeTemplate
+        kind: func
+        description: Returns the starter spore.yaml for language.
+        signature: "(language string) ([]byte, error)"
+      - name: TemplateIntent
+        kind: var
+        type: "[]byte"
+      - name: TemplateProgress
+        kind: var
+        type: "[]byte"
+      - name: AgentsPointer
+        kind: var
+        type: "[]byte"
+
+  - name: scaffold
+    kind: internal
+    description: Writes what init puts into a project, keeping the project's files and sporecaster's apart.
+    files:
+      - name: scaffold.go
+        role: Run and its three modes
+    imports:
+      - assets
+    exports:
+      - name: Mode
+        kind: type
+      - name: New
+        kind: const
+        type: Mode
+      - name: Existing
+        kind: const
+        type: Mode
+      - name: Update
+        kind: const
+        type: Mode
+      - name: Run
+        kind: func
+        description: Writes the files mode calls for into the project at root and reports each file written, skipped or removed to out.
+        signature: "(root string, mode Mode, language string, out io.Writer) error"
+
+external_channels:
+  - name: cli
+    commands:
+      - name: init
+        usage: "sporecaster init --new|--existing --language <lang> | --update"
+        description: Scaffold a project (--new), adopt an existing one (--existing), or refresh .sporecaster/ (--update); prints the sentence for the agent file.
+        feature: init-project
+
+flows:
+  - name: init-new-project
+    feature: init-project
+    trigger: "sporecaster init --new --language golang"
+    steps:
+      - package: sporecaster
+        action: parse flags, validate language
+      - package: scaffold
+        action: write the files
+      - package: assets
+        action: provide the templates, the agent-file sentence and the files for .sporecaster/
+    outcome: writes spore.md, spore.yaml and progress.md if missing and .sporecaster/ (README.md, method.md, reference.md, agents/), and prints the sentence for the agent file unless one already points to the guidance; exits 0
+
+  - name: init-existing-project
+    feature: init-project
+    trigger: "sporecaster init --existing --language golang"
+    steps:
+      - package: sporecaster
+        action: parse flags, validate language
+      - package: scaffold
+        action: write the files
+      - package: assets
+        action: provide the same files as --new plus the convert agent
+    outcome: writes the same files as --new plus .sporecaster/agents/convert.md; exits 0
+
+  - name: update-guidance
+    feature: init-project
+    trigger: "sporecaster init --update"
+    steps:
+      - package: sporecaster
+        action: take the language from --language, or else from the loader
+      - package: loader
+        action: read only the language of ./spore.yaml, leniently
+      - package: scaffold
+        action: rewrite .sporecaster/
+      - package: assets
+        action: provide the current files for .sporecaster/ and the agent-file sentence
+    outcome: rewrites .sporecaster/ (convert.md only if still present) and removes files no longer shipped; leaves spore.md, spore.yaml, progress.md and the agent files untouched; exits 0
