@@ -49,6 +49,7 @@ Keep the sections, even empty ones.
 - Feature → test link: verify that every feature id is referenced by at least one test
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: verify that declared routes have handlers wired to the declared handler package; a route table and the features from spore.md in the visualiser
+- Splitting a large spore into areas (agreed, after the first Rails slice): `spore/<area>.md` and `.yaml` beside the root pair; the root keeps the app's Intent, an `## Areas` map with one line per area, shared packages and channels, and app-wide Decisions; each area file has its own Intent (purpose, boundaries, non-goals), Components, Features and Decisions; verify reads every file in `spore/`, and fails on an orphan, a duplicate, or a feature whose entry points live in another pair; features that span areas stay in the root. First fix `verify <path>`, which still reads from the current directory
 - Rails: first routes, models with the schema, and gems; then jobs, mailers and the controllers' authentication guards; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
