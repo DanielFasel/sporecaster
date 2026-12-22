@@ -23,6 +23,9 @@ var referenceCommon []byte
 //go:embed reference/golang.md
 var referenceGolang []byte
 
+//go:embed reference/rails.md
+var referenceRails []byte
+
 //go:embed templates/golang/spore.yaml
 var templateGolang []byte
 
@@ -81,6 +84,8 @@ func reference(language string) ([]byte, error) {
 	switch language {
 	case "golang":
 		part = referenceGolang
+	case "rails":
+		part = referenceRails
 	default:
 		return nil, fmt.Errorf("no reference for language %q", language)
 	}

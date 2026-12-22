@@ -50,6 +50,8 @@ packages:
         role: The format of spore.md and the spore.yaml fields every language shares; the start of .sporecaster/reference.md
       - name: reference/golang.md
         role: The Go part of .sporecaster/reference.md
+      - name: reference/rails.md
+        role: The Rails part of .sporecaster/reference.md
       - name: templates/spore.md
         role: spore.md starter, with placeholders zoom 0 reports
       - name: templates/golang/spore.yaml

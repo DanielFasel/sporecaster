@@ -20,39 +20,56 @@ import (
 
 var yamlBlock = regexp.MustCompile("(?s)```yaml\n(.*?)```")
 
+// languages are those with a reference part, and the model's fields each
+// one rejects (the loader's dialect), keyed Type.Field: those its reference
+// need not show.
+var languages = map[string]map[string]bool{
+	"golang": {"ExternalChannel.Routes": true},
+	"rails": {
+		"Spore.GoLayout": true, "Spore.ErrorHandling": true, "Spore.Packages": true,
+		"Spore.Goroutines": true, "Spore.InternalChannels": true,
+		"ExternalChannel.HandledBy": true, "ExternalChannel.Commands": true, "Flow.Steps": true,
+	},
+}
+
 func TestReferenceExamplesAreValidSpore(t *testing.T) {
-	ref, err := reference("golang")
-	if err != nil {
-		t.Fatal(err)
-	}
-	blocks := yamlBlock.FindAllSubmatch(ref, -1)
-	if len(blocks) == 0 {
-		t.Fatal("no yaml examples found in the reference")
-	}
-	for _, b := range blocks {
-		dec := yaml.NewDecoder(bytes.NewReader(b[1]))
-		dec.KnownFields(true)
-		var s spore.Spore
-		if err := dec.Decode(&s); err != nil {
-			t.Errorf("example does not decode as spore.yaml: %v\n%s", err, b[1])
+	for language := range languages {
+		ref, err := reference(language)
+		if err != nil {
+			t.Fatal(err)
+		}
+		blocks := yamlBlock.FindAllSubmatch(ref, -1)
+		if len(blocks) == 0 {
+			t.Fatalf("%s: no yaml examples found in the reference", language)
+		}
+		for _, b := range blocks {
+			dec := yaml.NewDecoder(bytes.NewReader(b[1]))
+			dec.KnownFields(true)
+			var s spore.Spore
+			if err := dec.Decode(&s); err != nil {
+				t.Errorf("%s: example does not decode as spore.yaml: %v\n%s", language, err, b[1])
+			}
 		}
 	}
 }
 
 func TestReferenceDescribesEveryField(t *testing.T) {
-	ref, err := reference("golang")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, field := range yamlFields(reflect.TypeOf(spore.Spore{}), map[reflect.Type]bool{}) {
-		if !bytes.Contains(ref, []byte(field+":")) {
-			t.Errorf("the reference never shows the field %q", field)
+	for language, rejected := range languages {
+		ref, err := reference(language)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range yamlFields(reflect.TypeOf(spore.Spore{}), map[reflect.Type]bool{}, rejected) {
+			if !bytes.Contains(ref, []byte(field+":")) {
+				t.Errorf("%s: the reference never shows the field %q", language, field)
+			}
 		}
 	}
 }
 
-// yamlFields lists every yaml key of t and of the structs it contains.
-func yamlFields(t reflect.Type, seen map[reflect.Type]bool) []string {
+// yamlFields lists every yaml key of t and of the structs it contains,
+// leaving out the fields rejected names and what is only under them.
+func yamlFields(t reflect.Type, seen map[reflect.Type]bool, rejected map[string]bool) []string {
 	for t.Kind() == reflect.Slice || t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
@@ -63,10 +80,13 @@ func yamlFields(t reflect.Type, seen map[reflect.Type]bool) []string {
 	var fields []string
 	for i := range t.NumField() {
 		f := t.Field(i)
+		if rejected[t.Name()+"."+f.Name] {
+			continue
+		}
 		if tag, _, _ := strings.Cut(f.Tag.Get("yaml"), ","); tag != "" && tag != "-" {
 			fields = append(fields, tag)
 		}
-		fields = append(fields, yamlFields(f.Type, seen)...)
+		fields = append(fields, yamlFields(f.Type, seen, rejected)...)
 	}
 	return fields
 }

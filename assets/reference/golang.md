@@ -8,6 +8,48 @@ field. Verify loads the module the way `go build` does, so it needs the `go`
 command: a package is what the build system sees — files a build tag
 excludes do not count — and a package must type-check.
 
+### Packages
+
+Every part of the app's code is a package under `packages`, including the
+ones a program starts in. Each has a `name` — the name every other field
+uses for it — a `kind`, a one-line `description`, the source `files` worth
+naming with their `role`, and the packages it `imports`:
+
+```yaml
+packages:
+  - name: calc
+    kind: entry
+    description: The main package; dispatches commands.
+    files:
+      - name: main.go
+        role: Command dispatch
+    imports: [parse, eval]
+  - name: parse
+    kind: internal
+    description: Turns typed text into an expression.
+    imports: [expr]
+  - name: expr
+    kind: shared
+    description: The parsed form of an expression.
+    imports: []
+```
+
+- `kind: entry` — an entry package: one a program starts in (see the
+  README's words).
+- `kind: internal` — a package used within the app.
+- `kind: shared` — a data contract: few or no imports, exports mainly types.
+
+`imports` lists packages of this spore only — never the standard library or
+a third-party module — and is checked in both directions: declared but not
+imported fails, and imported but not declared fails. Every name a field
+gives for a package — `imports`, `parent`, `handled_by`, `started_by`,
+`owned_by`, a flow step's `package` and the rest — must be declared under
+`packages`, except `error_handling.terminates_at`, described below.
+
+A package with nothing to declare yet still gets an entry: a name, a kind
+and a description. That is how the skeleton admits the whole program before
+the first loop fills it in.
+
 ### Where packages live
 
 A module is declared in `go.mod`; its path (`example.com/calc`) begins every
@@ -47,6 +89,10 @@ package must be `package main`. Directories holding only tests do not count, nor
 `vendor` and nested modules, which the go command leaves out.
 
 ### Exports
+
+What a package offers the others: its public contract. Each export has a
+`name`, a `kind`, and, depending on the kind, a `signature`, `fields`,
+`methods`, a `type` or `implements`.
 
 Kinds: `func`, `struct`, `interface`, `var`, `const`, and `type` for any
 other named type (`type Op string`) and for aliases. Once a package lists
@@ -118,6 +164,16 @@ generic function writes its type parameters first:
 
 ### Error handling
 
+```yaml
+error_handling:
+  terminates_at: main            # where the process may end: the entry packages
+  sentinels_are_exported: true   # errors callers compare against are public
+  strategy: Packages return wrapped errors; main prints them and exits 1.
+```
+
+`strategy` is one line; the reasoning behind it belongs under Decisions in
+`spore.md`.
+
 - `terminates_at` names where the process may end: a package, by its name
   in `spore.yaml` or by its Go package name. `main` names every entry
   package — and in a library, which has none, it means that no package may
@@ -145,9 +201,48 @@ let verify pass over them. Describe each route under its feature in
 
 ### CLI commands
 
-Every command of a `cli` channel needs a `case` in a `switch` in the package
-that handles the channel — its `handled_by`, or the only entry package: a
-string literal (`case "eval":`) or a string constant (`case cmdEval:`).
+```yaml
+external_channels:
+  - name: cli
+    type: cli
+    description: The command line.
+    handled_by: calc             # the package that dispatches its commands
+    commands:
+      - name: eval
+        usage: calc eval <expression>
+        description: Print the value of an expression.
+        feature: evaluate        # a feature id from spore.md
+```
+
+A cli channel with commands needs `handled_by` unless the spore has
+exactly one entry package, which then handles them; with no entry package,
+or several, it is required. Every command needs a `case` in a `switch` in
+that package: a string literal (`case "eval":`) or a string constant
+(`case cmdEval:`).
+
+### Flow steps
+
+A Go flow may list, in `steps`, the packages that handle it in order —
+where the order proves something, as in a pipeline:
+
+```yaml
+flows:
+  - name: evaluate
+    feature: evaluate
+    trigger: calc eval <expression>
+    steps:                       # optional: leave out when the order proves nothing
+      - package: calc
+        action: read the expression from the arguments
+      - package: parse
+        action: parse it into an expr.Expr
+      - package: eval
+        action: compute its value
+    outcome: prints the value and exits 0; exits 1 on any error
+```
+
+Keep `action` lines to what crosses the package boundary. Every step's
+package must be declared; the order is not yet checked against the import
+graph.
 
 ### Goroutines
 

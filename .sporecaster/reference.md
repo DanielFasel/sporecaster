@@ -1,7 +1,8 @@
 # Reference
 
 The format of both halves of the spore, and what `sporecaster verify` checks
-in each. `README.md` gives the rules and the words; `method.md` gives the
+in each: first what every language shares, then the part for this
+project's language. `README.md` gives the rules and the words; `method.md` gives the
 reasons.
 
 The examples follow one small app throughout: `calc`, a command-line
@@ -74,12 +75,10 @@ HTML comments and fenced code blocks is ignored.
 
 Read strictly: a field this reference does not describe is an error, a
 section the project's language does not check yet is rejected with
-directions to where that fact goes instead, and
-every name a field gives for a package — `imports`, `parent`, a route's
-`started_by`, `owned_by`, a flow step's `package` and the rest —
-must be declared under `packages`. Verify lists every such problem, and runs
-no checks until they are fixed. `error_handling.terminates_at` is the one
-exception: how it names a package is the language's, below.
+directions to where that fact goes instead, and every name a field gives
+for another part of the spore must be declared there. Verify lists every
+such problem, and runs no checks until they are fixed. Which sections a
+language has, and how its names are spelled, is in its part below.
 
 ### The app
 
@@ -91,6 +90,51 @@ language: golang      # selects the checker, and this reference's language part
 
 `app` and `language` are required. `description` is one line; why the app
 exists belongs in `spore.md`.
+
+### External channels
+
+How the outside world reaches the app — its entry points — and how the app
+reaches out. Common types: `cli`, `http`, `websocket`, `grpc`, `file`,
+`stdin_stdout`, `message_queue`. Each channel has a `name`, a `type`, a
+one-line `description`, and its entry points: `commands` for a cli
+channel, `routes` for an http one. Every entry point names, with
+`feature:`, the feature it serves in `spore.md`. Which entry points a
+language checks, and how their handlers are written, is in its part.
+
+### Flows
+
+The checkable half of a feature's flow: the trigger, the outcome, and the
+feature it belongs to. The behaviour itself — what the user sees, the edge
+cases — lives under the feature in `spore.md`.
+
+```yaml
+flows:
+  - name: evaluate
+    feature: evaluate            # a feature id from spore.md
+    trigger: calc eval <expression>
+    outcome: prints the value and exits 0; exits 1 on any error
+```
+
+Where a language lets the packages that handle a flow be listed in order,
+its part shows `steps`.
+
+### What spore.yaml does not capture
+
+- **Function bodies, unexported helpers, local names** — the code's job.
+- **Exact error messages** — the wording belongs in the code.
+- **Third-party dependencies** — only the app's own packages are declared.
+- **Tests** — linking features to tests is a planned check.
+- **Intent and behaviour** — why a package exists, what a feature does for
+  its user, edge cases and decisions belong in `spore.md`.
+
+---
+
+## Go
+
+How `spore.yaml` maps onto a Go module, and what verify checks for each
+field. Verify loads the module the way `go build` does, so it needs the `go`
+command: a package is what the build system sees — files a build tag
+excludes do not count — and a package must type-check.
 
 ### Packages
 
@@ -125,109 +169,14 @@ packages:
 
 `imports` lists packages of this spore only — never the standard library or
 a third-party module — and is checked in both directions: declared but not
-imported fails, and imported but not declared fails.
+imported fails, and imported but not declared fails. Every name a field
+gives for a package — `imports`, `parent`, `handled_by`, `started_by`,
+`owned_by`, a flow step's `package` and the rest — must be declared under
+`packages`, except `error_handling.terminates_at`, described below.
 
 A package with nothing to declare yet still gets an entry: a name, a kind
 and a description. That is how the skeleton admits the whole program before
 the first loop fills it in.
-
-### Exports
-
-What a package offers the others: its public contract. Each export has a
-`name`, a `kind`, and, depending on the kind, a `signature`, `fields`,
-`methods`, a `type` or `implements`. Which kinds exist, and how signatures
-and types are written, depends on the language: see its part below.
-
-### Error handling
-
-```yaml
-error_handling:
-  terminates_at: main            # where the process may end: the entry packages
-  sentinels_are_exported: true   # errors callers compare against are public
-  strategy: Packages return wrapped errors; main prints them and exits 1.
-```
-
-`strategy` is one line. The reasoning behind it belongs under Decisions in
-`spore.md`. Which calls end the process depends on the language: see its
-part below.
-
-### External channels
-
-How the outside world reaches the app — its entry points — and how the app
-reaches out. Common types: `cli`, `http`, `websocket`, `grpc`, `file`,
-`stdin_stdout`, `message_queue`.
-
-```yaml
-external_channels:
-  - name: cli
-    type: cli
-    description: The command line.
-    handled_by: calc             # the package that dispatches its commands
-    commands:
-      - name: eval
-        usage: calc eval <expression>
-        description: Print the value of an expression.
-        feature: evaluate        # a feature id from spore.md
-  - name: api
-    type: http
-    routes:
-      - method: GET
-        path: /eval
-        handler: web             # in the language's terms: see its part
-        feature: evaluate
-```
-
-Every command and every route names the feature it serves.
-
-A route names its handler in the language's terms — its part below says how,
-and whether the language checks routes yet. A cli channel names the package
-that dispatches all its commands with `handled_by`. A cli channel with
-commands needs it unless the spore has exactly one entry package, which
-then handles them; with no entry package, or several, it is required.
-
-### Flows
-
-The checkable half of a feature's flow: the trigger, the packages that
-handle it in order, the outcome, and the feature it belongs to. The
-behaviour itself — what the user sees, the edge cases — lives under the
-feature in `spore.md`.
-
-```yaml
-flows:
-  - name: evaluate
-    feature: evaluate            # a feature id from spore.md
-    trigger: calc eval <expression>
-    steps:                       # optional: leave out when the order proves nothing
-      - package: calc
-        action: read the expression from the arguments
-      - package: parse
-        action: parse it into an expr.Expr
-      - package: eval
-        action: compute its value
-    outcome: prints the value and exits 0; exits 1 on any error
-```
-
-Keep `action` lines to what crosses the package boundary. Every step's
-package must be declared; the order is not yet checked against the import
-graph.
-
-### What spore.yaml does not capture
-
-- **Function bodies, unexported helpers, local names** — the code's job.
-- **Exact error messages** — the wording belongs in the code.
-- **Third-party dependencies** — only the app's own packages are declared.
-- **Tests** — linking features to tests is a planned check.
-- **Intent and behaviour** — why a package exists, what a feature does for
-  its user, edge cases and decisions belong in `spore.md`.
-
----
-
-## Go
-
-How `spore.yaml` maps onto a Go module, and what verify checks for each
-field. Verify loads the module the way `go build` does, so it needs the `go`
-command: a package is what the build system sees — files a build tag
-excludes do not count — and a package must type-check.
 
 ### Where packages live
 
@@ -268,6 +217,10 @@ package must be `package main`. Directories holding only tests do not count, nor
 `vendor` and nested modules, which the go command leaves out.
 
 ### Exports
+
+What a package offers the others: its public contract. Each export has a
+`name`, a `kind`, and, depending on the kind, a `signature`, `fields`,
+`methods`, a `type` or `implements`.
 
 Kinds: `func`, `struct`, `interface`, `var`, `const`, and `type` for any
 other named type (`type Op string`) and for aliases. Once a package lists
@@ -339,6 +292,16 @@ generic function writes its type parameters first:
 
 ### Error handling
 
+```yaml
+error_handling:
+  terminates_at: main            # where the process may end: the entry packages
+  sentinels_are_exported: true   # errors callers compare against are public
+  strategy: Packages return wrapped errors; main prints them and exits 1.
+```
+
+`strategy` is one line; the reasoning behind it belongs under Decisions in
+`spore.md`.
+
 - `terminates_at` names where the process may end: a package, by its name
   in `spore.yaml` or by its Go package name. `main` names every entry
   package — and in a library, which has none, it means that no package may
@@ -366,9 +329,48 @@ let verify pass over them. Describe each route under its feature in
 
 ### CLI commands
 
-Every command of a `cli` channel needs a `case` in a `switch` in the package
-that handles the channel — its `handled_by`, or the only entry package: a
-string literal (`case "eval":`) or a string constant (`case cmdEval:`).
+```yaml
+external_channels:
+  - name: cli
+    type: cli
+    description: The command line.
+    handled_by: calc             # the package that dispatches its commands
+    commands:
+      - name: eval
+        usage: calc eval <expression>
+        description: Print the value of an expression.
+        feature: evaluate        # a feature id from spore.md
+```
+
+A cli channel with commands needs `handled_by` unless the spore has
+exactly one entry package, which then handles them; with no entry package,
+or several, it is required. Every command needs a `case` in a `switch` in
+that package: a string literal (`case "eval":`) or a string constant
+(`case cmdEval:`).
+
+### Flow steps
+
+A Go flow may list, in `steps`, the packages that handle it in order —
+where the order proves something, as in a pipeline:
+
+```yaml
+flows:
+  - name: evaluate
+    feature: evaluate
+    trigger: calc eval <expression>
+    steps:                       # optional: leave out when the order proves nothing
+      - package: calc
+        action: read the expression from the arguments
+      - package: parse
+        action: parse it into an expr.Expr
+      - package: eval
+        action: compute its value
+    outcome: prints the value and exits 0; exits 1 on any error
+```
+
+Keep `action` lines to what crosses the package boundary. Every step's
+package must be declared; the order is not yet checked against the import
+graph.
 
 ### Goroutines
 
