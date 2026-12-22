@@ -1,34 +1,31 @@
 app: sporecaster
 description: Verifies that a project's code still matches its spore, and ships the templates and agent instructions that make the spore the first thing every agent reads.
 language: golang
-go_layout: internal             # packages (other than core) live under internal/
+go_layout: internal             # packages other than entry packages live under internal/
 intent: spore.md                # intent half of the spore; enables zoom 0 checks
 
 error_handling:
-  terminates_at: main           # The named package MAY call os.Exit; all others MUST NOT.
+  terminates_at: main           # only the main package may end the process
   strategy: Packages return wrapped errors; main prints them and exits 1. Failed checks are results, not errors.
   sentinels_are_exported: true
 
-core:
-  name: sporecaster
-  kind: entry
-  go_path: cmd/sporecaster      # directory containing the entry package, relative to root
-  go_package: main              # Go package declaration expected in those files
-  description: The main package; parses commands and flags and wires the checkers.
-  files:
-    - name: main.go
-      role: Subcommand dispatch, flag parsing, checker wiring
-  imports:
-    - loader
-    - scaffold
-    - spore
-    - verify
-    - verify/intent
-    - verify/golang
-    - verify/rails
-    - visualizer
-
 packages:
+  - name: sporecaster
+    kind: entry                 # the main package, in cmd/sporecaster
+    description: The main package; parses commands and flags and wires the checkers.
+    files:
+      - name: main.go
+        role: Subcommand dispatch, flag parsing, checker wiring
+    imports:
+      - loader
+      - scaffold
+      - spore
+      - verify
+      - verify/intent
+      - verify/golang
+      - verify/rails
+      - visualizer
+
   - name: assets
     kind: internal
     go_path: assets
@@ -128,17 +125,6 @@ packages:
         fields:
           - { name: Name, type: string }
           - { name: Role, type: string }
-      - name: Core
-        kind: struct
-        fields:
-          - { name: Name,        type: string }
-          - { name: Kind,        type: string }
-          - { name: Description, type: string }
-          - { name: Files,       type: "[]File" }
-          - { name: Imports,     type: "[]string" }
-          - { name: GoPath,      type: string }
-          - { name: GoPackage,   type: string }
-          - { name: Exports,     type: "[]Export" }
       - name: Package
         kind: struct
         fields:
@@ -197,6 +183,7 @@ packages:
           - { name: Name,        type: string }
           - { name: Type,        type: string }
           - { name: Description, type: string }
+          - { name: HandledBy,   type: string }
           - { name: Commands,    type: "[]Command" }
           - { name: Routes,      type: "[]Route" }
       - name: Goroutine
@@ -236,7 +223,6 @@ packages:
           - { name: GoLayout,         type: string }
           - { name: Intent,           type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
-          - { name: Core,             type: Core }
           - { name: Packages,         type: "[]Package" }
           - { name: ExternalChannels, type: "[]ExternalChannel" }
           - { name: Goroutines,       type: "[]Goroutine" }
@@ -245,10 +231,10 @@ packages:
 
   - name: loader
     kind: internal
-    description: Reads spore.yaml into a *spore.Spore and rejects a malformed spore.
+    description: Reads spore.yaml into a *spore.Spore and rejects a malformed spore, with directions for fields an earlier format had.
     files:
       - name: loader.go
-        role: Strict YAML decoding and the checks that names resolve
+        role: Strict YAML decoding, directions for retired fields, and the checks that kinds are known and names resolve
     imports:
       - spore
     exports:
@@ -312,7 +298,7 @@ packages:
     description: Go Checker for zoom 1 (skeleton), 2 (connections) and 3 (contracts), over one type-checked load of the module.
     files:
       - name: checker.go
-        role: Checker, Run and Describe; the core and the packages as units
+        role: Checker, Run and Describe; the packages as units
       - name: load.go
         role: Loads the module once through the go command, with types
       - name: zoom1_structure.go

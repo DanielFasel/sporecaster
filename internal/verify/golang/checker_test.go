@@ -89,10 +89,25 @@ func TestReportsDrift(t *testing.T) {
 			issue: "package parser, want parse",
 		},
 		{
-			name:  "core package declaration differs",
-			spore: func(t *testing.T, s *spore.Spore) { s.Core.GoPackage = "calc" },
+			name:  "entry package that is not main",
+			code:  func(t *testing.T, root string) { edit(t, root, "cmd/calc/main.go", "package main", "package calc") },
 			zoom:  1,
-			issue: "package main, want calc",
+			issue: "package calc, want main — kind: entry is a main package",
+		},
+		{
+			name: "main package declared without kind: entry",
+			code: func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "calctool", Kind: "internal", GoPath: "cmd/calctool"})
+			},
+			zoom:  1,
+			issue: "package main, want calctool — a main package is declared with kind: entry",
+		},
+		{
+			name:  "second binary not in the spore",
+			code:  func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			zoom:  1,
+			issue: "cmd/calctool (package main) is not declared — a main package is declared with kind: entry",
 		},
 
 		// Zoom 2 — connections
@@ -107,6 +122,35 @@ func TestReportsDrift(t *testing.T) {
 			spore: func(t *testing.T, s *spore.Spore) { pkg(t, s, "eval").Imports = []string{"expr"} },
 			zoom:  2,
 			issue: "present in code but undeclared: ops",
+		},
+		{
+			name:  "commands looked for in the handled_by package",
+			spore: func(t *testing.T, s *spore.Spore) { s.ExternalChannels[0].HandledBy = "eval" },
+			zoom:  2,
+			issue: `eval — cli command: eval: no case "eval"`,
+		},
+		{
+			name: "a second binary's command without a case",
+			code: func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "calctool", Kind: "entry"})
+				s.ExternalChannels = append(s.ExternalChannels, spore.ExternalChannel{
+					Name: "tool", Type: "cli", HandledBy: "calctool",
+					Commands: []spore.Command{{Name: "history"}, {Name: "bogus"}},
+				})
+				s.ExternalChannels[0].HandledBy = "calc"
+			},
+			zoom:  2,
+			issue: `calctool — cli command: bogus: no case "bogus"`,
+		},
+		{
+			name: "cli commands with no package to check them in",
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "calctool", Kind: "entry"})
+			},
+			code:  func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			zoom:  2,
+			issue: "cli channel cli — names the package that handles its commands: 2 entry packages and no handled_by",
 		},
 		{
 			name: "cli command without a case",
@@ -370,7 +414,7 @@ func TestReportsDrift(t *testing.T) {
 			name:  "receiving from a channel of another type does not count",
 			spore: func(t *testing.T, s *spore.Spore) { s.InternalChannels[0].Receivers = []string{"calc"} },
 			zoom:  2,
-			issue: "calc (core) — receives from channel entries: no receive from a chan Entry",
+			issue: "calc — receives from channel entries: no receive from a chan Entry",
 		},
 	}
 
@@ -448,6 +492,27 @@ func TestAccepts(t *testing.T) {
 			},
 		},
 		{
+			name: "a second binary, declared as another entry package",
+			code: func(t *testing.T, root string) { write(t, root, "cmd/calctool/main.go", calctool) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "calctool", Kind: "entry"})
+				s.ExternalChannels = append(s.ExternalChannels, spore.ExternalChannel{
+					Name: "tool", Type: "cli", HandledBy: "calctool", Commands: []spore.Command{{Name: "history"}},
+				})
+				s.ExternalChannels[0].HandledBy = "calc"
+			},
+		},
+		{
+			name: "commands dispatched outside the main package",
+			code: func(t *testing.T, root string) {
+				write(t, root, "internal/cli/cli.go", "// Package cli knows the commands.\npackage cli\n\n// Known reports whether cmd is a command.\nfunc Known(cmd string) bool {\n\tswitch cmd {\n\tcase \"eval\", \"serve\":\n\t\treturn true\n\t}\n\treturn false\n}\n")
+			},
+			spore: func(t *testing.T, s *spore.Spore) {
+				s.Packages = append(s.Packages, spore.Package{Name: "cli", Kind: "internal"})
+				s.ExternalChannels[0].HandledBy = "cli"
+			},
+		},
+		{
 			name: "directories with only tests",
 			code: func(t *testing.T, root string) {
 				write(t, root, "e2e_test.go", "package calc_test\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n")
@@ -489,6 +554,29 @@ func TestAccepts(t *testing.T) {
 		})
 	}
 }
+
+// calctool is a second binary: its own main package, with its own command
+// and its own exit, which terminates_at: main allows in every entry package.
+const calctool = `// Command calctool lists the calculator's history.
+package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		os.Exit(2)
+	}
+	switch os.Args[1] {
+	case "history":
+		fmt.Println("no history yet")
+	default:
+		os.Exit(2)
+	}
+}
+`
 
 // memo is a generic type and function, appended to eval.go.
 const memo = `

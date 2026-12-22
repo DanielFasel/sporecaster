@@ -29,15 +29,19 @@ func checkDir(u *unit, root string) spore.Result {
 	return r.Result
 }
 
-// checkAllDeclared: every Go package in the module is the core or a package
-// of the spore. A package only the code knows about is how a codebase most
-// often outgrows its spore: added and imported without anyone deciding it.
+// checkAllDeclared: every Go package in the module is a package of the
+// spore. A package only the code knows about is how a codebase most often
+// outgrows its spore: added and imported without anyone deciding it.
 func checkAllDeclared(mod *module, byImportPath map[string]*unit) spore.Result {
 	r := spore.Result{Zoom: 1, Label: "every Go package in the module is declared in spore.yaml", OK: true}
 	for _, p := range mod.own() {
 		if _, ok := byImportPath[p.PkgPath]; !ok {
+			hint := ""
+			if p.Name == "main" {
+				hint = " — a main package is declared with kind: entry"
+			}
 			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("%s (package %s) is not declared", mod.rel(p.PkgPath), p.Name))
+			r.Issues = append(r.Issues, fmt.Sprintf("%s (package %s) is not declared%s", mod.rel(p.PkgPath), p.Name, hint))
 		}
 	}
 	return r
@@ -53,7 +57,14 @@ func checkPackage(u *unit) spore.Result {
 		return r.Result
 	}
 	if u.pkg.Name != "" && u.pkg.Name != u.goName {
-		r.fail("package %s, want %s", u.pkg.Name, u.goName)
+		switch {
+		case u.entry:
+			r.fail("package %s, want main — kind: entry is a main package", u.pkg.Name)
+		case u.pkg.Name == "main":
+			r.fail("package main, want %s — a main package is declared with kind: entry", u.goName)
+		default:
+			r.fail("package %s, want %s", u.pkg.Name, u.goName)
+		}
 	}
 	for _, e := range errorsOf(u.pkg, 5) {
 		r.fail("%s", e)

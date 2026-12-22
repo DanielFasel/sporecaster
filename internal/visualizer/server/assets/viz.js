@@ -75,8 +75,11 @@ async function render() {
   // Mark the error-termination package
   const terminatesAt = spore.error_handling?.terminates_at;
   if (terminatesAt) {
-    const tid = terminatesAt === spore.core.name ? 'core' : 'pkg-' + terminatesAt;
-    cy.getElementById(tid).addClass('terminates-at');
+    for (const pkg of spore.packages || []) {
+      if (pkg.name === terminatesAt || (terminatesAt === 'main' && pkg.kind === 'entry')) {
+        cy.getElementById('pkg-' + pkg.name).addClass('terminates-at');
+      }
+    }
   }
 
   // Functional imports visible by default; shared imports hidden
@@ -140,6 +143,12 @@ function pkgNodeHeight(files) {
   return 52 + n * 18 + (hasMore ? 18 : 0);
 }
 
+
+// entriesOf are the packages a program starts in.
+function entriesOf(spore) {
+  return (spore.packages || []).filter(p => p.kind === 'entry');
+}
+
 function escHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -149,15 +158,20 @@ function escHtml(s) {
 function computePositions(spore) {
   const COL_W = 215;
   const ROW_H = 195;
-  const nameToId = n => n === spore.core.name ? 'core' : 'pkg-' + n;
-  const knownNames = new Set([spore.core.name, ...(spore.packages || []).map(p => p.name)]);
+  const nameToId = n => 'pkg-' + n;
+  const knownNames = new Set((spore.packages || []).map(p => p.name));
 
-  const importsOf = { [spore.core.name]: spore.core.imports || [] };
+  const importsOf = {};
   for (const pkg of spore.packages || []) importsOf[pkg.name] = pkg.imports || [];
 
-  // Shortest-path BFS from core — gives minimum depth (closest-to-caller rank)
-  const rank = { [spore.core.name]: 0 };
-  const bfsQ = [spore.core.name];
+  // Shortest-path BFS from the entries — or, for a library, from the
+  // packages nothing imports — gives minimum depth (closest-to-caller rank)
+  const imported = new Set(Object.values(importsOf).flat());
+  let roots = entriesOf(spore).map(p => p.name);
+  if (!roots.length) roots = [...knownNames].filter(n => !imported.has(n));
+  const rank = {};
+  for (const r of roots) rank[r] = 0;
+  const bfsQ = [...roots];
   while (bfsQ.length) {
     const name = bfsQ.shift();
     for (const imp of (importsOf[name] || [])) {
@@ -207,7 +221,7 @@ function computePositions(spore) {
     });
   }
 
-  // External channels: one row above core, outside the compound box
+  // External channels: one row above the entries, outside the compound box
   (spore.external_channels || []).forEach((ch, i, arr) => {
     positions['ech-' + ch.name] = {
       x: (i - (arr.length - 1) / 2) * COL_W,
@@ -264,7 +278,6 @@ function buildElements(spore) {
 
   function resolveId(name) {
     if (!name) return null;
-    if (name === spore.core.name) return 'core';
     if ((spore.packages || []).some(p => p.name === name)) return 'pkg-' + name;
     if ((spore.goroutines || []).some(g => g.name === name)) return 'gr-' + name;
     if ((spore.internal_channels || []).some(c => c.name === name)) return 'ich-' + name;
@@ -277,15 +290,6 @@ function buildElements(spore) {
   const channelParticipants = new Set([
     ...(spore.internal_channels || []).flatMap(c => [...(c.senders || []), ...(c.receivers || [])]),
   ]);
-
-  addNode({
-    id: 'core', label: spore.core.name, kind: 'entry', parent: 'app', nodeType: 'package',
-    description: spore.core.description || '', goPath: spore.core.go_path || '',
-    goPackage: spore.core.go_package || '', files: spore.core.files || [],
-    imports: spore.core.imports || [], exports: spore.core.exports || [],
-    startsGoroutines: goroutineStarters.has(spore.core.name),
-    usesChannels: channelParticipants.has(spore.core.name),
-  });
 
   for (const pkg of spore.packages || []) {
     addNode({
@@ -319,14 +323,20 @@ function buildElements(spore) {
       description: ch.description || '', chType: ch.type || '',
       commands: ch.commands || [], routes: ch.routes || [],
     });
-    addEdge('ech-' + ch.name, 'core', 'external');
+    // A channel reaches the packages that handle it: a cli channel its
+    // handled_by, routes their handlers, and otherwise the entry packages.
+    const handlers = [...new Set([
+      ...(ch.handled_by ? [ch.handled_by] : []),
+      ...(ch.routes || []).map(r => r.handler).filter(Boolean),
+    ])];
+    const targets = handlers.length ? handlers : entriesOf(spore).map(p => p.name);
+    for (const t of targets) {
+      if (knownIds.has('pkg-' + t)) addEdge('ech-' + ch.name, 'pkg-' + t, 'external');
+    }
   }
 
   const sharedPkgs = new Set((spore.packages || []).filter(p => p.kind === 'shared').map(p => p.name));
 
-  for (const imp of spore.core.imports || []) {
-    if (knownIds.has('pkg-' + imp)) addEdge('core', 'pkg-' + imp, 'imports', '', sharedPkgs.has(imp));
-  }
   for (const pkg of spore.packages || []) {
     for (const imp of pkg.imports || []) {
       if (knownIds.has('pkg-' + imp)) addEdge('pkg-' + pkg.name, 'pkg-' + imp, 'imports', '', sharedPkgs.has(imp));
@@ -362,7 +372,6 @@ function buildElements(spore) {
 function buildVerifyIndex(spore, results) {
   // Map from node ID → {ok: bool, issues: string[]}
   const pkgNameToId = {};
-  pkgNameToId[spore.core.name] = 'core';
   for (const pkg of spore.packages || []) pkgNameToId[pkg.name] = 'pkg-' + pkg.name;
 
   const index = {};
@@ -394,10 +403,7 @@ function applyFlowHighlight(cy, flow, spore) {
   clearFlowHighlight(cy);
   cy.elements().addClass('flow-dim');
 
-  const stepIds = (flow.steps || []).map(s => {
-    if (s.package === spore.core.name) return 'core';
-    return 'pkg-' + s.package;
-  });
+  const stepIds = (flow.steps || []).map(s => 'pkg-' + s.package);
 
   stepIds.forEach((id, i) => {
     const node = cy.getElementById(id);
@@ -624,11 +630,8 @@ function showNodeDetail(d, verifyResults, spore) {
       html += '</div></div>';
     }
 
-    const pkgName = d.id === 'core' ? spore.core.name : d.label;
-    const importedBy = [
-      { name: spore.core.name, imports: spore.core.imports || [] },
-      ...(spore.packages || []).map(p => ({ name: p.name, imports: p.imports || [] })),
-    ].filter(p => p.imports.includes(pkgName)).map(p => p.name);
+    const importedBy = (spore.packages || [])
+      .filter(p => (p.imports || []).includes(d.label)).map(p => p.name);
     if (importedBy.length) {
       html += `<div class="detail-section"><div class="detail-label">used by</div><div class="detail-badges">`;
       html += importedBy.map(n => badge('import-badge', n)).join(' ');

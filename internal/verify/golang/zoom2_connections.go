@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/token"
@@ -39,17 +40,52 @@ func checkImports(u *unit, byImportPath map[string]*unit, mod *module) spore.Res
 	return r.Result
 }
 
-// checkCLICommands: every CLI command spore.yaml declares has a case in a
-// switch in the core. A case may be a string literal or a string constant.
-func checkCLICommands(core *unit, channels []spore.ExternalChannel) []spore.Result {
+// checkCLIChannels checks the commands of every cli channel in the package
+// that handles them: the one its handled_by names, or else the only entry
+// package. The loader rejects a channel with neither; one built without the
+// loader fails here instead, so commands are never left unchecked.
+func checkCLIChannels(channels []spore.ExternalChannel, units []*unit, loaded func(string) *unit) []spore.Result {
+	var entries []string
+	for _, u := range units {
+		if u.entry {
+			entries = append(entries, u.name)
+		}
+	}
+	var results []spore.Result
+	for _, ch := range channels {
+		if ch.Type != "cli" || len(ch.Commands) == 0 {
+			continue
+		}
+		handler := ch.HandledBy
+		if handler == "" && len(entries) == 1 {
+			handler = entries[0]
+		}
+		if handler == "" {
+			results = append(results, spore.Result{
+				Zoom:   2,
+				Label:  "cli channel " + ch.Name + " — names the package that handles its commands",
+				Issues: []string{fmt.Sprintf("%d entry packages and no handled_by", len(entries))},
+			})
+			continue
+		}
+		if u := loaded(handler); u != nil {
+			results = append(results, checkCLICommands(u, ch)...)
+		}
+	}
+	return results
+}
+
+// checkCLICommands: every command of ch has a case in a switch in u. A case
+// may be a string literal or a string constant.
+func checkCLICommands(u *unit, ch spore.ExternalChannel) []spore.Result {
 	cases := map[string]bool{}
-	inspect(core.pkg, func(n ast.Node) bool {
+	inspect(u.pkg, func(n ast.Node) bool {
 		cc, ok := n.(*ast.CaseClause)
 		if !ok {
 			return true
 		}
 		for _, e := range cc.List {
-			if tv, ok := core.pkg.TypesInfo.Types[e]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
+			if tv, ok := u.pkg.TypesInfo.Types[e]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
 				cases[constant.StringVal(tv.Value)] = true
 			}
 		}
@@ -57,17 +93,12 @@ func checkCLICommands(core *unit, channels []spore.ExternalChannel) []spore.Resu
 	})
 
 	var results []spore.Result
-	for _, ch := range channels {
-		if ch.Type != "cli" {
-			continue
+	for _, cmd := range ch.Commands {
+		r := newResult(2, u, "cli command: "+cmd.Name)
+		if !cases[cmd.Name] {
+			r.fail("no case %q found in a switch", cmd.Name)
 		}
-		for _, cmd := range ch.Commands {
-			r := newResult(2, core, "cli command: "+cmd.Name)
-			if !cases[cmd.Name] {
-				r.fail("no case %q found in a switch", cmd.Name)
-			}
-			results = append(results, r.Result)
-		}
+		results = append(results, r.Result)
 	}
 	return results
 }

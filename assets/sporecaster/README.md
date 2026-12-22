@@ -66,8 +66,8 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   by tests.
 - **Component** — a part of the system as `spore.md` describes it; it maps
   to one or more **packages** in `spore.yaml`, or to none.
-- **Core** — the package the program starts in. Every other package is
-  declared under `packages`.
+- **Entry package** — a package a program starts in (`kind: entry`); in Go,
+  a `main` package. A module has one per command; a library has none.
 - **Feature** — a capability someone would notice if it disappeared. Each
   has a heading `### <id>: <title>` in `spore.md`; the id is stable, and
   `spore.yaml` and tests refer to it.

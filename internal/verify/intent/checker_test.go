@@ -46,8 +46,7 @@ Loads it.
 func baseSpore() *spore.Spore {
 	return &spore.Spore{
 		Intent:   "spore.md",
-		Core:     spore.Core{Name: "app"},
-		Packages: []spore.Package{{Name: "loader"}},
+		Packages: []spore.Package{{Name: "app", Kind: "entry"}, {Name: "loader"}},
 		ExternalChannels: []spore.ExternalChannel{{
 			Name:     "cli",
 			Commands: []spore.Command{{Name: "load", Feature: "load-file"}},

@@ -17,7 +17,7 @@ sitting. Four sections, in this order:
 1. **`## Intent`** — what the app is for, who uses it, and what it
    deliberately does not do: its **Non-goals**.
 2. **`## Components`** — the main parts and how they fit, as prose. Name the
-   core and every `spore.yaml` package in `backticks`. Describe the parts
+   every `spore.yaml` package in `backticks`. Describe the parts
    `spore.yaml` does not cover too, and say which those are.
 3. **`## Features`** — one heading per feature, `### <id>: <Title>`. Under
    it: a short description, the **Flow** — the trigger, then what the user
@@ -57,7 +57,7 @@ template left to fill in. Verify fails while one is left outside code.
 - the Intent, Components and Features sections exist;
 - feature headings read `### <id>: <Title>`, ids are well-formed and
   unique, and there is at least one feature;
-- the core and every package in `spore.yaml` are named in backticks under
+- every package in `spore.yaml` is named in backticks under
   Components;
 - every command, route and flow in `spore.yaml` names, with `feature:`, a
   feature declared here;
@@ -74,7 +74,7 @@ HTML comments and fenced code blocks is ignored.
 Read strictly: a field this reference does not describe is an error, and
 every name a field gives for a package — `imports`, `parent`, a route's
 `handler`, `started_by`, `owned_by`, a flow step's `package` and the rest —
-must be declared under `core` or `packages`. Verify lists every such problem, and runs no checks
+must be declared under `packages`. Verify lists every such problem, and runs no checks
 until they are fixed.
 
 ### The app
@@ -89,24 +89,22 @@ intent: spore.md      # the intent half; turns on the zoom 0 checks
 `app` and `language` are required. `description` is one line; why the app
 exists belongs in `spore.md`.
 
-### The core and the packages
+### Packages
 
-`core` is the package the program starts in; `packages` are the rest. Each
-has a `name` — the name every other field uses for it — a `kind`, a
-one-line `description`, the source `files` worth naming with their `role`,
-and the packages it `imports`:
+Every part of the app's code is a package under `packages`, including the
+ones a program starts in. Each has a `name` — the name every other field
+uses for it — a `kind`, a one-line `description`, the source `files` worth
+naming with their `role`, and the packages it `imports`:
 
 ```yaml
-core:
-  name: calc
-  kind: entry
-  description: The main package; dispatches commands.
-  files:
-    - name: main.go
-      role: Command dispatch
-  imports: [parse, eval]
-
 packages:
+  - name: calc
+    kind: entry
+    description: The main package; dispatches commands.
+    files:
+      - name: main.go
+        role: Command dispatch
+    imports: [parse, eval]
   - name: parse
     kind: internal
     description: Turns typed text into an expression.
@@ -117,7 +115,8 @@ packages:
     imports: []
 ```
 
-- `kind: entry` — the core.
+- `kind: entry` — an entry package: one a program starts in. One per
+  program; a library has none.
 - `kind: internal` — a package used within the app.
 - `kind: shared` — a data contract: few or no imports, exports mainly types.
 
@@ -159,6 +158,7 @@ external_channels:
   - name: cli
     type: cli
     description: The command line.
+    handled_by: calc             # the package that dispatches its commands
     commands:
       - name: eval
         usage: calc eval <expression>
@@ -175,6 +175,11 @@ external_channels:
 
 With `intent` set, every command and every route names the feature it
 serves.
+
+A route names the package that handles it; a cli channel names the package
+that dispatches all its commands with `handled_by`. With one entry package,
+`handled_by` may be left out: the entry handles them. With several, or
+none, it is required.
 
 ### Flows
 

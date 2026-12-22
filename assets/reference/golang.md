@@ -16,7 +16,7 @@ import path in it. A package is a directory of `.go` files sharing one
 
 ```
 go.mod
-cmd/calc/main.go         the core: package main
+cmd/calc/main.go         an entry package: package main
 internal/parse/parse.go  package parse
 internal/ops/ops.go      package ops
 internal/ops/add/add.go  package add, declared as ops/add
@@ -24,12 +24,10 @@ web/web.go               outside internal/: declared with go_path
 ```
 
 ```yaml
-go_layout: internal       # packages resolve to internal/<name>
-core:
-  name: calc
-  go_path: cmd/calc       # the default is cmd/<name>
-  go_package: main        # the default is main
+go_layout: internal       # packages other than entries resolve to internal/<name>
 packages:
+  - name: calc
+    kind: entry           # package main, in cmd/calc unless go_path says otherwise
   - name: ops/add         # internal/ops/add; its package clause is `package add`
     parent: ops           # optional: groups it under ops
   - name: web
@@ -38,12 +36,15 @@ packages:
 
 A package's name is its directory under `internal/` — or under the module
 root, without `go_layout` — and the last element of the name is its Go
-package name. `core` is optional: a library has none.
+package name. An **entry package** is a `main` package: one per command,
+in `cmd/<name>` by default. A module with several commands has several; a
+library has none.
 
 **Every package in the module is declared.** A package that exists only in
 the code fails zoom 1, and every import of it fails zoom 2 at the importer:
 a package added without a decision is the most common way code outgrows its
-spore. Directories holding only tests do not count, nor do `testdata`,
+spore. A `main` package is declared with `kind: entry`, and an entry
+package must be `package main`. Directories holding only tests do not count, nor do `testdata`,
 `vendor` and nested modules, which the go command leaves out.
 
 ### Exports
@@ -119,7 +120,8 @@ generic function writes its type parameters first:
 ### Error handling
 
 - `terminates_at` names the one package that may use `os.Exit` — by its
-  name in `spore.yaml` or by its Go package name, so `main` names the core.
+  name in `spore.yaml` or by its Go package name, so `main` names every
+  entry package.
   A use of `os.Exit` anywhere else fails, whatever name `os` is imported
   under.
 - `sentinels_are_exported: true` requires every package-level var
@@ -128,8 +130,9 @@ generic function writes its type parameters first:
 
 ### CLI commands
 
-Every command of a `cli` channel needs a `case` in a `switch` in the core:
-a string literal (`case "eval":`) or a string constant (`case cmdEval:`).
+Every command of a `cli` channel needs a `case` in a `switch` in the package
+that handles the channel — its `handled_by`, or the only entry package: a
+string literal (`case "eval":`) or a string constant (`case cmdEval:`).
 
 ### Goroutines
 

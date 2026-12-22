@@ -13,17 +13,6 @@ type File struct {
 	Role string `yaml:"role" json:"role"`
 }
 
-type Core struct {
-	Name        string   `yaml:"name"        json:"name"`
-	Kind        string   `yaml:"kind"        json:"kind"`
-	Description string   `yaml:"description" json:"description"`
-	Files       []File   `yaml:"files"       json:"files"`
-	Imports     []string `yaml:"imports"     json:"imports"`
-	GoPath      string   `yaml:"go_path"     json:"go_path"`
-	GoPackage   string   `yaml:"go_package"  json:"go_package"`
-	Exports     []Export `yaml:"exports"     json:"exports"`
-}
-
 type Field struct {
 	Name string `yaml:"name" json:"name"`
 	Type string `yaml:"type" json:"type"`
@@ -80,6 +69,7 @@ type ExternalChannel struct {
 	Name        string    `yaml:"name"        json:"name"`
 	Type        string    `yaml:"type"        json:"type"`
 	Description string    `yaml:"description" json:"description"`
+	HandledBy   string    `yaml:"handled_by"  json:"handled_by"`
 	Commands    []Command `yaml:"commands"    json:"commands"`
 	Routes      []Route   `yaml:"routes"      json:"routes"`
 }
@@ -119,7 +109,6 @@ type Spore struct {
 	GoLayout         string            `yaml:"go_layout"         json:"go_layout"`
 	Intent           string            `yaml:"intent"            json:"intent"`
 	ErrorHandling    ErrorHandling     `yaml:"error_handling"    json:"error_handling"`
-	Core             Core              `yaml:"core"              json:"core"`
 	Packages         []Package         `yaml:"packages"          json:"packages"`
 	ExternalChannels []ExternalChannel `yaml:"external_channels" json:"external_channels"`
 	Goroutines       []Goroutine       `yaml:"goroutines"        json:"goroutines"`

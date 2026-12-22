@@ -12,10 +12,10 @@ import (
 
 const valid = `app: calc
 language: golang
-core:
-  name: calc
-  imports: [parse]
 packages:
+  - name: calc
+    kind: entry
+    imports: [parse]
   - name: expr
   - name: parse
     imports: [expr]
@@ -101,7 +101,7 @@ func TestEveryUnresolvedNameIsReported(t *testing.T) {
 	).Replace(valid)
 	wantError(t, load(t, broken),
 		"has 5 problems",
-		`core.imports: no package "parser"`,
+		`packages[calc].imports: no package "parser"`,
 		`packages[ops/add].parent: no package "operations"`,
 		`goroutines[writeLoop].started_by: no package "pars"`,
 		`internal_channels[entries].senders: no package "calculator"`,
@@ -145,6 +145,60 @@ func TestLanguageReadsASporeTheLoaderRejects(t *testing.T) {
 	}
 }
 
+// A spore written for an earlier format fails with directions to the new
+// one. The decoder's message is matched as text, so these also pin it.
+func TestCoreSaysWhereItWent(t *testing.T) {
+	old := strings.Replace(valid, "packages:\n  - name: calc\n    kind: entry\n    imports: [parse]\n",
+		"core:\n  name: calc\n  go_package: main\n  imports: [parse]\npackages:\n", 1)
+	err := load(t, old)
+	wantError(t, err, "line 3: core: moved", "kind: entry", "drop go_package")
+	if strings.Contains(err.Error(), `no package "calc"`) {
+		t.Errorf("the names referring to the old core must still resolve:\n%v", err)
+	}
+}
+
+func TestGoPackageSaysWhy(t *testing.T) {
+	err := load(t, strings.Replace(valid, "  - name: expr\n", "  - name: expr\n    go_package: expressions\n", 1))
+	wantError(t, err, "line 8: go_package: removed", "is package main")
+}
+
+func TestUnknownKind(t *testing.T) {
+	err := load(t, strings.Replace(valid, "  - name: expr\n", "  - name: expr\n    kind: library\n", 1))
+	wantError(t, err, `packages[expr].kind: "library" is not entry, internal or shared`)
+}
+
+const cliChannel = `external_channels:
+  - name: cli
+    type: cli
+    commands:
+      - name: eval
+`
+
+func TestCLIChannelNeedsAHandler(t *testing.T) {
+	// One entry package: it handles the commands, no handled_by needed.
+	if err := load(t, valid+cliChannel); err != nil {
+		t.Errorf("one entry: %v", err)
+	}
+	// None: nothing says where the commands are handled.
+	none := strings.Replace(valid, "    kind: entry\n", "", 1)
+	wantError(t, load(t, none+cliChannel), "external_channels[cli].handled_by: required — no package has kind: entry")
+	// Two: which one is ambiguous.
+	two := strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - name: calctool\n    kind: entry\n", 1)
+	wantError(t, load(t, two+cliChannel), "external_channels[cli].handled_by: required — 2 packages have kind: entry (calc, calctool)")
+	if err := load(t, two+cliChannel+"    handled_by: calctool\n"); err != nil {
+		t.Errorf("two entries, handled_by named: %v", err)
+	}
+}
+
+func TestHandledByMustResolve(t *testing.T) {
+	wantError(t, load(t, valid+cliChannel+"    handled_by: cmd\n"), `external_channels[cli].handled_by: no package "cmd"`)
+}
+
+func TestHandledByOnlyOnCLI(t *testing.T) {
+	http := "external_channels:\n  - name: api\n    type: http\n    handled_by: parse\n"
+	wantError(t, load(t, valid+http), "external_channels[api].handled_by: only a cli channel")
+}
+
 func TestPackageDeclaredTwice(t *testing.T) {
 	err := load(t, strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - name: expr\n", 1))
 	wantError(t, err, "packages[expr]: declared more than once")
@@ -152,5 +206,5 @@ func TestPackageDeclaredTwice(t *testing.T) {
 
 func TestPackageWithoutName(t *testing.T) {
 	err := load(t, strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - kind: internal\n", 1))
-	wantError(t, err, "packages[3]: name is required")
+	wantError(t, err, "packages[4]: name is required")
 }

@@ -23,7 +23,7 @@ The codebase is what grows from them. Sporecaster keeps all three in step.
 
 **2. Define the shape.** `spore.yaml` declares the packages and how they connect. Every command, route and flow names the feature it serves in `spore.md`.
 
-Each fact lives in one of the two, decided per component: a Go core package is shape-heavy, a Rails page lives in `spore.md`. The rule is in [the README every agent reads](assets/sporecaster/README.md#rules), the reasoning in [method.md](assets/sporecaster/method.md).
+Each fact lives in one of the two, decided per component: a central Go package is shape-heavy, a Rails page lives in `spore.md`. The rule is in [the README every agent reads](assets/sporecaster/README.md#rules), the reasoning in [method.md](assets/sporecaster/method.md).
 
 **3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, imports, public contracts, goroutines and channels — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature, no template placeholder left.
 

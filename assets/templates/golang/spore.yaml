@@ -5,7 +5,7 @@
 app: my-app
 description: "{{One line: what my-app does.}}"
 language: golang
-go_layout: internal     # packages live under internal/ unless go_path says otherwise
+go_layout: internal     # packages other than entries live under internal/
 intent: spore.md        # the intent half; turns on the zoom 0 checks
 
 error_handling:
@@ -13,15 +13,12 @@ error_handling:
   strategy: Packages return wrapped errors; main prints them and exits 1.
   sentinels_are_exported: true
 
-core:
-  name: my-app
-  kind: entry
-  go_path: cmd/my-app
-  files:
-    - name: main.go
-  imports: []
-
-packages: []
+packages:
+  - name: my-app
+    kind: entry         # the main package, in cmd/my-app
+    files:
+      - name: main.go
+    imports: []
 
 external_channels: []
 

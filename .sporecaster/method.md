@@ -62,7 +62,7 @@ Apply the one-home table **per component, not per project**, and record the
 choice under *Components* in `spore.md`. Components tend to fall into one of
 three kinds:
 
-- **Shape-heavy** — libraries, core packages with contracts other code
+- **Shape-heavy** — libraries, central packages with contracts other code
   depends on, concurrency, anything whose shape is the point. Go packages
   usually land here.
 - **Intent-heavy, thin shape** — convention-driven frameworks such as

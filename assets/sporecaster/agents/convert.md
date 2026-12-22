@@ -47,15 +47,17 @@ Run `sporecaster verify` first: zoom 1 lists every package in the code that
   types), `kind: internal` for everything else;
 - list the source files worth naming under `files`.
 
-Fill in `core` with the main package's details. Run verify after each batch,
-until zoom 1 passes.
+Declare each `main` package with `kind: entry`, one per command. Run verify
+after each batch, until zoom 1 passes.
 
 ### Zoom 2 — connections
 
 For each package, list under `imports` the packages of this project it
 imports — not the standard library, not third-party modules. If the project
 has a CLI, add an `external_channels` entry of `type: cli` with each
-subcommand under `commands`. Fill in `error_handling`: where the process
+subcommand under `commands`; name the package whose `switch` dispatches
+them with `handled_by` when there are several entry packages, or when that
+switch lives outside `main`. Fill in `error_handling`: where the process
 exits, and how errors travel.
 
 Run verify until zoom 2 passes.

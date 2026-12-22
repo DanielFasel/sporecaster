@@ -11,16 +11,13 @@ error_handling:
   strategy: Packages return wrapped errors; main prints them and exits 1.
   sentinels_are_exported: true
 
-core:
-  name: calc
-  kind: entry
-  go_path: cmd/calc
-  go_package: main
-  files:
-    - name: main.go
-  imports: [eval, history, ops, ops/add, parse, web]
-
 packages:
+  - name: calc
+    kind: entry
+    files:
+      - name: main.go
+    imports: [eval, history, ops, ops/add, parse, web]
+
   - name: expr
     kind: shared
     files:

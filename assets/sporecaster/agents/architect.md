@@ -109,10 +109,10 @@ from it is wrong.
 ### Zoom 1 — the skeleton
 
 The whole-program view. At this level `spore.yaml` holds `app`,
-`description` and `language`, the `core`, and every package with its
-`kind` and a one-line `description`. In the same pass, give each package a
-sentence under *Components* in `spore.md`, naming it in backticks, and note
-which parts of the app `spore.yaml` will not cover.
+`description` and `language`, and every package — entry packages first —
+with its `kind` and a one-line `description`. In the same pass, give each
+package a sentence under *Components* in `spore.md`, naming it in
+backticks, and note which parts of the app `spore.yaml` will not cover.
 
 That is all: no exports, no channels, no goroutines. A reader should glance
 at the file and say *"it is a thing that does X by having components A, B

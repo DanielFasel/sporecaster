@@ -21,11 +21,10 @@ import (
 // Checker implements verify.Checker for Go projects.
 type Checker struct{}
 
-// unit is the core or one package: something spore.yaml declares and the
-// checks treat alike.
+// unit is one package spore.yaml declares, as the checks see it.
 type unit struct {
 	name    string // as spore.yaml names it
-	label   string // name, marked "(core)" for the core
+	entry   bool   // kind: entry — a main package
 	rel     string // directory relative to the root, slash-separated
 	goName  string // the package clause its files must have
 	files   []spore.File
@@ -81,9 +80,7 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 			results = append(results, checkImports(u, byImportPath, mod))
 		}
 	}
-	if core := loaded(s.Core.Name); core != nil {
-		results = append(results, checkCLICommands(core, s.ExternalChannels)...)
-	}
+	results = append(results, checkCLIChannels(s.ExternalChannels, units, loaded)...)
 	if t := s.ErrorHandling.TerminatesAt; t != "" {
 		exempt := false
 		for _, u := range units {
@@ -158,45 +155,40 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 func (c Checker) Describe(zoom int) string {
 	switch zoom {
 	case 1:
-		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
+		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name — main for an entry package — that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
 	case 2:
-		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled, os.Exit is used only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
+		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled in the package their channel names, os.Exit is used only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
 	case 3:
 		return "Checking the public contracts: exported symbols and their kinds, signatures (parameter names aside), struct fields, the methods of interfaces and of types that declare them, var/const types, and implements."
 	}
 	return ""
 }
 
-// unitsOf lists the core, if the spore has one, then every package, with the
-// directory each resolves to.
+// unitsOf lists every package with the directory it resolves to and the
+// package clause its files must have. An entry package is a main package,
+// in cmd/<name> unless go_path says otherwise.
 func unitsOf(s *spore.Spore) []*unit {
 	var units []*unit
-	if c := s.Core; c.Name != "" {
-		rel := c.GoPath
-		if rel == "" {
-			rel = "cmd/" + c.Name
-		}
-		goName := c.GoPackage
-		if goName == "" {
-			goName = "main"
-		}
-		units = append(units, &unit{
-			name: c.Name, label: c.Name + " (core)", rel: cleanRel(rel), goName: goName,
-			files: c.Files, imports: c.Imports, exports: c.Exports,
-		})
-	}
 	for _, p := range s.Packages {
-		rel := p.GoPath
-		if rel == "" {
-			rel = p.Name
-			if s.GoLayout == "internal" {
-				rel = "internal/" + p.Name
+		u := &unit{
+			name: p.Name, entry: p.Kind == "entry", rel: p.GoPath, goName: leafName(p.Name),
+			files: p.Files, imports: p.Imports, exports: p.Exports,
+		}
+		if u.entry {
+			u.goName = "main"
+		}
+		if u.rel == "" {
+			switch {
+			case u.entry:
+				u.rel = "cmd/" + p.Name
+			case s.GoLayout == "internal":
+				u.rel = "internal/" + p.Name
+			default:
+				u.rel = p.Name
 			}
 		}
-		units = append(units, &unit{
-			name: p.Name, label: p.Name, rel: cleanRel(rel), goName: leafName(p.Name),
-			files: p.Files, imports: p.Imports, exports: p.Exports,
-		})
+		u.rel = cleanRel(u.rel)
+		units = append(units, u)
 	}
 	return units
 }
@@ -237,7 +229,7 @@ func outsidePackages(s *spore.Spore, units []*unit) []string {
 type result struct{ spore.Result }
 
 func newResult(zoom int, u *unit, label string) *result {
-	return &result{spore.Result{Zoom: zoom, Label: u.label + " — " + label, PackageName: u.name, OK: true}}
+	return &result{spore.Result{Zoom: zoom, Label: u.name + " — " + label, PackageName: u.name, OK: true}}
 }
 
 func (r *result) fail(format string, args ...any) {

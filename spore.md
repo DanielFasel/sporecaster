@@ -22,7 +22,7 @@ something they decided, rather than something that accumulated.
 
 Sporecaster is a single CLI binary. `spore.yaml` covers every part of it.
 
-`sporecaster` is the core: the main package. It parses the subcommand and
+`sporecaster` is the entry package: the main package. It parses the subcommand and
 its flags, selects the language checker for the spore's `language`,
 combines it with the intent checker, and dispatches. It does no work of its
 own, and it is the only package allowed to call `os.Exit`; everything else
@@ -35,8 +35,10 @@ other, which keeps the dependency graph a star rather than a web. Its JSON
 tags make it the wire format for the visualiser as well.
 
 `loader` turns a `spore.yaml` on disk into a `*spore.Spore`, and rejects
-one that is not a well-formed spore: a field the model does not define, a
-missing `app` or `language`, a package declared twice, or a name that
+one that is not a well-formed spore: a field the model does not define —
+with directions to the new form for one an earlier format had — a missing
+`app` or `language`, a package declared twice, a kind it does not know, a
+cli channel with commands and no package to check them in, or a name that
 refers to no declared package. It reports every such problem at once. It
 checks that names resolve, not what they mean for any language.
 
@@ -97,6 +99,13 @@ the issues under each failure.
   not define, lacks `app` or `language`, or names a package it does not
   declare, verify prints every such problem to stderr and exits 1 without
   running checks.
+- Given a field an earlier format had — `core`, `go_package` — the problem
+  names its line and says where the fact lives now.
+- Given a Go `main` package not declared with `kind: entry`, or an entry
+  package that is not `package main`, verify fails at zoom 1.
+- Given a cli channel, its commands are looked for in the package its
+  `handled_by` names, or else in the only entry package; with commands and
+  neither, the spore does not load.
 - Given a `spore.yaml` without `intent`, no zoom 0 checks are reported.
 - Given a `spore.yaml` with `intent`, zoom 0 fails when `spore.md` lacks a
   required section, a package is not named under *Components*, or a
@@ -230,7 +239,17 @@ spore:
   `init --update`. Rejected: writing everything into the project root,
   where shipped guidance could never be updated without clobbering the
   user's edits.
-- **The core dispatches; packages do the work.** Init's file handling —
+- **Entry packages are packages.** A program's main package is declared
+  under `packages` with `kind: entry`, like every other package, and a
+  module may have several — one per command — or, for a library, none. An
+  entry package is exactly a Go `main` package. A cli channel names the
+  package that dispatches its commands when there is more than one
+  candidate. Rejected: a `core` section of its own, which duplicated the
+  package model and allowed one main package, so a module with a second
+  command could not pass verify; accepting `core:` as an alias, two
+  spellings of one fact; and a migrate command, permanent surface for a
+  one-line edit the loader can describe.
+- **The entry package dispatches; packages do the work.** Init's file handling —
   the one place sporecaster writes and deletes a user's files — lives in
   `scaffold`, where tests can exercise it on a temporary directory.
   Rejected: keeping it in `main`, where nothing could test it.
