@@ -23,7 +23,6 @@ var appScript []byte
 type app struct {
 	Rails     string   `json:"rails"`
 	Databases []string `json:"databases"`
-	Adapter   string   `json:"adapter"` // the test database's, from its configuration
 	Routes    []route  `json:"routes"`
 	Models    []model  `json:"models"`
 }
@@ -52,16 +51,11 @@ type model struct {
 }
 
 type association struct {
-	Macro            string `json:"macro"`
-	Name             string `json:"name"`
-	ClassName        string `json:"class_name"`
-	ImpliedClassName string `json:"implied_class_name"`
-	Through          string `json:"through"`
-	Polymorphic      bool   `json:"polymorphic"`
-	As               string `json:"as"`
-	ForeignKey       string `json:"foreign_key"`
-	JoinTable        string `json:"join_table"`
-	Invalid          string `json:"invalid"` // why Rails rejects it, if it does
+	Macro      string `json:"macro"`
+	Name       string `json:"name"`
+	ForeignKey string `json:"foreign_key"`
+	JoinTable  string `json:"join_table"`
+	Invalid    string `json:"invalid"` // why Rails rejects it, if it does
 }
 
 // bootTimeout bounds how long the app may take to boot and report, and

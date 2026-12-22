@@ -218,13 +218,14 @@ error_handling:
   initialised by `errors.New` or `fmt.Errorf` to be exported, so callers
   can compare against it.
 
-### HTTP routes
+### External channels and commands
 
-Not checked for Go yet: the loader rejects routes in a Go spore rather than
-let verify pass over them. Describe each route under its feature in
-`spore.md`.
-
-### CLI commands
+How the outside world reaches the app — its entry points — and how the app
+reaches out. Common types: `cli`, `http`, `websocket`, `grpc`, `file`,
+`stdin_stdout`, `message_queue`. Each channel has a `name`, a `type` and a
+one-line `description`. A cli channel lists its `commands`, each naming,
+with `feature:`, the feature it serves in `spore.md`. HTTP routes are not
+part of `spore.yaml` yet: describe each under its feature in `spore.md`.
 
 ```yaml
 external_channels:

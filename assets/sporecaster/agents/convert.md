@@ -58,6 +58,9 @@ have written — only, at most, for the questions waiting on the user.
 - **Features** — one heading per capability a user can reach, in place of
   the template's first feature, each with a sentence of description.
   Acceptance criteria come at the end.
+- **Dependencies** — every library the package manager lists as a direct
+  dependency, with why it is there where the code makes that plain; a
+  reason you cannot tell is a question for the user.
 - **Decisions** — leave the section empty rather than inventing reasons.
 - The app's one-line `description` in `spore.yaml`.
 
@@ -66,17 +69,17 @@ questions.
 
 ### Zoom 1 — skeleton
 
-Zoom 1 lists every part in the code that `spore.yaml` does not declare
-yet. That list is your work. For each part, add what `reference.md` lists
-for zoom 1, and give it a sentence under *Components* in `spore.md`,
-naming it in backticks.
+Zoom 1 lists every part in the code that the spore does not name yet.
+That list is your work. For each part, add what `reference.md` lists for
+zoom 1, and give it a sentence under *Components* in `spore.md`, naming it
+in backticks.
 
 Run verify after each batch, until zoom 1 passes.
 
 ### Zoom 2 — connections
 
 Add what `reference.md` lists for zoom 2: the connections between parts,
-and every entry point a user can reach, each with the `feature:` it
+and every entry point a user can reach, each linked to the feature it
 serves. An entry point that serves no feature yet points to one `spore.md`
 does not have — draft it, and add it to the questions for the user.
 
@@ -85,7 +88,8 @@ Run verify until zoom 2 passes.
 ### Zoom 3 — contracts
 
 One part at a time, add its contract as `reference.md` lists it for zoom
-3. Only what other code depends on belongs: leave internals out. Run
+3 — in a language whose own files are the contract, there is nothing to
+add. Only what other code depends on belongs: leave internals out. Run
 verify after each part, until zoom 3 passes.
 
 ## When you're done

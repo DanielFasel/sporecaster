@@ -58,11 +58,13 @@ It knows nothing about any language. Its implementations:
   through the `go` command and with type information, so it checks what
   `go build` sees: build tags count, calls are resolved by type, and
   channels are matched by their element type.
-- `verify/rails` checks a Rails app. It reads `Gemfile.lock` and
-  `db/schema.rb` as files, and boots the app through `bin/rails runner` in
-  the test environment to ask Rails what it draws and defines; it compares
-  the gems, the models with their relations and fields, and the routes
-  with `spore.yaml`, all both ways.
+- `verify/rails` checks a Rails app. It boots the app through
+  `bin/rails runner` in the test environment to ask Rails what it draws
+  and defines, reads `db/schema.rb` as a file, and links what the app
+  records about itself to `spore.md`, through `verify/intent`: the models
+  to *Components*, the routes to the features that serve them. It also
+  checks what Rails leaves until a request fails: tables without a model,
+  invalid associations, routes to missing actions.
 
 `visualizer` and `visualizer/server` serve a local web page that draws
 the packages, their imports, exports and flows, coloured by the latest
@@ -111,13 +113,11 @@ the issues under each failure.
   `architecture` — the problem names its line and says where the fact
   lives now, from the old values, and the error says that `init --update`
   installs the reference for the current format.
-- Given a section the spore's language does not check — routes in a Go
-  spore; packages, goroutines, cli channels or flows in a Rails one —
-  or a Rails route handler that is neither `controller#action` nor a Rack
-  app's constant, or a `model` on an attachment or rich-text relation, the
-  spore does not load, and the problem says where the fact goes instead.
-- Given a route (method and path) declared twice, or a model's field, the
-  spore does not load.
+- Given a section the spore's language does not check — in a Rails spore,
+  anything but `app`, `description` and `language` — the spore does not
+  load, and the problem says where the fact goes instead; `models`,
+  `dependencies` and `routes`, which an earlier format had, say that the
+  app's own files are their record.
 - Given a Go `main` package not declared with `kind: entry`, or an entry
   package that is not `package main`, verify fails at zoom 1; only an
   entry package counts as `main` for `terminates_at`.
@@ -127,7 +127,7 @@ the issues under each failure.
 - Given no `spore.md` in the directory verify checks, zoom 0 fails with one
   issue saying so, and verify exits 1.
 - Zoom 0 fails when `spore.md` lacks a required section, a package is not
-  named under *Components*, or a command, route or flow names no declared
+  named under *Components*, or a command or flow names no declared
   feature.
 - Given a Go package in the module that `spore.yaml` does not declare,
   verify fails at zoom 1 naming its directory, and at zoom 2 naming every
@@ -142,32 +142,27 @@ the issues under each failure.
   package, `terminates_at: main` means that no package may end it.
 - Given `language: rails`, zoom 1 boots the app through `bin/rails runner`
   in the test environment, with the bundle frozen, and fails with the
-  app's own error, its backtrace left out, when it does not boot. Reading
-  the app opens no database connection, an association Rails cannot
-  resolve is reported on that relation without stopping the boot, a
-  process the app leaves running does not hold verify past the boot, and a
-  `Gemfile.lock` the boot rewrites is put back and fails it.
-- Given `language: rails`, zoom 1 fails for a model the app defines but
-  `spore.yaml` does not declare, a declared model the app does not define,
-  and a table in `db/schema.rb` that no declared model, join table or gem
-  model has; zoom 0 fails for a model not named under Components.
+  app's own error, its backtrace left out, when it does not boot — saying
+  to run `bundle install` when the bundle is missing, and that nothing
+  else was checked. Reading the app opens no database connection, an
+  association Rails cannot resolve is reported without stopping the boot,
+  a process the app leaves running does not hold verify past the boot, and
+  a `Gemfile.lock` the boot rewrites is put back and fails it.
+- Given `language: rails`, zoom 1 fails for a model the app defines that
+  is not named under *Components* in `spore.md`, and for a table in
+  `db/schema.rb` that no model, join table or gem model has.
 - Given `language: rails`, zoom 2 fails for a route the app's own files
-  draw that `spore.yaml` does not declare, a declared route the app does
-  not draw, and a route whose controller lacks its action; a route that
-  answers every method is `ANY`; a redirect or a route to a block or lambda
-  fails with a direction; routes a gem draws are counted per gem, not
-  compared.
-- Given `language: rails`, zoom 2 fails for a relation the code has but
-  `spore.yaml` does not declare or the reverse, a different kind, target
-  or `through`, a relation Rails finds invalid, and a `belongs_to` whose
-  foreign key is not a column of the table.
+  draw that no feature's `**Serves.**` line names, or that two features
+  name; for an entry there that names no route the app draws, or is not
+  `controller#action`, a Rack app's constant or `METHOD /path`; and for a
+  route whose controller lacks its action. Serving a PATCH serves its PUT
+  twin; routes a gem draws are counted per gem and need not be served.
+- Given `language: rails`, zoom 2 fails for an association Rails cannot
+  resolve, and a `belongs_to` whose foreign key is not a column of its
+  table.
 - Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
-  under DEPENDENCIES with the declared `dependencies`, both ways, without
-  booting the app.
-- Given `language: rails`, zoom 3 fails for a field a model declares that
-  its table lacks, a column it does not declare, a different type, and a
-  declared column Rails implies (`id`, the timestamps, a `belongs_to`'s
-  foreign key).
+  under DEPENDENCIES with the gems named under *Dependencies* in
+  `spore.md`, both ways, without booting the app.
 
 ### inspect-project: Explore the spore visually
 
@@ -270,6 +265,13 @@ spore:
 - The reference shows every field `spore.yaml` can hold, and every example
   in it is a valid spore.
 
+## Dependencies
+
+- `gopkg.in/yaml.v3` — reads `spore.yaml`, with line numbers and strict
+  field checking.
+- `golang.org/x/tools` — loads the checked module with type information
+  (`go/packages`), so the Go checks see what `go build` sees.
+
 ## Decisions
 
 - **Spore and code agree at all times; the spore is checked first.** Work
@@ -292,7 +294,25 @@ spore:
   or system test that already checks it. The loader rejects the section.
   Rejected: trigger-and-outcome flows, unchecked prose in YAML; and
   checking a flow's trigger against the routes, which links two things
-  the routes' `feature:` already links.
+  each feature's Serves line already links.
+- **A Rails app's own records are its shape.** `config/routes.rb`, the
+  model files and `db/schema.rb` already record the routes, associations
+  and columns, so the spore does not copy them: verify reads them from the
+  booted app and links them to `spore.md` — every model named under
+  *Components*, every route on a feature's `**Serves.**` line. A Rails
+  `spore.yaml` names the app and nothing more. Rejected: declaring gems,
+  models with their fields and relations, and routes in `spore.yaml`,
+  checked both ways — a second record of everything, whose only new facts
+  were the route→feature links, and which grew "leave it out" rules
+  (implied columns, implied models, PUT twins) only to manage the copy.
+- **Dependencies are intent, listed in `spore.md`.** Every library the app
+  depends on directly is named under *Dependencies*, with why it is there,
+  and a Rails app's list is checked against its `Gemfile`, both ways. A
+  dedicated section, not a mention anywhere, so the check can run both
+  ways and a name in passing prose cannot count; it splits by area with
+  the rest of `spore.md`. Rejected: a `dependencies` list in `spore.yaml`,
+  a copy of the `Gemfile` with no reasons; leaving gems to review of the
+  `Gemfile` diff, which lets one arrive by accident.
 - **Agents say *part*.** The agent files and the shared reference are
   written once for every language; a part is a package in Go and a model
   in Rails, and the language's reference part lists what to fill in at
@@ -350,8 +370,8 @@ spore:
   run report every problem instead of stopping at the first.
 - **The loader knows each language's dialect.** A section of `spore.yaml`
   that the language's checker does not check is rejected at load, with
-  directions to where that fact goes instead — so Go spores declare no
-  routes until Go checks them, and Rails spores no packages. Rejected:
+  directions to where that fact goes instead — so Rails spores declare no
+  packages. Rejected:
   accepting every section for every language, which let verify pass over
   facts nothing compared with the code.
 - **A malformed spore is an error, not a failed check.** Unknown fields

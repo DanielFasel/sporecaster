@@ -2,27 +2,40 @@ package rails
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
+	"github.com/DanielFasel/sporecaster/internal/verify/intent"
 )
 
-// drawnRoute is a route the app draws, as spore.yaml would write it.
-type drawnRoute struct {
-	method, path, handler, source string
-	available                     bool // the controller has the action
-}
+// An entry on a feature's **Serves.** line names routes in one of three
+// ways: by the action they reach, as `bin/rails routes` prints it; by the
+// Rack app they reach; or by method and path, for a route with neither —
+// a redirect, or a block.
+var (
+	actionEntry = regexp.MustCompile(`^[a-z0-9_]+(/[a-z0-9_]+)*#[a-z0-9_]+$`)
+	rackEntry   = regexp.MustCompile(`^[A-Z][A-Za-z0-9_]*(::[A-Z][A-Za-z0-9_]*)*$`)
+	pathEntry   = regexp.MustCompile(`^([A-Z]+(?:\|[A-Z]+)*) (/\S*)$`)
+)
 
-func (d drawnRoute) key() string { return d.method + " " + d.path + " " + d.handler }
+// checkRoutes: every route the app's own files draw is served by exactly
+// one feature, and every entry on a Serves line names a route the app
+// draws; each controller has its action; routes gems draw are counted.
+func checkRoutes(doc *intent.Document, docErr error, a *app) []spore.Result {
+	served := spore.Result{Zoom: 2, Label: "routes — each of the app's own is served by one feature", OK: true}
+	if docErr != nil {
+		served.Issues = []string{"reading spore.md: " + docErr.Error()}
+	} else {
+		served.Issues = servesIssues(doc.Features, a.Routes)
+	}
+	served.OK = len(served.Issues) == 0
 
-// checkRoutes: the routes the app's own files draw are exactly the routes
-// spore.yaml declares, both ways, on method, path and handler, and each
-// controller has its action. Routes a gem draws are counted, not compared.
-func checkRoutes(s *spore.Spore, a *app) []spore.Result {
-	r := spore.Result{Zoom: 2, Label: "routes — the app's own, both ways", OK: true}
-	r.Issues = compareRoutes(declaredRoutes(s), a.Routes)
-	r.OK = len(r.Issues) == 0
+	actions := spore.Result{Zoom: 2, Label: "routes — each controller has its action", OK: true}
+	actions.Issues = missingActions(a.Routes)
+	actions.OK = len(actions.Issues) == 0
 
 	gems := map[string]int{}
 	for _, rt := range a.Routes {
@@ -44,79 +57,122 @@ func checkRoutes(s *spore.Spore, a *app) []spore.Result {
 		counted = strings.Join(parts, ", ")
 	}
 	byGems := spore.Result{Zoom: 2, Label: "routes drawn by gems, counted and not compared: " + counted, OK: true}
-	return []spore.Result{r, byGems}
+	return []spore.Result{served, actions, byGems}
 }
 
-func declaredRoutes(s *spore.Spore) []spore.Route {
-	var routes []spore.Route
-	for _, ch := range s.ExternalChannels {
-		routes = append(routes, ch.Routes...)
+// verbs returns the methods a route answers; a route that answers every
+// method — via: :all, and a mount that names no verbs — answers ANY.
+func (rt route) verbs() []string {
+	if rt.Verb == "" {
+		return []string{"ANY"}
 	}
-	return routes
+	return strings.Split(rt.Verb, "|")
 }
 
-// compareRoutes returns every difference between the declared routes and
-// the routes the app draws.
-func compareRoutes(declared []spore.Route, drawn []route) []string {
+// handler is what a route reaches, as a message names it.
+func (rt route) handler() string {
+	switch {
+	case rt.Redirect:
+		return "a redirect"
+	case rt.Inline:
+		return "a block"
+	case rt.RackApp != "":
+		return rt.RackApp
+	}
+	return rt.Controller + "#" + rt.Action
+}
+
+func (rt route) String() string {
+	s := strings.Join(rt.verbs(), "|") + " " + rt.Path + " → " + rt.handler()
+	if rt.Source != "" {
+		s += " (" + rt.Source + ")"
+	}
+	return s
+}
+
+// matches reports whether a Serves entry names rt.
+func matches(entry string, rt route) bool {
+	switch {
+	case actionEntry.MatchString(entry):
+		return !rt.Redirect && !rt.Inline && rt.RackApp == "" && rt.Controller+"#"+rt.Action == entry
+	case pathEntry.MatchString(entry):
+		m := pathEntry.FindStringSubmatch(entry)
+		if m[2] != rt.Path {
+			return false
+		}
+		for _, v := range strings.Split(m[1], "|") {
+			if slices.Contains(rt.verbs(), v) {
+				return true
+			}
+		}
+		return false
+	default:
+		return rt.RackApp == entry
+	}
+}
+
+// servesIssues returns every route the app draws that no feature, or more
+// than one, serves, and every Serves entry that names no route.
+func servesIssues(features []intent.Feature, drawn []route) []string {
 	var issues []string
-	actual := map[string]drawnRoute{}
-	implied := map[string]bool{} // PUT twins of a PATCH
-	var puts []drawnRoute
-	for _, rt := range drawn {
-		if !rt.App {
-			continue
-		}
-		methods := strings.Split(rt.Verb, "|")
-		if rt.Verb == "" {
-			methods = []string{"ANY"} // via: :all, and every mount unless it names its verbs
-		}
-		handler, available := rt.Controller+"#"+rt.Action, rt.Available
-		switch {
-		case rt.Redirect:
-			issues = append(issues, fmt.Sprintf("%s %s (%s): a redirect, which spore.yaml cannot declare yet — describe it in spore.md and draw it with a controller, or remove it", strings.Join(methods, "|"), rt.Path, rt.Source))
-			continue
-		case rt.Inline:
-			issues = append(issues, fmt.Sprintf("%s %s (%s): a block or lambda, which spore.yaml cannot declare — route it to a controller action or a named Rack app", strings.Join(methods, "|"), rt.Path, rt.Source))
-			continue
-		case rt.RackApp != "":
-			handler, available = rt.RackApp, true
-		}
-		for _, verb := range methods {
-			d := drawnRoute{method: verb, path: rt.Path, handler: handler, source: rt.Source, available: available}
-			if verb == "PUT" {
-				puts = append(puts, d)
+	by := make([][]string, len(drawn)) // the features serving each route
+	for _, f := range features {
+		for _, entry := range f.Serves {
+			if !actionEntry.MatchString(entry) && !pathEntry.MatchString(entry) &&
+				(!rackEntry.MatchString(entry) || strings.HasSuffix(entry, "Controller")) {
+				issues = append(issues, fmt.Sprintf("%s serves `%s`: write controller#action, a Rack app's constant, or METHOD /path", f.ID, entry))
 				continue
 			}
-			actual[d.key()] = d
+			found := false
+			for i, rt := range drawn {
+				if matches(entry, rt) {
+					found = true
+					if !slices.Contains(by[i], f.ID) {
+						by[i] = append(by[i], f.ID)
+					}
+				}
+			}
+			if !found {
+				issues = append(issues, fmt.Sprintf("%s serves `%s`, which the app does not draw", f.ID, entry))
+			}
 		}
 	}
-	for _, d := range puts {
-		patch := d
-		patch.method = "PATCH"
-		if _, ok := actual[patch.key()]; ok {
-			implied[d.key()] = true
+	// resources draws a PUT beside every PATCH, with the same path and
+	// action: serving the PATCH serves its PUT.
+	for i, rt := range drawn {
+		if len(by[i]) > 0 || rt.Verb != "PUT" {
 			continue
 		}
-		actual[d.key()] = d
-	}
-
-	seen := map[string]bool{}
-	for _, rt := range declared {
-		key := rt.Method + " " + rt.Path + " " + rt.Handler
-		seen[key] = true
-		d, ok := actual[key]
-		switch {
-		case implied[key]:
-			issues = append(issues, fmt.Sprintf("%s %s → %s: implied by its PATCH, which resources draws beside it; leave it out", rt.Method, rt.Path, rt.Handler))
-		case !ok:
-			issues = append(issues, fmt.Sprintf("%s %s → %s: declared, but the app does not draw it", rt.Method, rt.Path, rt.Handler))
-		case !d.available:
-			issues = append(issues, fmt.Sprintf("%s %s → %s: the controller has no such action", rt.Method, rt.Path, rt.Handler))
+		for j, twin := range drawn {
+			if twin.Verb == "PATCH" && twin.Path == rt.Path && twin.handler() == rt.handler() {
+				by[i] = by[j]
+			}
 		}
 	}
-	for key, d := range actual {
-		if !seen[key] {
-			issues = append(issues, fmt.Sprintf("%s %s → %s (%s): drawn, but not declared", d.method, d.path, d.handler, d.source))
+	for i, rt := range drawn {
+		switch {
+		case !rt.App:
+		case len(by[i]) == 0:
+			name := "`" + rt.handler() + "`"
+			if rt.Redirect || rt.Inline {
+				name = "`" + strings.Join(rt.verbs(), "|") + " " + rt.Path + "`"
+			}
+			issues = append(issues, fmt.Sprintf("%s: no feature serves it — add %s to a feature's **Serves.** line in spore.md", rt, name))
+		case len(by[i]) > 1:
+			issues = append(issues, fmt.Sprintf("%s: served by %s — one feature serves each route", rt, strings.Join(by[i], " and ")))
+		}
+	}
+	sort.Strings(issues)
+	return issues
+}
+
+// missingActions returns each route of the app's own whose controller does
+// not have its action: Rails draws it, and fails only when it is requested.
+func missingActions(drawn []route) []string {
+	var issues []string
+	for _, rt := range drawn {
+		if rt.App && rt.Controller != "" && !rt.Available {
+			issues = append(issues, fmt.Sprintf("%s: the controller has no such action", rt))
 		}
 	}
 	sort.Strings(issues)

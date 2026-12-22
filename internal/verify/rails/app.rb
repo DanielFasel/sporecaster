@@ -72,45 +72,30 @@ routes = Rails.application.routes.routes.filter_map do |r|
 end
 
 # Models: every concrete Active Record class, with where it is defined and
-# its associations as the code declares them. The join models Rails makes
+# each association Rails can or cannot resolve. The join models Rails makes
 # for has_and_belongs_to_many are its own, not the app's.
 Rails.application.eager_load!
-rich_text = %w[ActionText::RichText ActionText::EncryptedRichText]
 models = ActiveRecord::Base.descendants.reject(&:abstract_class?).filter_map do |m|
   next unless m.name
   next if m.respond_to?(:left_reflection) && m.name.start_with?("HABTM_")
   file, = Object.const_source_location(m.name)
-  attachments = m.respond_to?(:reflect_on_all_attachments) ? m.reflect_on_all_attachments : []
-  generated = attachments.flat_map { |a| ["#{a.name}_attachment", "#{a.name}_attachments", "#{a.name}_blob", "#{a.name}_blobs"] }
-  associations = m.reflect_on_all_associations.filter_map do |a|
-    name = a.name.to_s
-    next if generated.include?(name)
-    if rich_text.include?(a.options[:class_name].to_s) && name.start_with?("rich_text_")
-      next { macro: "has_rich_text", name: name.delete_prefix("rich_text_"), class_name: nil }
-    end
-    implied = a.collection? ? name.singularize.camelize : name.camelize
+  associations = m.reflect_on_all_associations.map do |a|
     # An association Rails cannot resolve fails here, and is reported as
     # invalid rather than ending the script: Rails resolves it only when used.
     begin
       a.check_validity!
-      {
-        macro: a.macro.to_s, name: name, class_name: (a.polymorphic? ? nil : a.class_name), implied_class_name: implied,
-        through: a.options[:through]&.to_s, polymorphic: a.polymorphic? || false, as: a.options[:as]&.to_s,
-        foreign_key: a.foreign_key.to_s, join_table: (a.macro == :has_and_belongs_to_many ? a.join_table.to_s : nil),
-      }
+      { macro: a.macro.to_s, name: a.name.to_s, foreign_key: a.foreign_key.to_s,
+        join_table: (a.macro == :has_and_belongs_to_many ? a.join_table.to_s : nil) }
     rescue StandardError => e
-      { macro: a.macro.to_s, name: name, class_name: a.options[:class_name]&.to_s, implied_class_name: implied,
-        through: a.options[:through]&.to_s, polymorphic: a.options[:polymorphic] || false, as: a.options[:as]&.to_s,
-        invalid: e.message }
+      { macro: a.macro.to_s, name: a.name.to_s, invalid: e.message }
     end
   end
-  associations += attachments.map { |a| { macro: a.macro.to_s, name: a.name.to_s, class_name: nil } }
   { name: m.name, table: m.table_name }.merge(where.call(file)).merge(associations: associations)
 end.sort_by { |m| m[:name] }
 
 configs = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
 
 File.write(ENV.fetch("SPORECASTER_OUT"), JSON.generate({
-  rails: Rails.version, databases: configs.map(&:name), adapter: configs.first&.adapter,
+  rails: Rails.version, databases: configs.map(&:name),
   routes: routes, models: models,
 }))

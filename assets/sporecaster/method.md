@@ -88,9 +88,11 @@ three kinds:
   usually land here.
 - **Intent-heavy, thin shape** — convention-driven frameworks such as
   Rails, where the import graph says little because everything can reach
-  everything. `spore.yaml` keeps what is still checkable — routes, models
-  and associations, service objects with public contracts — and `spore.md`
-  carries the behaviour.
+  everything, and the framework already records the shape that matters in
+  files of its own: routes, models, the schema. Copying those into
+  `spore.yaml` would make a second record to keep in step; verify reads
+  the framework's record instead and links it to `spore.md`, which carries
+  the behaviour.
 - **Intent only** — user interface pages, product rules, workflows the
   framework dictates. A `spore.yaml` entry would restate the framework or
   turn into pseudocode.
@@ -98,6 +100,14 @@ three kinds:
 When in doubt, start in `spore.md`, and promote a fact to `spore.yaml` once
 its shape has settled and a check for it would catch a real mistake.
 Promoted too early, a moving shape turns every change into churn.
+
+**A record the framework keeps is not copied.** When the framework writes
+a fact down in a file of its own — a route table, a schema — that file is
+the fact's one home, and verify links it to `spore.md` instead of
+comparing it with a copy. A copy is a second record that only verify keeps
+honest, and every change then means editing both. What the framework does
+not record — which feature a route serves, what a model is for — is what
+the spore adds.
 
 ## Three layers of verification
 
@@ -126,6 +136,11 @@ Decisions get a section of their own because code records *what* was chosen
 and never *why*, and the why disappears fastest when agents make the
 changes. Without it, the next person or agent cannot tell a deliberate
 constraint from an accident.
+
+Dependencies get a section of their own because each library is a choice
+someone made, and one added without a reason is an accident waiting to be
+built on. Listing them with their reasons makes adding one a visible
+change to the intent, not a line in a lock file.
 
 The template leaves placeholders verify can see, so a spore nobody has
 written yet never passes for one that someone has.

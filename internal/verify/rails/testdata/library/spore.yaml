@@ -1,67 +1,7 @@
 # The spore for the Rails checker tests' fixture: a small library app whose
-# code matches this file. Each test copies the app, breaks one thing, and
-# expects verify to report it.
+# code matches spore.md. Each test copies the app, breaks one thing, and
+# expects verify to report it. Rails records the models, routes and gems
+# itself, so this file holds only what names the app.
 app: library
 description: Lends a small library's books to its members, and publishes its catalogue as JSON.
 language: rails
-
-dependencies:
-  - debug
-  - pagy                     # added to the defaults: catalogue pagination
-  - propshaft
-  - puma
-  - rails
-  - sqlite3
-  - tzinfo-data
-
-# Every Active Record model the app defines. Never written: id, created_at,
-# updated_at, each belongs_to's foreign key, and a relation's model when its
-# name implies it. Fields and relations are complete: an empty list means none.
-models:
-  - name: Author
-    fields:
-      - { name: name, type: string }
-    relations:
-      - { name: books, kind: has_many }
-  - name: Book
-    fields:
-      - { name: title, type: string }
-    relations:
-      - { name: author, kind: belongs_to }
-      - { name: loans,  kind: has_many }
-  - name: Member
-    fields:
-      - { name: name,  type: string }
-      - { name: email, type: string }
-    relations:
-      - { name: loans, kind: has_many }
-  - name: Loan
-    fields:
-      - { name: due_on,      type: date }
-      - { name: returned_at, type: datetime }
-    relations:
-      - { name: book,   kind: belongs_to }
-      - { name: member, kind: belongs_to }
-
-external_channels:
-  - name: web
-    type: http
-    description: What members and librarians use.
-    routes:
-      - { method: GET,  path: /,                     handler: books#index,   feature: browse-catalogue }
-      - { method: GET,  path: /books,                handler: books#index,   feature: browse-catalogue }
-      - { method: GET,  path: /books/:id,            handler: books#show,    feature: browse-catalogue }
-      - { method: POST, path: /books,                handler: books#create,  feature: manage-catalogue }
-      - { method: GET,  path: /authors,              handler: authors#index, feature: browse-catalogue }
-      - { method: GET,  path: /authors/:id,          handler: authors#show,  feature: browse-catalogue }
-      - { method: POST, path: /books/:book_id/loans, handler: loans#create,  feature: lend-book }
-  - name: api
-    type: http
-    description: Read-only JSON for the library's other systems.
-    routes:
-      - { method: GET, path: /api/books, handler: api/books#index, feature: catalogue-api }
-  - name: health
-    type: http
-    description: What the load balancer polls.
-    routes:
-      - { method: GET, path: /health, handler: health#show, feature: health-check }

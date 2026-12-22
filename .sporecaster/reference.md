@@ -13,18 +13,23 @@ calculator whose first loop is typing `calc eval "1 + 1"` and seeing `2`.
 ## spore.md
 
 Written for a human reviewer first; it should read top to bottom in one
-sitting. Four sections, in this order:
+sitting. Five sections, in this order:
 
 1. **`## Intent`** — what the app is for, who uses it, and what it
    deliberately does not do: its **Non-goals**.
 2. **`## Components`** — the main parts and how they fit, as prose. Name
-   every part `spore.yaml` declares in `backticks`. Describe the parts
+   every part in `backticks`. Describe the parts
    `spore.yaml` does not cover too, and say which those are.
 3. **`## Features`** — one heading per feature, `### <id>: <Title>`. Under
    it: a short description, the **Flow** — the trigger, then what the user
    sees — and **Acceptance criteria** written from the outside: given,
    when, then.
-4. **`## Decisions`** — one entry per real choice: what was decided, why,
+4. **`## Dependencies`** — every library the app depends on directly, its
+   name in `backticks`, with why it is there; libraries that share a
+   reason share a line. Backticks in this section are for library names
+   only. Where the language's part says so, verify checks the list against
+   the package manager's, both ways.
+5. **`## Decisions`** — one entry per real choice: what was decided, why,
    and what was rejected.
 
 A heading may say more than its first word: `## Features and flows` is the
@@ -61,13 +66,15 @@ template left to fill in. Verify fails while one is left outside code.
   unique, and there is at least one feature;
 - every part `spore.yaml` declares is named in backticks under
   Components;
-- every command, route and flow in `spore.yaml` names, with `feature:`, a
+- every command and flow in `spore.yaml` names, with `feature:`, a
   feature declared here;
 - no placeholder is left, here or in the app's `description`.
 
 The reverse is not required: a component or a feature may exist only here,
 which is how the parts `spore.yaml` does not cover are recorded. Text inside
-HTML comments and fenced code blocks is ignored.
+HTML comments and fenced code blocks is ignored. A language whose framework
+records its own shape links that record to this file at deeper levels
+instead — its part below says how.
 
 ---
 
@@ -91,22 +98,12 @@ language: golang      # selects the checker, and this reference's language part
 `app` and `language` are required. `description` is one line; why the app
 exists belongs in `spore.md`.
 
-### External channels
-
-How the outside world reaches the app — its entry points — and how the app
-reaches out. Common types: `cli`, `http`, `websocket`, `grpc`, `file`,
-`stdin_stdout`, `message_queue`. Each channel has a `name`, a `type`, a
-one-line `description`, and its entry points: `commands` for a cli
-channel, `routes` for an http one. Every entry point names, with
-`feature:`, the feature it serves in `spore.md`. Which entry points a
-language checks, and how their handlers are written, is in its part.
-
 ### What spore.yaml does not capture
 
 - **Function bodies, unexported helpers, local names** — the code's job.
 - **Exact error messages** — the wording belongs in the code.
-- **Third-party dependencies** — except where a language's part says
-  otherwise, as Rails's does for the gems the `Gemfile` names.
+- **Third-party dependencies** — `go.mod` or the `Gemfile` is their
+  record, and why each is there goes under *Dependencies* in `spore.md`.
 - **Tests** — linking features to tests is a planned check.
 - **Intent and behaviour** — why a part exists, what a feature does for
   its user, edge cases and decisions belong in `spore.md`.
@@ -330,13 +327,14 @@ error_handling:
   initialised by `errors.New` or `fmt.Errorf` to be exported, so callers
   can compare against it.
 
-### HTTP routes
+### External channels and commands
 
-Not checked for Go yet: the loader rejects routes in a Go spore rather than
-let verify pass over them. Describe each route under its feature in
-`spore.md`.
-
-### CLI commands
+How the outside world reaches the app — its entry points — and how the app
+reaches out. Common types: `cli`, `http`, `websocket`, `grpc`, `file`,
+`stdin_stdout`, `message_queue`. Each channel has a `name`, a `type` and a
+one-line `description`. A cli channel lists its `commands`, each naming,
+with `feature:`, the feature it serves in `spore.md`. HTTP routes are not
+part of `spore.yaml` yet: describe each under its feature in `spore.md`.
 
 ```yaml
 external_channels:

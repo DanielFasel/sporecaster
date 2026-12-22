@@ -116,47 +116,38 @@ func TestUnknownFieldsAndUnresolvedNamesTogether(t *testing.T) {
 
 // Each language's checker checks some sections; a section it does not check
 // is rejected, with directions, so verify never passes over a declared fact.
-func TestGoRoutesAreRejected(t *testing.T) {
-	spore := valid + `external_channels:
+func TestGoHasNoRailsSections(t *testing.T) {
+	spore := strings.Replace(valid, "language: golang\n", "language: golang\nmodels: [{name: Book}]\n", 1) + `external_channels:
   - name: api
     type: http
     routes:
       - { method: GET, path: /eval, handler: web }
 `
-	wantError(t, load(t, spore), "line 28: external_channels[api].routes: routes are not checked for Go yet")
+	wantError(t, load(t, spore), "line 3: field models not found", "field routes not found")
 }
 
-func TestGoModelsAreRejected(t *testing.T) {
-	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\nmodels: [{name: Book}]\n", 1))
-	wantError(t, err, "line 3: models: not checked for Go yet")
-}
-
-func TestModelRules(t *testing.T) {
+// A Rails app records its models, routes and gems itself, so the sections
+// an earlier format copied them into are removed, with directions.
+func TestRailsSectionsMovedOut(t *testing.T) {
 	err := load(t, `app: library
 language: rails
+dependencies: [rails, pagy]
 models:
   - name: Book
-    relations:
-      - { name: loans, kind: has_many }
-      - { name: loans, kind: has_many }
-      - { name: members, kind: has_many, through: borrowings }
-  - name: Book
+    fields:
+      - { name: title, type: string }
+external_channels:
+  - name: web
+    type: http
+    routes:
+      - { method: GET, path: /books, handler: books#index }
 `)
 	wantError(t, err,
-		"models[Book].relations[loans]: declared more than once",
-		`models[Book].relations[members].through: Book has no relation "borrowings"`,
-		"models[Book]: declared more than once",
+		"line 3: dependencies: moved — list each gem under ## Dependencies in spore.md",
+		"line 4: models: removed — the model classes and db/schema.rb are the record: name each model under Components",
+		"line 11: routes: removed — config/routes.rb is the record: list the actions each feature serves on its **Serves.** line",
+		"init --update",
 	)
-}
-
-func TestGoDependenciesAreRejected(t *testing.T) {
-	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\ndependencies: [yaml]\n", 1))
-	wantError(t, err, "line 3: dependencies: not checked for Go yet")
-}
-
-func TestDependencyDeclaredTwice(t *testing.T) {
-	err := load(t, "app: library\nlanguage: rails\ndependencies: [rails, pagy, rails]\n")
-	wantError(t, err, `dependencies: "rails" declared more than once`)
 }
 
 func TestRailsDialect(t *testing.T) {
@@ -166,37 +157,21 @@ go_layout: internal
 packages:
   - name: billing
 external_channels:
-  - name: web
-    type: http
-    routes:
-      - { method: GET, path: /books, handler: books#index }
-      - { method: GET, path: /books/:id, handler: BooksController }
-      - { method: ANY, path: /jobs, handler: MissionControl::Jobs::Engine }
-      - { method: POST, path: /ping, handler: PingApp }
-      - { method: GET, path: /books, handler: books#index }
   - name: tasks
     type: cli
     commands:
       - name: import
 flows:
   - name: lend
-    steps:
-      - package: books
+    trigger: x
 `
 	err := load(t, rails)
 	wantError(t, err,
 		"line 3: go_layout: a Go field",
-		"line 4: packages: not checked for Rails yet",
-		`routes[GET /books/:id].handler: "BooksController" — write it as controller#action`,
-		"external_channels[tasks]: commands are not checked for Rails yet",
-		"flows: not a Rails section",
-		"external_channels[web].routes[GET /books]: declared more than once (also under web)",
+		"line 4: packages: not a Rails section",
+		"line 6: external_channels: not a Rails section",
+		"line 11: flows: not a Rails section",
 	)
-	for _, ok := range []string{"routes[GET /books].handler", "routes[ANY /jobs]", "routes[POST /ping]"} {
-		if strings.Contains(err.Error(), ok) {
-			t.Errorf("%s is a valid Rails handler:\n%v", ok, err)
-		}
-	}
 }
 
 // feature: init-project — init --update reads only the language, so it works
@@ -327,29 +302,6 @@ func TestPackageDeclaredTwice(t *testing.T) {
 func TestPackageWithoutName(t *testing.T) {
 	err := load(t, strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - kind: internal\n", 1))
 	wantError(t, err, "packages[4]: name is required")
-}
-
-// A model's fields are declared once each, and an attachment's model is
-// Rails's own.
-func TestRailsModelRules(t *testing.T) {
-	err := load(t, `app: library
-language: rails
-models:
-  - name: Book
-    fields:
-      - { name: title, type: string }
-      - { name: title, type: string }
-    relations:
-      - { name: cover, kind: has_one_attached, model: Image }
-      - { name: blurb, kind: has_rich_text }
-`)
-	wantError(t, err,
-		"models[Book].fields[title]: declared more than once",
-		"models[Book].relations[cover].model: a has_one_attached relation's model is Rails's own",
-	)
-	if strings.Contains(err.Error(), "relations[blurb]") {
-		t.Errorf("blurb is valid:\n%v", err)
-	}
 }
 
 // The directions for an old core fit the spore's language.

@@ -1,17 +1,10 @@
-# The shape half of the spore; spore.md is the intent half, and zoom 0 checks
-# that the two link up. Every field, and what verify checks for it, is in
-# .sporecaster/reference.md; .sporecaster/agents/architect.md fills it in
-# zoom level by zoom level. Verify boots the app through bin/rails runner in
-# the test environment, so it needs the app's bundle installed.
+# The shape half of the spore; spore.md is the intent half. A Rails app
+# records its own shape — config/routes.rb, its models, db/schema.rb — so
+# this file only names the app: verify reads the rest from the app and links
+# it to spore.md, as .sporecaster/reference.md describes. Verify boots the
+# app through bin/rails runner in the test environment, so it needs the
+# app's bundle installed.
 
 app: my-app
 description: "{{One line: what my-app does.}}"
 language: rails
-
-# The gems the Gemfile names. `sporecaster verify` lists each one missing.
-dependencies: []
-
-# Every Active Record model the app defines, with its fields and relations.
-models: []
-
-external_channels: []

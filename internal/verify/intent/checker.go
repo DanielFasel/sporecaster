@@ -82,7 +82,7 @@ func (c Checker) Describe(zoom int) string {
 	if zoom != zoomLevel {
 		return ""
 	}
-	return "Checking that spore.md exists, has its required sections, names every package and model in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
+	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, and that no template placeholder is left."
 }
 
 func checkSections(name string, doc document) spore.Result {
@@ -116,7 +116,7 @@ func checkFeatureIDs(name string, doc document) spore.Result {
 	return result(name+" — feature ids are unique and well-formed", issues)
 }
 
-// checkComponents requires every package and model in the spore to be named
+// checkComponents requires every package in the spore to be named
 // in `backticks` in the components section. The reverse is not checked:
 // the document may describe components the spore does not cover, which is
 // how doc-only parts of a mixed project are recorded.
@@ -128,15 +128,10 @@ func checkComponents(name string, s *spore.Spore, doc document) spore.Result {
 			issues = append(issues, fmt.Sprintf("package %q is not named in \"## Components\"", pkg.Name))
 		}
 	}
-	for _, m := range s.Models {
-		if !spans[m.Name] {
-			issues = append(issues, fmt.Sprintf("model %q is not named in \"## Components\"", m.Name))
-		}
-	}
-	return result(name+" — every package and model in spore.yaml is described as a component", issues)
+	return result(name+" — every package in spore.yaml is described as a component", issues)
 }
 
-// checkEntryPoints requires every command and route to name a feature the
+// checkEntryPoints requires every command to name a feature the
 // document declares, so no way into the system exists without its intent
 // being written down and reviewed.
 func checkEntryPoints(name string, s *spore.Spore, doc document) spore.Result {
@@ -144,9 +139,6 @@ func checkEntryPoints(name string, s *spore.Spore, doc document) spore.Result {
 	for _, ch := range s.ExternalChannels {
 		for _, cmd := range ch.Commands {
 			issues = appendFeatureIssue(issues, doc, fmt.Sprintf("%s command %q", ch.Name, cmd.Name), cmd.Feature)
-		}
-		for _, r := range ch.Routes {
-			issues = appendFeatureIssue(issues, doc, fmt.Sprintf("%s route %s %s", ch.Name, r.Method, r.Path), r.Feature)
 		}
 	}
 	return result(name+" — every entry point belongs to a documented feature", issues)

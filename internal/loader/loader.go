@@ -127,6 +127,12 @@ func explainRetired(msg string, o old) (string, bool) {
 		} else {
 			hint = "core: moved — make it the first item under packages, with kind: entry, and drop go_package: an entry package is package main"
 		}
+	case field == "models" && typ == "spore.Spore" && o.Language == "rails":
+		hint = "models: removed — the model classes and db/schema.rb are the record: name each model under Components in spore.md, then delete this block"
+	case field == "dependencies" && typ == "spore.Spore" && o.Language == "rails":
+		hint = "dependencies: moved — list each gem under ## Dependencies in spore.md, with why it is there, then delete this block"
+	case field == "routes" && typ == "spore.ExternalChannel" && o.Language == "rails":
+		hint = "routes: removed — config/routes.rb is the record: list the actions each feature serves on its **Serves.** line in spore.md, then delete this channel"
 	case field == "go_package" && typ == "spore.Package":
 		hint = "go_package: removed — a package with kind: entry is package main; any other package's Go name is the last element of its name"
 	case field == "intent" && typ == "spore.Spore":
@@ -194,61 +200,6 @@ func validate(s *spore.Spore, o old) []string {
 		declared[c] = true
 		if gp := o.Core.GoPackage; gp == "" || gp == "main" {
 			entries = append(entries, c) // where the directions put it
-		}
-	}
-
-	gems := map[string]bool{}
-	for _, d := range s.Dependencies {
-		if gems[d] {
-			add("dependencies: %q declared more than once", d)
-		}
-		gems[d] = true
-	}
-
-	models := map[string]bool{}
-	for i, m := range s.Models {
-		label := fmt.Sprintf("models[%d]", i)
-		if m.Name != "" {
-			label = "models[" + m.Name + "]"
-		}
-		switch {
-		case m.Name == "":
-			add("%s: name is required", label)
-		case models[m.Name]:
-			add("%s: declared more than once", label)
-		}
-		models[m.Name] = true
-		fields := map[string]bool{}
-		for _, f := range m.Fields {
-			if fields[f.Name] {
-				add("%s.fields[%s]: declared more than once", label, f.Name)
-			}
-			fields[f.Name] = true
-		}
-		relations := map[string]bool{}
-		for _, r := range m.Relations {
-			if relations[r.Name] {
-				add("%s.relations[%s]: declared more than once", label, r.Name)
-			}
-			relations[r.Name] = true
-		}
-		for _, r := range m.Relations {
-			if r.Through != "" && !relations[r.Through] {
-				add("%s.relations[%s].through: %s has no relation %q", label, r.Name, m.Name, r.Through)
-			}
-		}
-	}
-
-	// A route is one method on one path, wherever it is declared.
-	routes := map[string]string{}
-	for _, ch := range s.ExternalChannels {
-		for _, r := range ch.Routes {
-			key := r.Method + " " + r.Path
-			if first, ok := routes[key]; ok {
-				add("external_channels[%s].routes[%s]: declared more than once (also under %s)", ch.Name, key, first)
-				continue
-			}
-			routes[key] = ch.Name
 		}
 	}
 

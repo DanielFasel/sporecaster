@@ -14,7 +14,7 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 
 ## Components
 
-{{How the app is put together, as prose. Name each part spore.yaml declares in backticks where you describe it, and say for each part whether spore.yaml covers it or this file alone does.}}
+{{How the app is put together, as prose. Name each part in backticks where you describe it, and say for each part whether spore.yaml covers it or this file alone does.}}
 
 - `my-app` — {{where the app starts: what it receives and where it hands off.}}
 
@@ -30,6 +30,12 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 
 **Acceptance criteria.**
 - {{Given …, when …, then ….}}
+
+## Dependencies
+
+<!-- Every library the app depends on directly, its name in backticks, with why it is there; libraries that share a reason share a line. Backticks here are for library names only. -->
+
+- {{A library, and why the app needs it.}}
 
 ## Decisions
 

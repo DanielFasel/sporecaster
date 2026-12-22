@@ -1,6 +1,8 @@
 package intent
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -28,6 +30,9 @@ type placeholder struct {
 type feature struct {
 	ID    string
 	Title string
+	// Serves lists the `code spans` on the feature's **Serves.** line: the
+	// entry points a language's checker links to it, in order.
+	Serves []string
 }
 
 var (
@@ -36,6 +41,9 @@ var (
 	codeSpan       = regexp.MustCompile("`([^`\n]+)`")
 	placeholderRE  = regexp.MustCompile(`\{\{[^{}]*\}\}`)
 )
+
+// servesMark opens the paragraph that lists what a feature serves.
+const servesMark = "**Serves.**"
 
 func parse(text string) document {
 	doc := document{sections: map[string]string{}}
@@ -51,6 +59,7 @@ func parse(text string) document {
 	}
 
 	inComment := false
+	inServes := false
 	for i, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		// HTML comments hold authoring guidance; a commented-out heading
@@ -75,6 +84,9 @@ func parse(text string) document {
 		for _, p := range placeholderRE.FindAllString(codeSpan.ReplaceAllString(line, ""), -1) {
 			doc.placeholders = append(doc.placeholders, placeholder{line: i + 1, text: p})
 		}
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			inServes = false
+		}
 		if strings.HasPrefix(trimmed, "## ") {
 			flush()
 			current = normalise(strings.TrimPrefix(trimmed, "## "))
@@ -91,6 +103,15 @@ func parse(text string) document {
 				doc.features = append(doc.features, feature{ID: m[1], Title: m[2]})
 			} else {
 				doc.badHeadings = append(doc.badHeadings, trimmed)
+			}
+		}
+		if current == "features" && len(doc.features) > 0 && strings.HasPrefix(trimmed, servesMark) {
+			inServes = true
+		}
+		if inServes {
+			f := &doc.features[len(doc.features)-1]
+			for _, m := range codeSpan.FindAllStringSubmatch(line, -1) {
+				f.Serves = append(f.Serves, strings.TrimSpace(m[1]))
 			}
 		}
 		body.WriteString(line)
@@ -126,4 +147,37 @@ func (d document) codeSpans(section string) map[string]bool {
 		spans[strings.TrimSpace(m[1])] = true
 	}
 	return spans
+}
+
+// Document is spore.md as a language's checker reads it, to link what an
+// app records about itself — its models, its routes — to the intent.
+type Document struct {
+	// Components holds every `code span` under "## Components".
+	Components map[string]bool
+	// Features lists the features in order, each with what it serves.
+	Features []Feature
+	// Dependencies holds every `code span` under "## Dependencies": the
+	// libraries the app depends on directly, each with why it is there.
+	Dependencies map[string]bool
+}
+
+// Feature is a feature heading and the entries on its **Serves.** line.
+type Feature struct {
+	ID     string
+	Serves []string
+}
+
+// Read reads the spore.md in root. A missing file is an error wrapping
+// fs.ErrNotExist; zoom 0 reports it, so a caller need not say why.
+func Read(root string) (*Document, error) {
+	data, err := os.ReadFile(filepath.Join(root, fileName))
+	if err != nil {
+		return nil, err
+	}
+	doc := parse(string(data))
+	d := &Document{Components: doc.codeSpans("components"), Dependencies: doc.codeSpans("dependencies")}
+	for _, f := range doc.features {
+		d.Features = append(d.Features, Feature{ID: f.ID, Serves: f.Serves})
+	}
+	return d, nil
 }

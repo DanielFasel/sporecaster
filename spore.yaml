@@ -173,26 +173,6 @@ packages:
           - { name: Usage,       type: string }
           - { name: Description, type: string }
           - { name: Feature,     type: string }
-      - name: Route
-        kind: struct
-        fields:
-          - { name: Method,  type: string }
-          - { name: Path,    type: string }
-          - { name: Handler, type: string }
-          - { name: Feature, type: string }
-      - name: Model
-        kind: struct
-        fields:
-          - { name: Name,      type: string }
-          - { name: Fields,    type: "[]Field" }
-          - { name: Relations, type: "[]Relation" }
-      - name: Relation
-        kind: struct
-        fields:
-          - { name: Name,    type: string }
-          - { name: Kind,    type: string }
-          - { name: Model,   type: string }
-          - { name: Through, type: string }
       - name: ExternalChannel
         kind: struct
         fields:
@@ -201,7 +181,6 @@ packages:
           - { name: Description, type: string }
           - { name: HandledBy,   type: string }
           - { name: Commands,    type: "[]Command" }
-          - { name: Routes,      type: "[]Route" }
       - name: Goroutine
         kind: struct
         fields:
@@ -236,8 +215,6 @@ packages:
           - { name: App,              type: string }
           - { name: Description,      type: string }
           - { name: Language,         type: string }
-          - { name: Dependencies,     type: "[]string" }
-          - { name: Models,           type: "[]Model" }
           - { name: GoLayout,         type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
           - { name: Packages,         type: "[]Package" }
@@ -298,7 +275,7 @@ packages:
       - name: checker.go
         role: The zoom 0 checks
       - name: document.go
-        role: Reads spore.md into sections, feature headings and code spans
+        role: Reads spore.md into sections, feature headings with their Serves lines, and code spans
     imports:
       - spore
     exports:
@@ -308,6 +285,21 @@ packages:
           - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
           - { name: Describe, signature: "(zoom int) string" }
         implements: [verify.Checker]
+      - name: Document
+        kind: struct
+        description: spore.md as a language's checker reads it
+        fields:
+          - { name: Components,   type: "map[string]bool" }
+          - { name: Features,     type: "[]Feature" }
+          - { name: Dependencies, type: "map[string]bool" }
+      - name: Feature
+        kind: struct
+        fields:
+          - { name: ID,     type: string }
+          - { name: Serves, type: "[]string" }
+      - name: Read
+        kind: func
+        signature: "(root string) (*Document, error)"
 
   - name: verify/golang
     parent: verify
@@ -343,12 +335,10 @@ packages:
   - name: verify/rails
     parent: verify
     kind: internal
-    description: Checks a Rails app against its spore — gems, models with their relations and fields, routes — by booting it and reading db/schema.rb and Gemfile.lock.
+    description: Checks a Rails app against spore.md — models under Components, routes on features' Serves lines — by booting it and reading db/schema.rb.
     files:
       - name: checker.go
-        role: Checker, Run and Describe; what is not checked yet still fails
-      - name: deps.go
-        role: The Gemfile's gems, from Gemfile.lock, against dependencies
+        role: Checker, Run and Describe
       - name: boot.go
         role: Boots the app through bin/rails runner and reads what it reports
       - name: app.rb
@@ -358,13 +348,12 @@ packages:
       - name: zoom1_models.go
         role: "Zoom 1 checks: models, tables, databases"
       - name: zoom2_routes.go
-        role: "Zoom 2 check: routes, both ways"
-      - name: zoom2_relations.go
-        role: "Zoom 2 check: each model's relations, both ways"
-      - name: zoom3_fields.go
-        role: "Zoom 3 check: each model's fields against db/schema.rb"
+        role: "Zoom 2 checks: each route served by one feature, both ways; each action defined"
+      - name: zoom2_associations.go
+        role: "Zoom 2 check: associations valid, with their foreign keys"
     imports:
       - spore
+      - verify/intent
     exports:
       - name: Checker
         kind: struct

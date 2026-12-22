@@ -49,7 +49,6 @@ func baseSpore() *spore.Spore {
 		ExternalChannels: []spore.ExternalChannel{{
 			Name:     "cli",
 			Commands: []spore.Command{{Name: "load", Feature: "load-file"}},
-			Routes:   []spore.Route{{Method: "GET", Path: "/", Feature: "load-file"}},
 		}},
 		Flows: []spore.Flow{{Name: "load", Feature: "load-file"}},
 	}
@@ -125,12 +124,6 @@ func TestBadAndDuplicateFeatureHeadings(t *testing.T) {
 	assertIssue(t, failed, `feature heading "### No id here"`)
 }
 
-func TestUndescribedModel(t *testing.T) {
-	s := baseSpore()
-	s.Models = []spore.Model{{Name: "Book"}}
-	assertIssue(t, run(t, goodDoc, s), `model "Book" is not named`)
-}
-
 func TestUndescribedPackage(t *testing.T) {
 	s := baseSpore()
 	s.Packages = append(s.Packages, spore.Package{Name: "verify/golang"})
@@ -140,10 +133,8 @@ func TestUndescribedPackage(t *testing.T) {
 func TestEntryPointsNeedDocumentedFeatures(t *testing.T) {
 	s := baseSpore()
 	s.ExternalChannels[0].Commands = append(s.ExternalChannels[0].Commands, spore.Command{Name: "orphan"})
-	s.ExternalChannels[0].Routes[0].Feature = "missing"
 	failed := run(t, goodDoc, s)
 	assertIssue(t, failed, `cli command "orphan" has no feature`)
-	assertIssue(t, failed, `cli route GET / names feature "missing"`)
 }
 
 func TestPlaceholdersLeftByTheTemplate(t *testing.T) {
@@ -183,4 +174,54 @@ func assertIssue(t *testing.T, failed map[string][]string, want string) {
 		}
 	}
 	t.Errorf("no issue containing %q; failures: %v", want, failed)
+}
+
+// feature: verify-project — a language's checker reads the components, what
+// each feature serves, and the dependencies; code and comments do not count.
+func TestReadServes(t *testing.T) {
+	root := t.TempDir()
+	doc := `# app
+
+## Intent
+
+x
+
+## Components
+
+` + "`Book` and `Loan`." + `
+
+## Features
+
+### browse: Browse
+
+**Serves.** ` + "`books#index`, `books#show`,\n`GET /old`" + `
+
+Not served: ` + "`authors#index`" + `.
+
+### lend: Lend
+
+<!-- **Serves.** ` + "`hidden#x`" + ` -->
+
+**Flow.** x
+
+## Dependencies
+
+- ` + "`rails`, `pagy`" + ` — why.
+`
+	if err := os.WriteFile(filepath.Join(root, "spore.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Read(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Components["Book"] || !d.Components["Loan"] || len(d.Components) != 2 {
+		t.Errorf("components %v", d.Components)
+	}
+	if !d.Dependencies["rails"] || !d.Dependencies["pagy"] || len(d.Dependencies) != 2 {
+		t.Errorf("dependencies %v", d.Dependencies)
+	}
+	if len(d.Features) != 2 || strings.Join(d.Features[0].Serves, ",") != "books#index,books#show,GET /old" || len(d.Features[1].Serves) != 0 {
+		t.Errorf("features %+v", d.Features)
+	}
 }

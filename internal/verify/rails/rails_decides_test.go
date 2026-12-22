@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func edit(t *testing.T, root, rel, old, new string) {
 
 // The dumper writes indexes and constraints inside a table the way it writes
 // columns, a key other than id on create_table, and some columns with their
-// SQL type; none of these is a column verify should get wrong.
+// SQL type; verify gets every column's name right.
 func TestSchemaDumperLines(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "db/schema.rb", `ActiveRecord::Schema[8.1].define(version: 2026_12_22_000000) do
@@ -63,19 +64,14 @@ end
 	if err != nil {
 		t.Fatal(err)
 	}
-	sch.keyTypes("sqlite3")
-	want := map[string][]column{
-		"isbns": {{"code", "integer"}, {"note", "string"}},
-		"skus":  {{"code", "string"}, {"status", "enum"}},
+	want := map[string][]string{
+		"isbns": {"code", "note"},
+		"skus":  {"code", "status"},
 	}
 	for table, cols := range want {
-		if got := sch.tables[table]; len(got) != len(cols) || (len(got) > 0 && (got[0] != cols[0] || got[1] != cols[1])) {
+		if got := sch.tables[table]; !slices.Equal(got, cols) {
 			t.Errorf("%s: columns %v, want %v", table, got, cols)
 		}
-	}
-	sch.tables["isbns"][0].typ = ""
-	if sch.keyTypes("postgresql"); sch.tables["isbns"][0].typ != "bigint" {
-		t.Errorf("a Postgres key's default type is bigint, got %q", sch.tables["isbns"][0].typ)
 	}
 }
 
@@ -107,16 +103,8 @@ func TestWhatRailsDecides(t *testing.T) {
 	}
 	t.Setenv("DATABASE_URL", "sqlite3:"+filepath.Join(root, "nowhere", "x.sqlite3"))
 
-	author, member := &s.Models[0], &s.Models[2]
-	author.Relations = append(author.Relations, spore.Relation{Name: "members", Kind: "has_and_belongs_to_many"})
-	member.Relations = append(member.Relations,
-		spore.Relation{Name: "authors", Kind: "has_and_belongs_to_many"},
-		spore.Relation{Name: "readers", Kind: "has_many", Through: "loans"})
-	health := &s.ExternalChannels[2]
-	health.Routes = append(health.Routes,
-		spore.Route{Method: "ANY", Path: "/anything", Handler: "health#show"},
-		spore.Route{Method: "POST", Path: "/ping", Handler: "PingApp"},
-		spore.Route{Method: "ANY", Path: "/mounted", Handler: "PingApp"})
+	// The redirect is served by its path; the lambda is left unserved.
+	edit(t, root, "spore.md", "**Serves.** `health#show`", "**Serves.** `health#show`, `PingApp`, `GET /old`")
 
 	start := time.Now()
 	results := (Checker{}).Run(s, root)
@@ -131,27 +119,19 @@ func TestWhatRailsDecides(t *testing.T) {
 		t.Fatalf("does not boot: %s", issues(r))
 	}
 	for label, r := range byLabel {
-		if strings.HasPrefix(label, "models") || strings.HasPrefix(label, "tables") || strings.HasPrefix(label, "Author") {
+		if strings.HasPrefix(label, "models") || strings.HasPrefix(label, "tables") {
 			if !r.OK {
 				t.Errorf("%s: %s", label, issues(r))
 			}
 		}
 	}
-	member2 := issues(byLabel["Member — relations"])
-	if !strings.Contains(member2, `Member.readers: Rails rejects it: Could not find the source association`) || strings.Contains(member2, "authors") {
-		t.Errorf("Member — relations: %s", member2)
+	assoc := issues(byLabel["associations — valid, each belongs_to's foreign key a column"])
+	if !strings.HasPrefix(assoc, `Member.readers: Rails rejects it: Could not find the source association`) || strings.Contains(assoc, "\n") {
+		t.Errorf("associations: %s", assoc)
 	}
-	routes := issues(byLabel["routes — the app's own, both ways"])
-	for _, want := range []string{
-		"GET /old (config/routes.rb:15): a redirect, which spore.yaml cannot declare yet",
-		"GET /lambda (config/routes.rb:16): a block or lambda",
-	} {
-		if !strings.Contains(routes, want) {
-			t.Errorf("no issue %q in:\n%s", want, routes)
-		}
-	}
-	if n := len(strings.Split(routes, "\n")); n != 2 {
-		t.Errorf("want only the redirect and the lambda, got:\n%s", routes)
+	routes := issues(byLabel["routes — each of the app's own is served by one feature"])
+	if want := "GET /lambda → a block (config/routes.rb:16): no feature serves it — add `GET /lambda` to a feature's **Serves.** line in spore.md"; routes != want {
+		t.Errorf("want only the lambda unserved, got:\n%s", routes)
 	}
 	var gems string
 	for label := range byLabel {

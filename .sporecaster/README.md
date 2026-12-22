@@ -7,9 +7,10 @@ is kept in line with.
   features with acceptance criteria, and the decisions behind them. Prose,
   reviewed by people. Where intent and behaviour are decided.
 - **`spore.yaml`** — the *shape*: the parts of the code with their
-  contracts and connections, and the entry points. Where shape is
-  decided. `sporecaster verify` checks the
-  code against it.
+  contracts and connections, and the entry points — what the language's
+  own files do not already record. Where shape is decided. `sporecaster
+  verify` checks the code against it, and links what a framework records
+  about itself, such as Rails's routes and models, to `spore.md`.
 
 The spore and the code agree at all times. When they don't, check from the
 top down — `spore.md`, then `spore.yaml`, then the code — and fix the first
@@ -23,15 +24,15 @@ fixing code to match a spore that is right is routine.
 - Read `spore.md`, `spore.yaml` and `progress.md` before changing anything.
 - Run `sporecaster verify` after every change. It must pass.
 - Adding a part or a dependency, or changing a contract, a connection or
-  an entry point, means changing `spore.yaml` in the same change.
-  `reference.md` lists what it declares in this project's language.
+  an entry point, means changing the spore in the same change.
+  `reference.md` says where each lives in this project's language.
 - Changing behaviour a user would notice means changing its feature in
   `spore.md` in the same change.
 - Each fact has one home:
 
   | Would a reviewer care if it changed silently? | Can a script check it? | Home |
   |---|---|---|
-  | yes | yes | `spore.yaml` |
+  | yes | yes | `spore.yaml` — or, where the framework records it in a file verify reads, that file, linked from `spore.md` |
   | yes | no | `spore.md`, and a test where behaviour can be tested |
   | no | — | the code |
 
@@ -70,10 +71,10 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 - **Spore** — the two files together. **Intent** lives in `spore.md`,
   **shape** in `spore.yaml`; **behaviour** is what the code does, checked
   by tests.
-- **Part** — a unit of code `spore.yaml` declares, with its contract and
-  connections: a package in Go, a model in Rails. `reference.md` says what
-  the parts are in this project's language, and what to fill in for them
-  at each zoom level.
+- **Part** — a unit of code the spore names, with its contract and
+  connections: a package in Go, declared in `spore.yaml`; a model in
+  Rails, named in `spore.md`. `reference.md` says what the parts are in
+  this project's language, and what to write for them at each zoom level.
 - **Component** — a piece of the system as `spore.md` describes it; it
   maps to one or more parts, or to none.
 - **Entry package** — in a language whose spore declares packages, a
@@ -94,9 +95,9 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   | Level | Checks | A failure means |
   |---|---|---|
   | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left | a missing `spore.md`, a part not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
-  | 1 skeleton | every declared part exists, and the code has none the spore lacks | something was moved, renamed, never created, or added without a decision |
-  | 2 connections | how the parts connect and how users reach them: imports, entry points, process exits and errors in Go; relations, routes and gems in Rails | the dependency graph has drifted, or an entry point or dependency changed without a decision |
-  | 3 contracts | the detail of each contract: exported names and signatures in Go, a model's fields in Rails | a contract changed in the code or in `spore.yaml` but not both |
+  | 1 skeleton | every part the spore names exists, and the code has none the spore leaves out | something was moved, renamed, never created, or added without a decision |
+  | 2 connections | how the parts connect and how users reach them: imports, entry points, process exits and errors in Go; which feature serves each route, and valid associations, in Rails | the dependency graph has drifted, or an entry point or dependency changed without a decision |
+  | 3 contracts | the detail of each contract: exported names and signatures in Go; nothing in Rails, whose model files and schema are the contract | a contract changed in the code or in `spore.yaml` but not both |
 
   Verify heads each level with exactly what it checks in this project's
   language.

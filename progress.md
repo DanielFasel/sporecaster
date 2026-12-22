@@ -13,22 +13,22 @@ Keep the sections, even empty ones.
 ## Done
 
 **Loading**
-- Each language has a dialect: sections its checker does not check are rejected at load, with directions (Go: routes; Rails: packages, goroutines, internal channels, error_handling, cli channels, flows)
+- Each language has a dialect: sections its checker does not check are rejected at load, with directions (Rails: everything but app, description and language)
 - spore.yaml is read strictly: unknown fields, a missing `app` or `language`, duplicate packages, unknown kinds and names that resolve to no package are all reported at once, before any check runs; a field an earlier format had (`core`, `go_package`, `intent`, `architecture`) fails with directions to the new form
 - `init --update` reads only the language, so it installs the new reference even for a spore the loader rejects
 
 **Verify**
-- Zoom 0 — intent: spore.md has its sections, names every package as a component, every command, route and flow names a documented feature, and no template placeholder is left (always; a missing spore.md fails it)
+- Zoom 0 — intent: spore.md has its sections, names every package as a component, every command and flow names a documented feature, and no template placeholder is left (always; a missing spore.md fails it)
 - The Go checker loads the module once through `go/packages`, with types: build tags count, calls are resolved by type
 - Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
 - Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the package their channel names, by default the only entry package (literal or constant cases); the process ended only in `terminates_at` — `os.Exit`, `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`, `flag.CommandLine.Parse`, `flag.ExitOnError` — under any import name (in a library, `main` means nowhere); sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
 - Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields, embedded ones too; methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
-- Rails, first slice: gems checked both ways against Gemfile.lock; the app booted through bin/rails runner; models both ways, and every schema.rb table accounted for; routes both ways, gem routes counted; relations both ways, valid, with their foreign keys; fields both ways against schema.rb; the fixture is `internal/verify/rails/testdata/library`, a small Rails 8.1 app; `init --language rails` writes a Rails spore.yaml
+- Rails: the app's own records are its shape, linked to spore.md — the app booted through bin/rails runner; every model named under Components; every schema.rb table has its model; every route served by exactly one feature's **Serves.** line, both ways, gem routes counted; every gem the Gemfile names listed under Dependencies in spore.md, both ways; every action defined; associations valid, with their foreign keys; a boot failure says what was not checked, and to run bundle install when gems are missing; the fixture is `internal/verify/rails/testdata/library`, a small Rails 8.1 app; `init --language rails` writes a Rails spore.yaml
 - Tests: `internal/verify/golang/testdata/calc` matches its spore, and each case breaks one thing and expects the matching issue; the intent checker, the loader and init have tests from their acceptance criteria
 
 **Spore model**
-- Packages of kind entry (main packages, any number), internal or shared; exports (func, struct, interface, var, const, type, with methods on any named type), error handling, external channels (commands, routes), goroutines, internal channels, flows
-- `feature:` on commands, routes and flows
+- Packages of kind entry (main packages, any number), internal or shared; exports (func, struct, interface, var, const, type, with methods on any named type), error handling, external channels (commands), goroutines, internal channels, flows
+- `feature:` on commands and flows; a `**Serves.**` line on a feature in spore.md for a framework's routes
 
 **Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
@@ -49,9 +49,9 @@ Keep the sections, even empty ones.
 
 - Feature → test link: verify that every feature id is referenced by at least one test
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
-- HTTP and web: verify that declared routes have handlers wired to the declared handler package; a route table and the features from spore.md in the visualiser
-- Splitting a large spore into areas (agreed, after the first Rails slice): `spore/<area>.md` and `.yaml` beside the root pair; the root keeps the app's Intent, an `## Areas` map with one line per area, shared packages and channels, and app-wide Decisions; each area file has its own Intent (purpose, boundaries, non-goals), Components, Features and Decisions; verify reads every file in `spore/`, and fails on an orphan, a duplicate, or a feature whose entry points live in another pair; features that span areas stay in the root. First fix `verify <path>`, which still reads from the current directory
-- Rails, next: jobs with their queues and schedules, mailers, the controllers' authentication guards; polymorphic relations; db/structure.sql and several databases; views stay in spore.md
+- HTTP and web: routes in Go spores; a route table and the features from spore.md in the visualiser
+- Splitting a large spore into areas (agreed, after the first Rails slice): `spore/<area>.md` and `.yaml` beside the root pair; the root keeps the app's Intent, an `## Areas` map with one line per area, shared packages and channels, and app-wide Decisions; each area file has its own Intent (purpose, boundaries, non-goals), Components, Features, Dependencies and Decisions — the root lists the framework's own and app-wide libraries, an area the ones only it needs, and the Rails gem check reads the union, failing on a library listed twice; verify reads every file in `spore/`, and fails on an orphan, a duplicate, or a feature whose entry points live in another pair; features that span areas stay in the root. First fix `verify <path>`, which still reads from the current directory
+- Rails, next: jobs with their queues and schedules, mailers, the controllers' authentication guards; db/structure.sql and several databases; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
 ## Open questions
@@ -59,7 +59,7 @@ Keep the sections, even empty ones.
 ## Known gaps
 
 - Exits verify does not see: inside other modules (a third-party logger's `Fatal`, `cobra.CheckErr`), handed in as a function value or an interface, and an `ExitOnError` flag set made in the exempt package but parsed elsewhere
-- External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
+- Go dependencies are listed under Dependencies in spore.md but not checked against go.mod yet
 - `verify <path>` reads the spore at path but checks the code, and looks for spore.md, in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
 - The page's tests need node; where it is not installed they are skipped, and say so

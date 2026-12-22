@@ -35,8 +35,9 @@ Never assume. When in doubt, ask.
   is a new feature in `spore.md`, with acceptance criteria. Adding,
   removing or changing a feature has the same weight as changing a
   contract in `spore.yaml`: it is a contract with users, not a
-  documentation note. Its entry points in `spore.yaml` name it with
-  `feature: <id>`, and so do its flows, where the language has them.
+  documentation note. Its entry points are linked to it — with
+  `feature: <id>` in `spore.yaml`, or as `reference.md` describes for this
+  language.
 - **Structure first, content second.** A part with a one-line description
   and no contract is better than one with an invented contract you don't
   understand yet.
@@ -103,6 +104,9 @@ placeholders as you go:
 - **Features** — one heading per capability the user described, each with
   a sentence of description. Mark which one is the first loop. Acceptance
   criteria can wait until the feature is reached.
+- **Dependencies** — the libraries the app will need, as far as they are
+  known, each with why; if none are chosen yet, say so. Every one added
+  later comes through here, with its reason.
 
 Confirm with the user in plain language before moving on. This is the
 section a human reviewer reads first; if it is wrong, everything derived
@@ -111,10 +115,10 @@ from it is wrong.
 ### Zoom 1 — the skeleton
 
 The whole-program view. At this level `spore.yaml` holds `app`,
-`description` and `language`, and every part with what `reference.md`
-lists for zoom 1 — a name and little more. In the same pass, give each
-part a sentence under *Components* in `spore.md`, naming it in backticks,
-and note which pieces of the app `spore.yaml` will not cover.
+`description` and `language`, and the spore names every part, as
+`reference.md` lists for zoom 1 — a name and little more. Give each part
+a sentence under *Components* in `spore.md`, naming it in backticks, and
+note which pieces of the app `spore.yaml` will not cover.
 
 That is all: no connections, no contracts. A reader should glance at the
 file and say *"it is a thing that does X by having components A, B and
@@ -136,7 +140,7 @@ Before moving on, confirm the skeleton with the user in plain language.
 
 Now add how the parts connect and how users reach them — what
 `reference.md` lists for zoom 2: the dependencies between parts, the entry
-points with the `feature:` each serves, and the language's other
+points, each linked to the feature it serves, and the language's other
 connections. Behaviour stays under its feature in `spore.md`.
 
 This is also where **extension points** get declared — the interfaces or

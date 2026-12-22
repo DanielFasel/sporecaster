@@ -1,7 +1,7 @@
 package rails
 
 // feature: verify-project — the Rails checker against its fixture, a small
-// library app whose code matches its spore.yaml.
+// library app whose code matches its spore.md.
 
 import (
 	"io/fs"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/DanielFasel/sporecaster/internal/loader"
 	"github.com/DanielFasel/sporecaster/internal/spore"
+	"github.com/DanielFasel/sporecaster/internal/verify/intent"
 )
 
 // fixture copies testdata/library into a temporary directory, keeping the
@@ -108,33 +109,32 @@ func TestBootFailureIsShown(t *testing.T) {
 }
 
 func TestDependenciesMatch(t *testing.T) {
-	root, s := fixture(t)
-	if r := checkDependencies(s, root); !r.OK {
+	root, _ := fixture(t)
+	doc, err := intent.Read(root)
+	if r := checkDependencies(doc, err, root); !r.OK {
 		t.Errorf("fixture: %s", issues(r))
 	}
 }
 
 func TestDependencyDrift(t *testing.T) {
-	root, s := fixture(t)
-	s.Dependencies = slices.DeleteFunc(s.Dependencies, func(d string) bool { return d == "pagy" })
-	s.Dependencies = append(s.Dependencies, "kaminari")
-	r := checkDependencies(s, root)
-	for _, want := range []string{
-		"pagy: in the Gemfile, but not declared under dependencies",
-		"kaminari: declared, but the Gemfile does not name it",
-	} {
-		if !strings.Contains(issues(r), want) {
-			t.Errorf("no issue %q in:\n%s", want, issues(r))
-		}
+	root, _ := fixture(t)
+	edit(t, root, "spore.md", "- `pagy` — paginates the catalogue; lighter than kaminari.", "- `kaminari` — paginates the catalogue.")
+	doc, err := intent.Read(root)
+	r := checkDependencies(doc, err, root)
+	want := "kaminari: listed under \"## Dependencies\" in spore.md, but the Gemfile does not name it\n" +
+		"pagy: in the Gemfile, but not listed under \"## Dependencies\" in spore.md, with why it is there"
+	if issues(r) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", issues(r), want)
 	}
 }
 
 func TestDependenciesWithoutALockfile(t *testing.T) {
-	root, s := fixture(t)
+	root, _ := fixture(t)
 	if err := os.Remove(filepath.Join(root, "Gemfile.lock")); err != nil {
 		t.Fatal(err)
 	}
-	if r := checkDependencies(s, root); r.OK || !strings.Contains(issues(r), "reading Gemfile.lock") {
+	doc, err := intent.Read(root)
+	if r := checkDependencies(doc, err, root); r.OK || !strings.Contains(issues(r), "reading Gemfile.lock") {
 		t.Errorf("want a failure reading Gemfile.lock, got %v", r)
 	}
 }
@@ -143,6 +143,7 @@ func TestDependenciesWithoutALockfile(t *testing.T) {
 // levels Run reports at.
 func TestDescribesTheLevelsItReports(t *testing.T) {
 	root, s := fixture(t)
+	requireRails(t, root)
 	reported := map[int]bool{}
 	for _, r := range (Checker{}).Run(s, root) {
 		reported[r.Zoom] = true
@@ -163,7 +164,7 @@ func TestReadsTheSchema(t *testing.T) {
 	if !slices.Equal(sch.order, []string{"authors", "books", "loans", "members"}) {
 		t.Errorf("tables %v", sch.order)
 	}
-	if got := sch.tables["loans"]; len(got) != 6 || got[2] != (column{name: "due_on", typ: "date"}) {
+	if got := sch.tables["loans"]; len(got) != 6 || got[2] != "due_on" {
 		t.Errorf("loans columns %v", got)
 	}
 }
@@ -217,102 +218,78 @@ func result(t *testing.T, s *spore.Spore, root, prefix string) spore.Result {
 	return spore.Result{}
 }
 
-func TestModelDrift(t *testing.T) {
+func TestModelNotNamed(t *testing.T) {
 	root, s := fixture(t)
 	requireRails(t, root)
-	if err := os.WriteFile(filepath.Join(root, "app", "models", "fine.rb"), []byte("class Fine < ApplicationRecord\nend\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s.Models = append(s.Models, spore.Model{Name: "Reservation"})
+	write(t, root, "app/models/fine.rb", "class Fine < ApplicationRecord\nend\n")
 	r := result(t, s, root, "models")
-	for _, want := range []string{
-		"Fine: defined in app/models/fine.rb, but not declared under models",
-		"Reservation: declared, but the app defines no such model",
-	} {
-		if !strings.Contains(issues(r), want) {
-			t.Errorf("no issue %q in:\n%s", want, issues(r))
-		}
+	if want := `Fine (app/models/fine.rb): not named under "## Components" in spore.md`; issues(r) != want {
+		t.Errorf("want %q, got:\n%s", want, issues(r))
 	}
 }
 
 func TestTableWithoutAModel(t *testing.T) {
 	root, s := fixture(t)
 	requireRails(t, root)
-	path := filepath.Join(root, "db", "schema.rb")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	extra := strings.Replace(string(data), `  create_table "members"`, "  create_table \"fines\", force: :cascade do |t|\n    t.integer \"amount\"\n  end\n\n  create_table \"members\"", 1)
-	if err := os.WriteFile(path, []byte(extra), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if r := result(t, s, root, "tables"); !strings.Contains(issues(r), "fines: no declared model has this table") {
+	edit(t, root, "db/schema.rb", `  create_table "members"`, "  create_table \"fines\", force: :cascade do |t|\n    t.integer \"amount\"\n  end\n\n  create_table \"members\"")
+	if r := result(t, s, root, "tables"); issues(r) != "fines: no model has this table" {
 		t.Errorf("got %v", r)
 	}
 }
 
-// The comparison, on routes as app.rb reports them, without a boot.
-func TestCompareRoutes(t *testing.T) {
+// What features serve, against routes as app.rb reports them, without a
+// boot.
+func TestServes(t *testing.T) {
 	drawn := []route{
-		{Verb: "GET", Path: "/books", Controller: "books", Action: "index", Available: true, App: true, Source: "config/routes.rb:2"},
+		{Verb: "GET", Path: "/", Controller: "books", Action: "index", Available: true, App: true, Source: "config/routes.rb:2"},
+		{Verb: "GET", Path: "/books", Controller: "books", Action: "index", Available: true, App: true},
 		{Verb: "PATCH", Path: "/books/:id", Controller: "books", Action: "update", Available: true, App: true},
 		{Verb: "PUT", Path: "/books/:id", Controller: "books", Action: "update", Available: true, App: true},
+		{Verb: "PATCH", Path: "/authors/:id", Controller: "authors", Action: "update", Available: true, App: true},
+		{Verb: "PUT", Path: "/authors/:id", Controller: "authors", Action: "update", Available: true, App: true},
 		{Verb: "GET|POST", Path: "/search", Controller: "search", Action: "show", Available: true, App: true},
 		{Verb: "", Path: "/jobs", RackApp: "MissionControl::Jobs::Engine", App: true},
 		{Verb: "POST", Path: "/ping", RackApp: "PingApp", App: true},
-		{Verb: "", Path: "/*path", Controller: "errors", Action: "missing", Available: true, App: true},
 		{Verb: "GET", Path: "/old", Redirect: true, App: true, Source: "config/routes.rb:9"},
 		{Verb: "GET", Path: "/lambda", Inline: true, App: true, Source: "config/routes.rb:10"},
-		{Verb: "GET", Path: "/stats", Controller: "books", Action: "stats", Available: false, App: true},
+		{Verb: "GET", Path: "/stats", Controller: "books", Action: "stats", App: true},
 		{Verb: "GET", Path: "/rails/active_storage/blobs", Controller: "active_storage/blobs", Action: "show", Gem: "activestorage"},
 	}
-	declared := []spore.Route{
-		{Method: "GET", Path: "/books", Handler: "books#index"},
-		{Method: "PATCH", Path: "/books/:id", Handler: "books#update"},
-		{Method: "PUT", Path: "/books/:id", Handler: "books#update"},
-		{Method: "GET", Path: "/search", Handler: "search#show"},
-		{Method: "ANY", Path: "/jobs", Handler: "MissionControl::Jobs::Engine"},
-		{Method: "ANY", Path: "/ping", Handler: "PingApp"},
-		{Method: "ANY", Path: "/*path", Handler: "errors#missing"},
-		{Method: "GET", Path: "/stats", Handler: "books#stats"},
-		{Method: "DELETE", Path: "/books/:id", Handler: "books#destroy"},
+	features := []intent.Feature{
+		{ID: "browse", Serves: []string{"books#index", "books#update", "PATCH /authors/:id", "search#show", "GET /old"}},
+		{ID: "ops", Serves: []string{"MissionControl::Jobs::Engine", "books#index", "books#destroy", "BooksController", "PingApp"}},
+		{ID: "files", Serves: []string{"active_storage/blobs#show"}},
 	}
-	got := strings.Join(compareRoutes(declared, drawn), "\n")
+	got := strings.Join(servesIssues(features, drawn), "\n")
 	for _, want := range []string{
-		"PUT /books/:id → books#update: implied by its PATCH",
-		"POST /search → search#show (): drawn, but not declared",
-		"GET /old (config/routes.rb:9): a redirect, which spore.yaml cannot declare yet",
-		"GET /lambda (config/routes.rb:10): a block or lambda, which spore.yaml cannot declare",
-		"POST /ping → PingApp (): drawn, but not declared",
-		"ANY /ping → PingApp: declared, but the app does not draw it",
-		"GET /stats → books#stats: the controller has no such action",
-		"DELETE /books/:id → books#destroy: declared, but the app does not draw it",
+		"GET / → books#index (config/routes.rb:2): served by browse and ops — one feature serves each route",
+		"GET /books → books#index: served by browse and ops",
+		"GET /lambda → a block (config/routes.rb:10): no feature serves it — add `GET /lambda` to a feature's **Serves.** line in spore.md",
+		"GET /stats → books#stats: no feature serves it — add `books#stats`",
+		"ops serves `books#destroy`, which the app does not draw",
+		"ops serves `BooksController`: write controller#action, a Rack app's constant, or METHOD /path",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no issue %q in:\n%s", want, got)
 		}
 	}
-	// Declared and drawn alike, or drawn by a gem: no issue.
-	for _, line := range strings.Split(got, "\n") {
-		for _, clean := range []string{"GET /books →", "PATCH /books/:id →", "GET /search →", "ANY /jobs →", "ANY /*path →", "GET /rails/active_storage"} {
-			if strings.HasPrefix(line, clean) {
-				t.Errorf("unexpected issue: %s", line)
-			}
-		}
+	if n := len(strings.Split(got, "\n")); n != 6 {
+		t.Errorf("want 6 issues, got %d:\n%s", n, got)
+	}
+	if got := strings.Join(missingActions(drawn), "\n"); got != "GET /stats → books#stats: the controller has no such action" {
+		t.Errorf("missing actions: %s", got)
 	}
 }
 
 func TestRouteDrift(t *testing.T) {
 	root, s := fixture(t)
 	requireRails(t, root)
-	web := &s.ExternalChannels[0]
-	web.Routes = append(web.Routes, spore.Route{Method: "DELETE", Path: "/books/:id", Handler: "books#destroy", Feature: "manage-catalogue"})
-	s.ExternalChannels[2].Routes = nil // the health check, no longer declared
-	r := result(t, s, root, "routes — the app's own")
+	edit(t, root, "spore.md", "**Serves.** `health#show`", "")
+	edit(t, root, "spore.md", "**Serves.** `books#create`", "**Serves.** `books#create`, `books#destroy`")
+	r := result(t, s, root, "routes — each of the app's own")
 	for _, want := range []string{
-		"DELETE /books/:id → books#destroy: declared, but the app does not draw it",
-		"GET /health → health#show (config/routes.rb:13): drawn, but not declared",
+		"manage-catalogue serves `books#destroy`, which the app does not draw",
+		"GET /health → health#show (config/routes.rb:13): no feature serves it",
 	} {
 		if !strings.Contains(issues(r), want) {
 			t.Errorf("no issue %q in:\n%s", want, issues(r))
@@ -323,82 +300,37 @@ func TestRouteDrift(t *testing.T) {
 	}
 }
 
-func TestCompareRelations(t *testing.T) {
-	sch := &schema{tables: map[string][]column{"loans": {{name: "book_id", typ: "integer"}}}}
-	code := model{Name: "Loan", Table: "loans", Associations: []association{
-		{Macro: "belongs_to", Name: "book", ClassName: "Book", ImpliedClassName: "Book", ForeignKey: "book_id"},
-		{Macro: "belongs_to", Name: "member", ClassName: "Member", ImpliedClassName: "Member", ForeignKey: "member_id"},
-		{Macro: "belongs_to", Name: "lender", ClassName: "Member", ImpliedClassName: "Lender", ForeignKey: "book_id"},
-		{Macro: "has_many", Name: "notes", ClassName: "Note", ImpliedClassName: "Note", Invalid: "Missing model Note"},
-		{Macro: "belongs_to", Name: "subject", Polymorphic: true, ForeignKey: "subject_id"},
-		{Macro: "has_one_attached", Name: "receipt"},
-	}}
-	declared := spore.Model{Name: "Loan", Relations: []spore.Relation{
-		{Name: "book", Kind: "belongs_to", Model: "Book"},
-		{Name: "member", Kind: "has_one"},
-		{Name: "lender", Kind: "belongs_to"},
-		{Name: "notes", Kind: "has_many"},
-		{Name: "subject", Kind: "belongs_to"},
-		{Name: "reviews", Kind: "has_many"},
-	}}
-	got := strings.Join(compareRelations(declared, code, sch), "\n")
-	for _, want := range []string{
-		"Loan.book: model Book is implied by the name; leave it out",
-		"Loan.member: belongs_to in the code, has_one declared",
-		"Loan.member: its foreign key member_id is not a column of loans",
-		"Loan.lender: its model is Member, which the name does not imply — declare model: Member",
-		"Loan.notes: Rails rejects it: Missing model Note",
-		"Loan.subject: a polymorphic association, which spore.yaml cannot declare yet",
-		"Loan.reviews: declared, but Loan has no such association",
-		"Loan.receipt: in the code (has_one_attached), but not declared",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no issue %q in:\n%s", want, got)
-		}
+func TestAssociations(t *testing.T) {
+	sch := &schema{tables: map[string][]string{"loans": {"id", "book_id"}}}
+	models := []model{
+		{Name: "Loan", Table: "loans", App: true, Associations: []association{
+			{Macro: "belongs_to", Name: "book", ForeignKey: "book_id"},
+			{Macro: "belongs_to", Name: "member", ForeignKey: "member_id"},
+			{Macro: "has_many", Name: "notes", Invalid: "Missing model Note"},
+		}},
+		{Name: "ActiveStorage::Blob", Table: "active_storage_blobs", Gem: "activestorage", Associations: []association{
+			{Macro: "belongs_to", Name: "nowhere", ForeignKey: "nowhere_id"},
+		}},
+	}
+	got := strings.Join(associationIssues(models, sch), "\n")
+	want := "Loan.member: its foreign key member_id is not a column of loans\nLoan.notes: Rails rejects it: Missing model Note"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
 
-func TestRelationDrift(t *testing.T) {
+func TestAssociationDrift(t *testing.T) {
 	root, s := fixture(t)
 	requireRails(t, root)
-	if err := os.WriteFile(filepath.Join(root, "app", "models", "author.rb"), []byte("class Author < ApplicationRecord\n  has_many :books\n  has_many :reviews\nend\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	book := &s.Models[1]
-	book.Relations = book.Relations[:1] // loans no longer declared
-	r := result(t, s, root, "Author — relations")
-	if !strings.Contains(issues(r), "Author.reviews: in the code (has_many), but not declared") {
-		t.Errorf("Author: %s", issues(r))
-	}
-	if r := result(t, s, root, "Book — relations"); !strings.Contains(issues(r), "Book.loans: in the code (has_many), but not declared") {
-		t.Errorf("Book: %s", issues(r))
-	}
-}
-
-func TestCompareFields(t *testing.T) {
-	sch := &schema{tables: map[string][]column{"loans": {
-		{name: "book_id", typ: "integer"}, {name: "due_on", typ: "date"}, {name: "returned_at", typ: "datetime"},
-		{name: "note", typ: "text"}, {name: "created_at", typ: "datetime"}, {name: "updated_at", typ: "datetime"},
-	}}}
-	code := model{Name: "Loan", Table: "loans", Associations: []association{{Macro: "belongs_to", Name: "book", ForeignKey: "book_id"}}}
-	declared := spore.Model{Name: "Loan", Fields: []spore.Field{
-		{Name: "due_on", Type: "datetime"},
-		{Name: "returned_at", Type: "datetime"},
-		{Name: "book_id", Type: "integer"},
-		{Name: "fine", Type: "decimal"},
-	}}
-	got := strings.Join(compareFields(declared, code, sch), "\n")
+	write(t, root, "app/models/author.rb", "class Author < ApplicationRecord\n  has_many :books\n  has_many :reviews\nend\n")
+	write(t, root, "app/models/loan.rb", "class Loan < ApplicationRecord\n  belongs_to :book\n  belongs_to :member\n  belongs_to :lender, class_name: \"Member\"\nend\n")
+	r := result(t, s, root, "associations")
 	for _, want := range []string{
-		"Loan.due_on: date in db/schema.rb, datetime declared",
-		"Loan.book_id: implied by Rails; leave it out",
-		"Loan.fine: declared, but loans has no such column",
-		"Loan.note: a text column of loans, but not declared",
+		"Author.reviews: Rails rejects it:",
+		"Loan.lender: its foreign key lender_id is not a column of loans",
 	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no issue %q in:\n%s", want, got)
+		if !strings.Contains(issues(r), want) {
+			t.Errorf("no issue %q in:\n%s", want, issues(r))
 		}
-	}
-	if strings.Contains(got, "returned_at") || strings.Contains(got, "created_at") {
-		t.Errorf("unexpected issues:\n%s", got)
 	}
 }

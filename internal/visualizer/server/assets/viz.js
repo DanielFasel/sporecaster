@@ -160,14 +160,10 @@ function terminatesAtIds(spore) {
 }
 
 // channelTargets are the packages an external channel reaches, as the spore
-// declares them: a cli channel's handled_by, each route's handler, and, for a
-// cli channel with neither, the only entry package. Nothing is guessed.
+// declares them: a cli channel's handled_by or, without one, the only entry
+// package. Nothing is guessed.
 function channelTargets(spore, ch) {
-  const handlers = [...new Set([
-    ...(ch.handled_by ? [ch.handled_by] : []),
-    ...(ch.routes || []).map(r => r.handler).filter(Boolean),
-  ])];
-  if (handlers.length) return handlers;
+  if (ch.handled_by) return [ch.handled_by];
   const entries = entriesOf(spore);
   const cli = (ch.type || '').toLowerCase() === 'cli';
   return cli && entries.length === 1 ? [entries[0].name] : [];
@@ -352,7 +348,7 @@ function buildElements(spore) {
     addNode({
       id: 'ech-' + ch.name, label: ch.name, nodeType: 'external-channel',
       description: ch.description || '', chType: ch.type || '',
-      commands: ch.commands || [], routes: ch.routes || [],
+      commands: ch.commands || [],
       handledBy: cli ? targets.join(', ') : '',
     });
     for (const t of targets) addEdge('ech-' + ch.name, 'pkg-' + t, 'external');
@@ -709,13 +705,6 @@ function showNodeDetail(d, verifyResults, spore) {
         html += `<li><span class="mono">${esc(cmd.usage || cmd.name)}</span>`;
         if (cmd.description) html += `<div class="detail-file-role">${esc(cmd.description.trim())}</div>`;
         html += '</li>';
-      }
-      html += '</ul></div>';
-    }
-    if (d.routes?.length) {
-      html += `<div class="detail-section"><div class="detail-label">routes</div><ul class="detail-list">`;
-      for (const rt of d.routes) {
-        html += `<li><span class="mono">${esc(rt.method)} ${esc(rt.path)}</span> → <span class="mono">${esc(rt.handler)}</span></li>`;
       }
       html += '</ul></div>';
     }

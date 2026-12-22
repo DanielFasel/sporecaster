@@ -72,7 +72,6 @@ func TestPageDecisions(t *testing.T) {
 				{Name: "appcli", Type: "cli", HandledBy: "app", Commands: cmds},
 				{Name: "bare", Type: "cli"},
 				{Name: "metrics", Type: "http"},
-				{Name: "api", Type: "http", Routes: []spore.Route{{Method: "GET", Path: "/", Handler: "lib"}}},
 			},
 			Goroutines: []spore.Goroutine{
 				{Name: "handleSignals", StartedBy: "app"},
@@ -111,7 +110,7 @@ func TestPageDecisions(t *testing.T) {
 	if !slices.Equal(two.TerminatesAt, []string{"pkg-app", "pkg-tool"}) {
 		t.Errorf("terminates_at: main marks %v; want the two entry packages, not helpers/main", two.TerminatesAt)
 	}
-	if !slices.Equal(two.ExternalEdges, []string{"ech-appcli->pkg-app", "ech-api->pkg-lib"}) {
+	if !slices.Equal(two.ExternalEdges, []string{"ech-appcli->pkg-app"}) {
 		t.Errorf("channel edges %v; want only the declared ones", two.ExternalEdges)
 	}
 	if two.HandledBy["ech-appcli"] != "app" {

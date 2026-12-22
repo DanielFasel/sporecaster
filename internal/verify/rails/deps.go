@@ -10,32 +10,37 @@ import (
 	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
+	"github.com/DanielFasel/sporecaster/internal/verify/intent"
 )
 
-// checkDependencies: the gems the Gemfile names are exactly the dependencies
-// spore.yaml declares, both ways. Gemfile.lock's DEPENDENCIES section lists
-// them, so this needs no boot, and runs even when the app does not start.
-func checkDependencies(s *spore.Spore, root string) spore.Result {
-	r := spore.Result{Zoom: 2, Label: "dependencies — the Gemfile's gems", OK: true}
+// checkDependencies: the gems the Gemfile names are exactly the gems listed
+// under Dependencies in spore.md, both ways, so none arrives without a
+// stated reason and none is listed after it has gone. Gemfile.lock's
+// DEPENDENCIES section lists them, so this needs no boot, and runs even when
+// the app does not start.
+func checkDependencies(doc *intent.Document, docErr error, root string) spore.Result {
+	r := spore.Result{Zoom: 2, Label: "dependencies — the Gemfile's gems, listed under Dependencies", OK: true}
 	fail := func(format string, args ...any) {
 		r.OK = false
 		r.Issues = append(r.Issues, fmt.Sprintf(format, args...))
+	}
+	if docErr != nil {
+		fail("reading spore.md: %v", docErr)
+		return r
 	}
 	locked, err := lockedDependencies(filepath.Join(root, "Gemfile.lock"))
 	if err != nil {
 		fail("%v", err)
 		return r
 	}
-	declared := map[string]bool{}
-	for _, d := range s.Dependencies {
-		declared[d] = true
-		if !locked[d] {
-			fail("%s: declared, but the Gemfile does not name it", d)
+	for name := range doc.Dependencies {
+		if !locked[name] {
+			fail("%s: listed under \"## Dependencies\" in spore.md, but the Gemfile does not name it", name)
 		}
 	}
 	for name := range locked {
-		if !declared[name] {
-			fail("%s: in the Gemfile, but not declared under dependencies", name)
+		if !doc.Dependencies[name] {
+			fail("%s: in the Gemfile, but not listed under \"## Dependencies\" in spore.md, with why it is there", name)
 		}
 	}
 	sort.Strings(r.Issues)

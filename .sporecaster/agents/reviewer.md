@@ -28,7 +28,9 @@ A reviewer who only reruns verify adds nothing. Verify is the floor.
 2. Read `spore.md` and `spore.yaml` as they are **after** the change.
 3. Get the diff for the change under review (`git diff <base>...HEAD`, or
    `git diff` for uncommitted work). Split it into three groups:
-   - changes to `spore.yaml`,
+   - changes to the shape: `spore.yaml`, and the files a framework records
+     its own shape in, where `reference.md` names them — in Rails,
+     `config/routes.rb`, the models and `db/schema.rb`;
    - changes to `spore.md`,
    - changes to code and tests.
 4. Run `sporecaster verify`. Record the result; do not stop at it.
@@ -51,17 +53,17 @@ lost their links; zoom 1–3 failures mean the code's shape has drifted.
 
 ### 2. Every shape change carries an intent change
 
-Walk the `spore.yaml` diff. For each kind of change, `spore.md` should
-have moved with it, usually in the same commit:
+Walk the shape diff. For each kind of change, `spore.md` should have moved
+with it, usually in the same commit:
 
-| `spore.yaml` change | Expected `spore.md` change |
+| Shape change | Expected `spore.md` change |
 |---|---|
 | new part | a sentence under *Components* saying what it is and why it is separate |
 | part removed or merged | the component description updated; a *Decisions* entry if the split was deliberate |
 | new command, route or flow | a new feature, or new behaviour under an existing one |
 | changed contract | the features that depend on it still describe true behaviour |
 | new connection between parts | the components prose still describes the dependency direction honestly |
-| new dependency | a *Decisions* entry saying why it is there, and what it brings with it |
+| new dependency | a line under *Dependencies* saying why it is there; a *Decisions* entry if it brings routes, models or processes with it |
 
 *Why:* verify only checks that each part and entry point is
 *mentioned*. It cannot tell whether the sentence about a component still
