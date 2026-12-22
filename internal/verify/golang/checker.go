@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
+	"github.com/DanielFasel/sporecaster/internal/verify/featuretest"
+	"github.com/DanielFasel/sporecaster/internal/verify/intent"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -35,7 +37,10 @@ type unit struct {
 
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	units := unitsOf(s)
-	var results []spore.Result
+	// The tests are read from their files, so this runs even when the
+	// module does not load.
+	doc, docErr := intent.Read(root)
+	results := []spore.Result{featuretest.Check(doc, docErr, root, 2, featuretest.Go)}
 
 	// ── Zoom 1: skeleton ────────────────────────────────────────────────
 
@@ -161,7 +166,7 @@ func (c Checker) Describe(zoom int) string {
 	case 1:
 		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name — main for an entry package — that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
 	case 2:
-		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled in the package their channel names, the process is ended only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
+		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled in the package their channel names, the process is ended only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says; and that every feature in spore.md is checked by a test that names it in a `// feature:` comment, and every feature a test names is in spore.md."
 	case 3:
 		return "Checking the public contracts: exported symbols and their kinds, signatures (parameter names aside), struct fields, the methods of interfaces and of types that declare them, var/const types, and implements."
 	}

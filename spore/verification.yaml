@@ -77,6 +77,33 @@ packages:
         kind: func
         signature: "(root string) (*Document, error)"
 
+  - name: verify/featuretest
+    parent: verify
+    kind: internal
+    description: "Ties each feature in spore.md to the tests that name it in a `feature:` comment, both ways, for any language's checker."
+    files:
+      - name: featuretest.go
+        role: Finds the tags in a language's test files and compares them with the features
+    imports:
+      - spore
+      - verify/intent
+    exports:
+      - name: Lang
+        kind: struct
+        description: Where a language keeps its tests and how it comments
+        fields:
+          - { name: Comment, type: string }
+          - { name: IsTest,  type: "func(rel string) bool" }
+      - { name: Go,    kind: var,   type: Lang }
+      - { name: Ruby,  kind: var,   type: Lang }
+      - { name: Label, kind: const, type: string }
+      - name: Check
+        kind: func
+        signature: "(doc *intent.Document, docErr error, root string, zoom int, lang Lang) spore.Result"
+      - name: Find
+        kind: func
+        signature: "(root string, lang Lang) (map[string][]string, error)"
+
   - name: verify/golang
     parent: verify
     kind: internal
@@ -100,6 +127,8 @@ packages:
         role: File system helpers
     imports:
       - spore
+      - verify/featuretest
+      - verify/intent
     exports:
       - name: Checker
         kind: struct
@@ -111,24 +140,25 @@ packages:
   - name: verify/rails
     parent: verify
     kind: internal
-    description: Checks a Rails app against spore.md — models under Components, routes on features' Serves lines — by booting it and reading db/schema.rb.
+    description: Checks a Rails app against spore.md — models and the app's own classes under Components, routes on features' Serves lines, engine-registered routes included — by booting it and reading db/schema.rb.
     files:
       - name: checker.go
         role: Checker, Run and Describe
       - name: boot.go
         role: Boots the app through bin/rails runner and reads what it reports
       - name: app.rb
-        role: The Ruby the booted app runs to report its routes and models
+        role: The Ruby the booted app runs to report its routes, the routes it registers inside engines, its models and its own classes
       - name: schema.go
         role: Reads db/schema.rb, failing on any line it does not understand
       - name: zoom1_models.go
-        role: "Zoom 1 checks: models, tables, databases"
+        role: "Zoom 1 checks: models, the app's own classes, tables, databases"
       - name: zoom2_routes.go
         role: "Zoom 2 checks: each route served by one feature, both ways; each action defined"
       - name: zoom2_associations.go
         role: "Zoom 2 check: associations valid, with their foreign keys"
     imports:
       - spore
+      - verify/featuretest
       - verify/intent
     exports:
       - name: Checker

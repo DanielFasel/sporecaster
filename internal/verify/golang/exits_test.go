@@ -157,6 +157,7 @@ func TestLibraryWithTerminatesAtMain(t *testing.T) {
 	library := func(t *testing.T, subBody string) (string, *spore.Spore) {
 		root := t.TempDir()
 		write(t, root, "go.mod", "module example.com/lib\n\ngo 1.22\n")
+		write(t, root, "spore.md", "# lib\n\n## Features\n")
 		write(t, root, "lib.go", "// Package lib is a library.\npackage lib\n\n// Answer is the answer.\nfunc Answer() int { return 42 }\n")
 		write(t, root, "sub/sub.go", "// Package sub helps lib.\npackage sub\n\n"+subBody)
 		return root, &spore.Spore{

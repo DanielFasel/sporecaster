@@ -28,7 +28,10 @@ sitting. Five sections, in this order:
    name in `backticks`, with why it is there; libraries that share a
    reason share a line. Backticks in this section are for library names
    only. Where the language's part says so, verify checks the list against
-   the package manager's, both ways.
+   the package manager's, both ways. What the app needs from outside that
+   package manager — a script's packages in another language, a system
+   tool — is listed too, in plain words without backticks: it is part of
+   the intent, but nothing checks it.
 5. **`## Decisions`** — one entry per real choice: what was decided, why,
    and what was rejected.
 
@@ -55,6 +58,17 @@ prints what is wrong with it.
 is free, and renaming an id is a change to the spore: every `feature:` and
 every test that names it changes with it.
 
+**Tests name their features.** Each feature is checked by the project's
+own tests, and each test says which feature it checks in a comment at the
+start of a line: `// feature: evaluate` in Go, `# feature: lend-book` in
+Ruby. One comment may name several features, separated by commas, and go
+on to say what the test checks:
+`// feature: evaluate, history — results are recorded`. Verify checks this
+both ways at zoom 2: every feature has a test that names it, and every
+feature a test names is in `spore.md`. The acceptance criteria say what to
+test; the tests are where it is tested, and `spore.md` does not repeat
+them.
+
 **Placeholders.** Text in double braces — `{{like this}}` — is something the
 template left to fill in. Verify fails while one is left outside code.
 
@@ -70,7 +84,8 @@ template left to fill in. Verify fails while one is left outside code.
   feature declared here;
 - no placeholder is left, here or in the app's `description`.
 
-The reverse is not required: a component or a feature may exist only here,
+Zoom 2 adds the link to the tests above. The reverse is not required: a
+component or a feature may exist only here,
 which is how the parts `spore.yaml` does not cover are recorded. Text inside
 HTML comments and fenced code blocks is ignored. A language whose framework
 records its own shape links that record to this file at deeper levels

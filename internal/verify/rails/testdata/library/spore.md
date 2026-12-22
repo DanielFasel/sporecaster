@@ -12,7 +12,8 @@ the systems that list the catalogue.
 
 A Rails app, JSON only. The data is four models: `Author` and `Book` make
 the catalogue; `Member` and `Loan` record who has what. Controllers follow
-the routes and hold no rules of their own. Rails records the routes, models
+the routes and hold no rules of their own; `Loans` holds the lending rules,
+such as when a loan is due. Rails records the routes, models
 and schema itself; each feature below says which routes it serves.
 
 ## Features
@@ -46,6 +47,15 @@ Lists books and authors, and shows one of each.
 
 **Acceptance criteria.**
 - `GET /api/books` lists each book's id and title.
+
+### loan-report: Loan report
+
+The admin screen counting loans, inside the admin engine.
+
+**Serves.** `Kit::Engine`, `reports#index`
+
+**Acceptance criteria.**
+- `GET /admin/reports` answers the number of loans.
 
 ### health-check: Health check
 

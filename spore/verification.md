@@ -29,6 +29,9 @@ It knows nothing about any language. Its implementations:
 - `verify/intent` checks the links between `spore.md` and `spore.yaml`
   (zoom 0). It is language-independent and always runs: a project without
   `spore.md` fails it.
+- `verify/featuretest` ties each feature to the tests that check it: a
+  test names its feature in a `feature:` comment, and both checkers call it
+  at zoom 2 with their language's test files and comment marker.
 - `verify/golang` checks Go code against `spore.yaml`, by zoom level:
   skeleton (1), connections (2), contracts (3). It loads the module once,
   through the `go` command and with type information, so it checks what
@@ -38,7 +41,9 @@ It knows nothing about any language. Its implementations:
   `bin/rails runner` in the test environment to ask Rails what it draws
   and defines, reads `db/schema.rb` as a file, and links what the app
   records about itself to `spore.md`, through `verify/intent`: the models
-  to *Components*, the routes to the features that serve them. It also
+  and the classes in the app's own `app/` directories to *Components*, the
+  routes — those it registers inside engines too — to the features that
+  serve them. It also
   checks what Rails leaves until a request fails: tables without a model,
   invalid associations, routes to missing actions.
 
@@ -93,6 +98,18 @@ the issues under each failure.
   across files, a package is not named under the *Components* of its own
   file, an entry point names a feature of another area, a placeholder is
   left in any file, or a library is listed in two files.
+- Given a feature no test names in a `feature:` comment — `//` in Go's
+  `_test.go` files, `#` in Rails' `test/**/*_test.rb` and
+  `spec/**/*_spec.rb` — zoom 2 fails naming the feature; given a test that
+  names a feature `spore.md` does not have, zoom 2 fails naming the file
+  and line. Tests under `testdata`, `vendor` and hidden directories are
+  not read.
+- Given a Rails class in a directory under `app/` that Rails does not make
+  — `app/services` and the like, concerns aside — zoom 1 fails unless
+  *Components* names it or a namespace it is in.
+- Given a route a Rails app registers inside an engine it mounts, to a
+  controller of its own, zoom 2 requires a feature to serve it by its
+  `controller#action`, and checks that the action exists.
 - Given no `spore.md` in the directory verify checks, zoom 0 fails with one
   issue saying so, and verify exits 1.
 - Zoom 0 fails when `spore.md` lacks a required section, a package is not

@@ -15,7 +15,7 @@ The **parts** of a Go spore are its packages.
 | Level | Fill in | Verify checks |
 |---|---|---|
 | 1 skeleton | every package: `name`, `kind`, `description`, the `files` worth naming | each package exists, type-checks and has its declared name; the module has no package the spore lacks |
-| 2 connections | `imports`; `external_channels` with their commands and `feature:`; `error_handling`; `goroutines` and `internal_channels` that cross a package boundary; shared types in a `shared` package; `flows` | the import graph both ways, command dispatch, process exits, exported sentinels, goroutines and channels |
+| 2 connections | `imports`; `external_channels` with their commands and `feature:`; `error_handling`; `goroutines` and `internal_channels` that cross a package boundary; shared types in a `shared` package; `flows` | the import graph both ways, command dispatch, process exits, exported sentinels, goroutines and channels; every feature named by a test's `// feature:` comment, both ways |
 | 3 contracts | each package's `exports`, one package at a time | exported names, kinds, signatures, fields, methods, `implements` |
 
 ### Areas
@@ -49,6 +49,10 @@ external_channels:
   `progress.md`: giving the exits one home changes code, which comes after
   the conversion.
 - Only the public API goes under `exports`; unexported helpers stay out.
+- Add a `// feature: <id>` comment to the tests that check each feature.
+  A feature no test checks is an open question in `progress.md`: say so,
+  rather than tagging a test that does not check it. Tests under
+  `testdata` are fixtures' own, and are not read.
 
 ### Packages
 

@@ -23,7 +23,8 @@ Keep the sections, even empty ones.
 - Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
 - Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the package their channel names, by default the only entry package (literal or constant cases); the process ended only in `terminates_at` — `os.Exit`, `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`, `flag.CommandLine.Parse`, `flag.ExitOnError` — under any import name (in a library, `main` means nowhere); sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
 - Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields, embedded ones too; methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
-- Rails: the app's own records are its shape, linked to spore.md — the app booted through bin/rails runner; every model named under Components; every schema.rb table has its model; every route served by exactly one feature's **Serves.** line, both ways, gem routes counted; every gem the Gemfile names listed under Dependencies in spore.md, both ways; every action defined; associations valid, with their foreign keys; a boot failure says what was not checked, and to run bundle install when gems are missing; the fixture is `internal/verify/rails/testdata/library`, a small Rails 8.1 app; `init --language rails` writes a Rails spore.yaml
+- Rails: the app's own records are its shape, linked to spore.md — the app booted through bin/rails runner; every model named under Components, and every class in a directory the app added under app/ (app/services and the like), or a namespace it is in; every schema.rb table has its model; every route served by exactly one feature's **Serves.** line, both ways, routes the app registers inside a mounted engine to its own controllers included, gem routes counted; every gem the Gemfile names listed under Dependencies in spore.md, both ways; every action defined; associations valid, with their foreign keys; a boot failure says what was not checked, and to run bundle install when gems are missing; the fixture is `internal/verify/rails/testdata/library`, a small Rails 8.1 app; `init --language rails` writes a Rails spore.yaml
+- Features ↔ tests: every feature is named by a test's `feature:` comment (`//` in Go's `_test.go`, `#` in Rails' test/ and spec/), and every name a test gives is a feature, at zoom 2 in both languages; one shared package, `verify/featuretest`
 - Tests: `internal/verify/golang/testdata/calc` matches its spore, and each case breaks one thing and expects the matching issue; the intent checker, the loader and init have tests from their acceptance criteria
 
 **Spore model**
@@ -52,10 +53,9 @@ Keep the sections, even empty ones.
 
 ## Next
 
-- Feature → test link: verify that every feature id is referenced by at least one test
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: routes in Go spores; a route table and the features from spore.md in the visualiser
-- Rails, next: jobs with their queues and schedules, mailers, the controllers' authentication guards; db/structure.sql and several databases; views stay in spore.md
+- Rails, next: entry points that are not routes — rake tasks, recurring jobs in config/recurring.yml, scripts; jobs with their queues and schedules, mailers, the controllers' authentication guards; db/structure.sql and several databases; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
 ## Open questions
@@ -63,6 +63,8 @@ Keep the sections, even empty ones.
 ## Known gaps
 
 - Exits verify does not see: inside other modules (a third-party logger's `Fatal`, `cobra.CheckErr`), handed in as a function value or an interface, and an `ExitOnError` flag set made in the exempt package but parsed elsewhere
-- Go dependencies are listed under Dependencies in spore.md but not checked against go.mod yet
+- Go dependencies are listed under Dependencies in spore.md but not checked against go.mod yet; dependencies outside the package manager (a script's Python packages, system tools) are listed in plain words and never checked
+- The zoom 0 report for a Rails spore still lists the checks about packages, entry points and flows, which a Rails spore has none of
+- Routes drawn in a loop need one Serves entry each
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
 - The page's tests need node; where it is not installed they are skipped, and say so

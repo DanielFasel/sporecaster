@@ -26,6 +26,16 @@ func TestFixturePasses(t *testing.T) {
 	}
 }
 
+// A feature no test names, and a test naming a feature spore.md does not
+// have, both fail zoom 2.
+func TestFeaturesNeedTheirTests(t *testing.T) {
+	root, s := fixture(t)
+	edit(t, root, "cmd/calc/main_test.go", "// feature: evaluate, serve", "// feature: evaluate, history")
+	results := (Checker{}).Run(s, root)
+	wantIssue(t, results, 2, "serve: no test names this feature — add a `// feature: serve` comment to the tests that check it")
+	wantIssue(t, results, 2, "cmd/calc/main_test.go:3: names feature \"history\", which spore.md does not have")
+}
+
 // Describe heads each level in the report, so it must describe exactly the
 // levels Run reports at.
 func TestDescribesTheLevelsItReports(t *testing.T) {

@@ -27,14 +27,42 @@ Delete this file when the conversion is complete.
 Do not change any code. You are mapping the code into the spore.
 
 ```markdown
+- [ ] Existing docs and agent instructions folded into the spore
 - [ ] spore.md drafted — zoom 0 fails at most for the questions to the user
 - [ ] Every part declared, and named under Components — zoom 1 passes
 - [ ] Connections and entry points declared, each entry point with its feature — zoom 2 passes
 - [ ] Contracts declared, one part at a time — zoom 3 passes
+- [ ] Each feature's tests name it — the features check passes, or the
+      features without a test are open questions
 - [ ] Intent and Non-goals corrected by the user — zoom 0 passes
 - [ ] Components and acceptance criteria revised to today's behaviour
 - [ ] .sporecaster/agents/convert.md deleted
 ```
+
+## Existing docs and agent instructions
+
+Once the conversion is done, the spore is the project's only spec — see
+*The spore is the project's only spec* in `method.md`. List every file
+that describes the project's intent or structure: the README past its
+setup steps, feature write-ups, file maps, architecture notes, drawings of
+the schema, plans, and the files agents read their instructions from
+(`AGENTS.md`, `CLAUDE.md`, skill or prompt directories). For each:
+
+- what it says about what the project is for, or about a feature, goes
+  into `spore.md` as you draft it;
+- a rule the code must follow — how pages are built, how updates reach
+  the user — is a Decision; ask the user for the reason where the file
+  gives none;
+- what the code or the framework already records — a file map, a schema
+  drawing — goes nowhere;
+- what is not about the project's intent — how to install and run it, how
+  to behave in this workspace — stays where it is.
+
+Then delete what was folded in, and cut the agent instructions down to the
+sentence `init` printed and what stays. Agent workflows that overlap
+`.sporecaster/agents` — a review checklist, a validation routine — are
+folded into the spore and the project's tests, or deleted, so an agent
+follows one workflow. Ask before deleting a file someone else maintains.
 
 ## The zoom-level workflow
 
@@ -82,6 +110,10 @@ Add what `reference.md` lists for zoom 2: the connections between parts,
 and every entry point a user can reach, each linked to the feature it
 serves. An entry point that serves no feature yet points to one `spore.md`
 does not have — draft it, and add it to the questions for the user.
+
+Then add a `feature:` comment to the tests that check each feature, as
+`reference.md` describes. Tag what a test checks today, not what it
+should: a feature no test checks is an open question in `progress.md`.
 
 Run verify until zoom 2 passes.
 

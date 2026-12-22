@@ -31,6 +31,8 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 **Acceptance criteria.**
 - {{Given …, when …, then ….}}
 
+<!-- Each test that checks this feature names it in a comment: "// feature: first-loop" in Go, "# feature: first-loop" in Ruby. -->
+
 ## Dependencies
 
 <!-- Every library the app depends on directly, its name in backticks, with why it is there; libraries that share a reason share a line. Backticks here are for library names only. -->

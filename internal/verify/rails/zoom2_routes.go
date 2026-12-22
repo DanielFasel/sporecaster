@@ -84,7 +84,10 @@ func (rt route) handler() string {
 
 func (rt route) String() string {
 	s := strings.Join(rt.verbs(), "|") + " " + rt.Path + " → " + rt.handler()
-	if rt.Source != "" {
+	switch {
+	case rt.Engine != "":
+		s += " (registered inside " + rt.Engine + ", " + rt.Source + ")"
+	case rt.Source != "":
 		s += " (" + rt.Source + ")"
 	}
 	return s

@@ -11,4 +11,6 @@ Rails.application.routes.draw do
   end
 
   get "health", to: "health#show"
+
+  mount Kit::Engine => "/admin"
 end

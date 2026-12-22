@@ -2,7 +2,9 @@ package rails
 
 import (
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
 	"github.com/DanielFasel/sporecaster/internal/verify/intent"
@@ -26,6 +28,52 @@ func checkModels(doc *intent.Document, docErr error, a *app) spore.Result {
 	}
 	sort.Strings(r.Issues)
 	return r
+}
+
+// checkClasses: every class in a directory under app/ that the app added
+// itself — app/services and the like — is named in backticks under
+// Components, or one of the namespaces it sits in is: `Shopping` names
+// Shopping::Purchase, for classes that serve one purpose together.
+func checkClasses(doc *intent.Document, docErr error, a *app) spore.Result {
+	var dirs []string
+	for _, c := range a.Classes {
+		if !slices.Contains(dirs, c.Dir) {
+			dirs = append(dirs, c.Dir)
+		}
+	}
+	where := "none besides Rails' own"
+	if len(dirs) > 0 {
+		where = strings.Join(dirs, ", ")
+	}
+	r := spore.Result{Zoom: 1, Label: "classes in the app's own directories (" + where + ") — each named under Components, or its namespace", OK: true}
+	if docErr != nil {
+		r.OK = false
+		r.Issues = []string{"reading spore.md: " + docErr.Error()}
+		return r
+	}
+	for _, c := range a.Classes {
+		if !namedOrNamespace(doc.Components, c.Name) {
+			r.OK = false
+			r.Issues = append(r.Issues, fmt.Sprintf("%s (%s): not named under \"## Components\" in spore.md, nor is a namespace it is in", c.Name, c.File))
+		}
+	}
+	sort.Strings(r.Issues)
+	return r
+}
+
+// namedOrNamespace reports whether name, or a namespace it sits in, is one
+// of the names given.
+func namedOrNamespace(names map[string]bool, name string) bool {
+	for {
+		if names[name] {
+			return true
+		}
+		i := strings.LastIndex(name, "::")
+		if i < 0 {
+			return false
+		}
+		name = name[:i]
+	}
 }
 
 // checkTables: every table db/schema.rb creates belongs to a model, to the

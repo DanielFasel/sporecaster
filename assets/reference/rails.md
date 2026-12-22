@@ -26,9 +26,10 @@ and `flows`. Rails decides the path a request takes, so a feature's Flow in
 check it. Controllers, service objects, jobs and rake tasks are described
 in `spore.md`.
 
-The **parts** of a Rails app are its models. Their contract — fields and
-associations — is the model files and `db/schema.rb`; `spore.md` says what
-each model is for.
+The **parts** of a Rails app are its models, and the classes in the
+directories the app added under `app/`, such as `app/services`. A model's
+contract — fields and associations — is its file and `db/schema.rb`; a
+class's is its file; `spore.md` says what each is for.
 
 ### How verify reads the app
 
@@ -53,7 +54,25 @@ The data is four models: `Author` and `Book` make the catalogue; `Member`
 and `Loan` record who has what.
 ```
 
-Models a gem defines, such as Active Storage's, are not named. Zoom 1 also
+Models a gem defines, such as Active Storage's, are not named.
+
+The same goes for every class in a directory under `app/` that Rails does
+not make — `app/services`, `app/queries`, `app/forms`, `app/policies`, any
+other: these are the parts the app's authors added. A class is named
+itself, or through a namespace it is in, when its classes serve one
+purpose together:
+
+```markdown
+`Loans` holds the lending rules; `Loans::DueDate` says when a loan is due.
+```
+
+Classes in `concerns` directories are mixed into others, and are not
+named. Rails' own directories — `assets`, `channels`, `controllers`,
+`helpers`, `javascript`, `jobs`, `mailboxes`, `mailers`, `models`, `views`
+— are not read: controllers follow the routes, and the rest is described
+in `spore.md` where it matters.
+
+Zoom 1 also
 checks that every table in `db/schema.rb` belongs to a model, to a
 `has_and_belongs_to_many` join table, or to a gem's model: a table nothing
 accounts for is data no model reaches. Zoom 2 checks that every
@@ -88,7 +107,11 @@ An entry names routes in one of three ways:
   `GET /old-books`. `ANY` names a route that answers every method.
 
 Zoom 2 checks both ways: every route the app's own files draw is served by
-exactly one feature, and every entry names a route the app draws. Serving
+exactly one feature, and every entry names a route the app draws. A route
+the app registers inside an engine it mounts, to a controller of its own —
+an admin dashboard's screen, say — is the app's too: `routes.rb` shows
+only the mount, but the app's code answers it, so a feature serves it by
+its `controller#action`, beside the mount's own entry. Serving
 the PATCH that `resources` draws serves the PUT beside it. A route a gem
 draws, such as Devise's, is counted per gem and need not be served; a
 feature may still name it. Zoom 2 also checks that every route's
@@ -99,8 +122,8 @@ requested.
 
 | Level | Write | Verify checks |
 |---|---|---|
-| 1 skeleton | each model, named under *Components* in `spore.md` | the app boots; every model it defines is named; every table has its model |
-| 2 connections | a `**Serves.**` line on each feature that has routes; every gem, under *Dependencies* | every route served by one feature, both ways; every action defined; every association valid, with its foreign key; the gems, both ways |
+| 1 skeleton | each model and each class in the app's own `app/` directories, named under *Components* in `spore.md` | the app boots; every model it defines is named, and every such class or a namespace it is in; every table has its model |
+| 2 connections | a `**Serves.**` line on each feature that has routes; every gem, under *Dependencies*; a `# feature:` comment in the tests of each feature | every route served by one feature, both ways, routes registered inside engines included; every action defined; every association valid, with its foreign key; the gems, both ways; every feature named by a test, both ways |
 | 3 contracts | nothing: the model files and `db/schema.rb` are the contract | — |
 
 ### Areas
@@ -116,6 +139,10 @@ and a gem listed under the *Dependencies* of one file.
 Zoom 1 fails until the app boots, so install its bundle first. Many routes
 share a feature; a route that serves none points to a feature `spore.md`
 does not have yet — draft it, and add it to the questions for the user.
+Tag the tests in `test/` or `spec/` with the feature each checks: system
+and integration tests usually map to one feature each. A feature no test
+checks is an open question in `progress.md`, not a reason to tag a test
+that does not check it.
 
 ### Gems, under Dependencies
 
@@ -128,6 +155,15 @@ Every gem the `Gemfile` names is listed under *Dependencies* in
 - `rails`, `propshaft`, `puma`, `sqlite3`, `debug`, `tzinfo-data` — what
   Rails generates for a new JSON app, kept as generated.
 - `pagy` — paginates the catalogue; lighter than kaminari.
+```
+
+What the app needs outside the Gemfile — a Python script's packages, a
+system tool its Dockerfile installs — is listed here too, in plain words
+without backticks, since only gems are checked:
+
+```markdown
+- Receipt scanning runs a Python script: Pillow and pytesseract, with the
+  system's tesseract-ocr.
 ```
 
 Zoom 2 compares the list with the gems `Gemfile.lock` lists under

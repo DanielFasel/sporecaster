@@ -86,8 +86,12 @@ func TestBoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(a.Routes) != 9 || len(a.Models) != 4 || !strings.HasPrefix(a.Rails, "8.") {
-		t.Errorf("Rails %s, %d routes, %d models; want 8.x, 9 and 4", a.Rails, len(a.Routes), len(a.Models))
+	if len(a.Routes) != 11 || len(a.Models) != 4 || !strings.HasPrefix(a.Rails, "8.") {
+		t.Errorf("Rails %s, %d routes, %d models; want 8.x, 11 and 4", a.Rails, len(a.Routes), len(a.Models))
+	}
+	want := class{Name: "Loans::DueDate", Dir: "app/services", File: "app/services/loans/due_date.rb"}
+	if !slices.Equal(a.Classes, []class{want}) {
+		t.Errorf("classes %v; want only %v", a.Classes, want)
 	}
 }
 
@@ -228,6 +232,38 @@ func TestModelNotNamed(t *testing.T) {
 	}
 }
 
+// A class in app/services, or any directory under app/ that Rails does not
+// make, is named under Components, or a namespace it is in is.
+func TestClassNotNamed(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	write(t, root, "app/services/loans/renewal.rb", "module Loans\n  class Renewal\n  end\nend\n")
+	write(t, root, "app/queries/overdue_loans.rb", "class OverdueLoans\nend\n")
+	write(t, root, "app/queries/concerns/dated.rb", "module Dated\nend\n")
+	r := result(t, s, root, "classes")
+	if want := `OverdueLoans (app/queries/overdue_loans.rb): not named under "## Components" in spore.md, nor is a namespace it is in`; issues(r) != want {
+		t.Errorf("want only %q, got:\n%s", want, issues(r))
+	}
+	if !strings.Contains(r.Label, "(app/queries, app/services)") {
+		t.Errorf("label %q does not say where it looked", r.Label)
+	}
+}
+
+// Every feature is checked by a test in test/ or spec/ that names it.
+func TestFeaturesNeedTheirTests(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	if err := os.Remove(filepath.Join(root, "test", "integration", "api_test.rb")); err != nil {
+		t.Fatal(err)
+	}
+	r := result(t, s, root, "features")
+	for _, id := range []string{"catalogue-api", "health-check", "loan-report"} {
+		if want := id + ": no test names this feature — add a `# feature: " + id + "` comment"; !strings.Contains(issues(r), want) {
+			t.Errorf("no issue %q in:\n%s", want, issues(r))
+		}
+	}
+}
+
 func TestTableWithoutAModel(t *testing.T) {
 	root, s := fixture(t)
 	requireRails(t, root)
@@ -294,6 +330,17 @@ func TestRouteDrift(t *testing.T) {
 		if !strings.Contains(issues(r), want) {
 			t.Errorf("no issue %q in:\n%s", want, issues(r))
 		}
+	}
+	// A route the app registers inside an engine, to its own controller, is
+	// the app's: routes.rb does not show it, but the app's code answers it.
+	edit(t, root, "spore.md", "**Serves.** `Kit::Engine`, `reports#index`", "**Serves.** `Kit::Engine`")
+	r = result(t, s, root, "routes — each of the app's own")
+	if want := "GET /admin/reports → reports#index (registered inside Kit::Engine, app/controllers/reports_controller.rb): no feature serves it — add `reports#index`"; !strings.Contains(issues(r), want) {
+		t.Errorf("no issue %q in:\n%s", want, issues(r))
+	}
+	edit(t, root, "app/controllers/reports_controller.rb", "def index", "def summary")
+	if r := result(t, s, root, "routes — each controller"); !strings.Contains(issues(r), "GET /admin/reports → reports#index (registered inside Kit::Engine") {
+		t.Errorf("an engine route's missing action is not reported: %v", r.Issues)
 	}
 	if g := result(t, s, root, "routes drawn by gems"); !strings.HasSuffix(g.Label, ": none") || !g.OK {
 		t.Errorf("gem routes: %v", g)

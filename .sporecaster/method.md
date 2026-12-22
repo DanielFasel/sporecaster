@@ -109,6 +109,17 @@ honest, and every change then means editing both. What the framework does
 not record — which feature a route serves, what a model is for — is what
 the spore adds.
 
+**The spore is the project's only spec.** Once a project uses
+sporecaster, its intent and structure are written in the spore and nowhere
+else: feature write-ups, file maps, architecture notes and drawings of the
+schema move into `spore.md` — or into nothing, when the code or the
+framework already records them — and are deleted. Rules the code must
+follow, such as "live updates are page refreshes, never custom channels",
+are Decisions. The file agents read their instructions from points to
+`.sporecaster/README.md`, and keeps only what is not about this project's
+intent: how to run things, how to behave in this workspace. Two records of
+the same intent drift, and an agent cannot tell which one is current.
+
 ## Three layers of verification
 
 - **Shape** — `sporecaster verify` confirms the code matches `spore.yaml`.
@@ -119,7 +130,9 @@ the spore adds.
   on review. It rots fastest, which is why it is a first-class file and why
   its links to `spore.yaml` are checked.
 - **Behaviour** — tests confirm the code does what `spore.md` says. The
-  acceptance criteria under each feature are their source.
+  acceptance criteria under each feature are their source, and each test
+  names the feature it checks, so verify can see that no feature is left
+  without one. Whether the test checks the right thing rests on review.
 
 A component is complete when all three hold.
 

@@ -42,8 +42,10 @@ architect rather than editing `spore.md` or `spore.yaml`.
 the shape is right. It does not mean the code does what it should.
 
 Write tests from the acceptance criteria of the features you implement, and
-name the feature id in each test — in a comment or the test name — so the
-link between `spore.md` and the test survives. A feature's Flow is covered
+name the feature each test checks in a comment at the start of a line —
+`// feature: lend-book` in Go, `# feature: lend-book` in Ruby — so the link
+between `spore.md` and the test survives: verify fails a feature no test
+names, and a test that names a feature `spore.md` does not have. A feature's Flow is covered
 by an integration test in the project's own test framework: trigger the
 action, assert the outcome. One test per behaviour — the spore is not a
 second place to test it.

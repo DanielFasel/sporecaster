@@ -75,8 +75,9 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   **shape** in `spore.yaml`; **behaviour** is what the code does, checked
   by tests.
 - **Part** — a unit of code the spore names, with its contract and
-  connections: a package in Go, declared in `spore.yaml`; a model in
-  Rails, named in `spore.md`. `reference.md` says what the parts are in
+  connections: a package in Go, declared in `spore.yaml`; in
+  Rails, a model, or a class in a directory the app added under `app/`,
+  such as a service, named in `spore.md`. `reference.md` says what the parts are in
   this project's language, and what to write for them at each zoom level.
 - **Component** — a piece of the system as `spore.md` describes it; it
   maps to one or more parts, or to none.
@@ -88,7 +89,9 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   per program — one per binary a module builds; a library has none.
 - **Feature** — a capability someone would notice if it disappeared. Each
   has a heading `### <id>: <title>` in `spore.md`; the id is stable, and
-  `spore.yaml` and tests refer to it.
+  `spore.yaml` and tests refer to it; each test names the
+  feature it checks in a `feature:` comment, and verify checks that every
+  feature has one.
 - **Entry point** — a way in for a user: a CLI command or an HTTP route.
   **Flow** — what happens when one is used, under its feature in
   `spore.md`. Where the language has them, `spore.yaml` adds the

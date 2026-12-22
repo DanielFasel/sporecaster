@@ -2,7 +2,9 @@
 #   bin/rails runner -e test -
 # in the app's root, with the bundle frozen, and reads the JSON it writes to
 # the file SPORECASTER_OUT names. It reports what the app draws and defines:
-# its routes and its Active Record models with their associations. It only
+# its routes — the routes it registers inside an engine too — its Active
+# Record models with their associations, and the classes in the directories
+# under app/ that the app added itself, such as app/services. It only
 # reads: it writes nothing in the app and opens no database connection.
 require "json"
 
@@ -71,6 +73,35 @@ routes = Rails.application.routes.routes.filter_map do |r|
   route
 end
 
+# Routes the app registers inside an engine it mounts, to a controller of its
+# own — an admin dashboard's screens, say. The engine draws them, so
+# routes.rb does not show them; they reach the app's code all the same. Each
+# is reported at the path the mount gives it, with the controller's file as
+# its source. Routes to the engine's own controllers stay the engine's.
+mounted = Rails.application.routes.routes.filter_map do |r|
+  target = r.app
+  target = target.app while target.is_a?(ActionDispatch::Routing::Mapper::Constraints)
+  [ r.path.spec.to_s.chomp("/"), target ] if target.is_a?(Class) && target < Rails::Engine
+end
+mounted.each do |mount, engine|
+  engine.routes.routes.each do |r|
+    next if r.internal
+    controller, action = r.defaults[:controller], r.defaults[:action]
+    next unless controller && action
+    klass = "#{controller.camelize}Controller".safe_constantize
+    file = klass && Object.const_source_location(klass.name)&.first
+    next unless file && where.call(file)[:app]
+    available = begin
+      !klass.new.send(:available_action?, action).nil?
+    rescue StandardError
+      false
+    end
+    routes << { verb: r.verb.to_s, path: mount + r.path.spec.to_s.delete_suffix("(.:format)"),
+                source: file.delete_prefix(root), app: true, gem: nil, engine: engine.name,
+                controller: controller, action: action, available: available }
+  end
+end
+
 # Models: every concrete Active Record class, with where it is defined and
 # each association Rails can or cannot resolve. The join models Rails makes
 # for has_and_belongs_to_many are its own, not the app's.
@@ -93,9 +124,27 @@ models = ActiveRecord::Base.descendants.reject(&:abstract_class?).filter_map do 
   { name: m.name, table: m.table_name }.merge(where.call(file)).merge(associations: associations)
 end.sort_by { |m| m[:name] }
 
+# Classes in the directories under app/ that Rails does not make — services,
+# queries, forms, policies: the parts the app's authors added. Each file is
+# named as the autoloader names it, so the app's own inflections count.
+# Concerns are mixed into other classes, and are not parts of their own.
+rails_dirs = %w[assets channels controllers helpers javascript jobs mailboxes mailers models views]
+inflector = Rails.autoloaders.main.inflector
+app_dir = Rails.root.join("app").to_s
+classes = Dir.children(app_dir).sort.flat_map do |dir|
+  base = File.join(app_dir, dir)
+  next [] if rails_dirs.include?(dir) || !File.directory?(base)
+  Dir.glob("#{base}/**/*.rb").sort.filter_map do |file|
+    segments = file.delete_prefix("#{base}/").delete_suffix(".rb").split("/")
+    next if segments.include?("concerns")
+    name = segments.map { |seg| inflector.camelize(seg, file) }.join("::")
+    { name: name, dir: "app/#{dir}", file: file.delete_prefix(root) }
+  end
+end
+
 configs = ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
 
 File.write(ENV.fetch("SPORECASTER_OUT"), JSON.generate({
   rails: Rails.version, databases: configs.map(&:name),
-  routes: routes, models: models,
+  routes: routes, models: models, classes: classes,
 }))

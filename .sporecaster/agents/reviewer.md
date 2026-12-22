@@ -131,7 +131,9 @@ promoted leaves contracts other code depends on unchecked.
 For every feature added or changed, check that it has acceptance criteria
 written from the outside (trigger, outcome, edge cases), and that the
 change includes or updates tests for them, including an integration test
-of its Flow.
+of its Flow, and that those tests name the feature in a `feature:`
+comment. Verify checks that every feature has a test naming it, not that
+the test checks the criteria: that part is yours.
 
 *Why:* `spore.md` is the descriptive layer and tests are the behavioural
 layer. Acceptance criteria are where the two meet. A feature with no
@@ -158,8 +160,9 @@ any links. Renaming a feature's title is free; renaming its ID is a spore
 change and should be called out as one.
 
 *Why:* the ID is the join between `spore.md`, `spore.yaml` and the
-tests. Verify catches a `spore.yaml` reference to a missing ID, but not a test that
-silently stopped referring to anything.
+tests. Verify catches a `spore.yaml` reference or a test's `feature:`
+comment naming a missing ID, but not a test whose comment still names the
+right feature after it stopped checking it.
 
 ## Reporting
 

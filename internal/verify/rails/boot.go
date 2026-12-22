@@ -25,6 +25,15 @@ type app struct {
 	Databases []string `json:"databases"`
 	Routes    []route  `json:"routes"`
 	Models    []model  `json:"models"`
+	Classes   []class  `json:"classes"`
+}
+
+// class is a class in one of the directories under app/ that the app added
+// itself, such as app/services.
+type class struct {
+	Name string `json:"name"`
+	Dir  string `json:"dir"` // app/services
+	File string `json:"file"`
 }
 
 type route struct {
@@ -39,6 +48,7 @@ type route struct {
 	Redirect   bool   `json:"redirect"`
 	RackApp    string `json:"rack_app"` // a Rack app's constant, mounted or routed to
 	Inline     bool   `json:"inline"`   // a block or lambda, which has no name
+	Engine     string `json:"engine"`   // the engine it is registered inside, if any
 }
 
 type model struct {
