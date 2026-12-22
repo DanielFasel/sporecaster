@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/types"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -46,6 +47,34 @@ func (m *module) importPath(rel string) string {
 		return m.path
 	}
 	return m.path + "/" + rel
+}
+
+// contains reports whether the import path p belongs to the module.
+func (m *module) contains(p string) bool {
+	return p == m.path || strings.HasPrefix(p, m.path+"/")
+}
+
+// rel returns the directory of the module's import path p, relative to the
+// module root.
+func (m *module) rel(p string) string {
+	if p == m.path {
+		return "."
+	}
+	return strings.TrimPrefix(p, m.path+"/")
+}
+
+// own returns the module's packages that have non-test Go files, sorted by
+// import path: the packages spore.yaml must declare. Directories holding only
+// tests do not count; testdata, vendor and nested modules are never loaded.
+func (m *module) own() []*packages.Package {
+	var out []*packages.Package
+	for p, pkg := range m.byPath {
+		if m.contains(p) && len(pkg.GoFiles) > 0 {
+			out = append(out, pkg)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].PkgPath < out[j].PkgPath })
+	return out
 }
 
 // errorsOf formats the errors the build system and the type checker reported

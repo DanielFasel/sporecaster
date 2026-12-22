@@ -100,6 +100,14 @@ packages:
 import graph in both directions — declared but not imported is a failure, and
 imported but not declared is a failure.
 
+**Every package in the module is declared**, under `core` or `packages`. A
+package that exists only in the code fails zoom 1, and any import of it fails
+zoom 2 at the importer: a package added without a decision is the most
+common way code outgrows its spore. Directories holding only tests do not
+count, nor do `testdata`, `vendor` and nested modules, which the go command
+leaves out. A package with nothing to declare yet still gets an entry — a
+name, a `kind` and a one-line `description`.
+
 ### Non-internal packages
 
 If a package lives outside `internal/`, declare its exact location with `go_path`:

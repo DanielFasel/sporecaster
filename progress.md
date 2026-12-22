@@ -9,8 +9,8 @@
 - Zoom 0 — intent: spore.md has its sections, names every package as a component, and every command, route and flow names a documented feature (opt-in)
 - Loading: spore.yaml is read strictly — unknown fields, missing `app`/`language`, duplicate packages and names that resolve to no package are all reported at once, before any check runs
 - The Go checker loads the module once through `go/packages`, with types: build tags count, calls are resolved by type
-- Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks
-- Zoom 2 — connections: import graph (declared vs actual, both directions), CLI commands handled in core (literal or constant cases), os.Exit only in `terminates_at` (under any import name), sentinel errors exported, goroutines started by name and stoppable where declared, internal channels made/sent/received (incl. range)/closed with their declared element type
+- Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
+- Zoom 2 — connections: import graph (declared vs actual, both directions; imports of undeclared module packages named at the importer), CLI commands handled in core (literal or constant cases), os.Exit only in `terminates_at` (under any import name), sentinel errors exported, goroutines started by name and stoppable where declared, internal channels made/sent/received (incl. range)/closed with their declared element type
 - Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields (embedded too); methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
 - Rails: placeholder checker reports "not implemented" instead of passing
 - Checker tests: `internal/verify/golang/testdata/calc` is a small project that matches its spore; each test case breaks one thing and expects the matching zoom 1–3 issue

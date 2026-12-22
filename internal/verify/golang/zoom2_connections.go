@@ -10,13 +10,16 @@ import (
 )
 
 // checkImports: the unit imports exactly the spore packages it declares
-// under imports, no more and no fewer.
-func checkImports(u *unit, byImportPath map[string]*unit) spore.Result {
+// under imports, no more and no fewer, and no package of the module that
+// spore.yaml does not declare at all.
+func checkImports(u *unit, byImportPath map[string]*unit, mod *module) spore.Result {
 	r := newResult(2, u, "import graph")
 	actual := map[string]bool{}
 	for p := range u.pkg.Imports {
 		if v, ok := byImportPath[p]; ok {
 			actual[v.name] = true
+		} else if mod.contains(p) {
+			r.fail("imports %s, a package spore.yaml does not declare", mod.rel(p))
 		}
 	}
 	want := map[string]bool{}

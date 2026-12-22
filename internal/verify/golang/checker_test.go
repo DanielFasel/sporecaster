@@ -48,6 +48,24 @@ func TestReportsDrift(t *testing.T) {
 			issue: "missing file: parser.go",
 		},
 		{
+			name: "package not in the spore",
+			code: func(t *testing.T, root string) {
+				write(t, root, "internal/sneaky/sneaky.go", "package sneaky\n\nfunc Do() {}\n")
+			},
+			zoom:  1,
+			issue: "internal/sneaky (package sneaky) is not declared",
+		},
+		{
+			name: "import of a package not in the spore",
+			code: func(t *testing.T, root string) {
+				write(t, root, "internal/sneaky/sneaky.go", "package sneaky\n\nfunc Do() {}\n")
+				edit(t, root, "internal/eval/eval.go", "\"fmt\"\n", "\"fmt\"\n\n\t\"example.com/calc/internal/sneaky\"\n")
+				edit(t, root, "internal/eval/eval.go", "\treturn eval(e, 0)\n", "\tsneaky.Do()\n\treturn eval(e, 0)\n")
+			},
+			zoom:  2,
+			issue: "eval — import graph: imports internal/sneaky, a package spore.yaml does not declare",
+		},
+		{
 			name: "package declaration differs",
 			code: func(t *testing.T, root string) {
 				edit(t, root, "internal/parse/parse.go", "package parse", "package parser")
@@ -415,6 +433,13 @@ func TestAccepts(t *testing.T) {
 			},
 		},
 		{
+			name: "directories with only tests",
+			code: func(t *testing.T, root string) {
+				write(t, root, "e2e_test.go", "package calc_test\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n")
+				write(t, root, "internal/e2e/e2e_test.go", "package e2e\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n")
+			},
+		},
+		{
 			name: "file excluded by a build tag",
 			code: func(t *testing.T, root string) {
 				write(t, root, "internal/parse/gen.go", "//go:build ignore\n\npackage main\n\nfunc main() {}\n")
@@ -570,6 +595,9 @@ func appendTo(t *testing.T, root, file, text string) {
 
 func write(t *testing.T, root, file, text string) {
 	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(root, filepath.FromSlash(file))), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(file)), []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}

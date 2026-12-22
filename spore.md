@@ -91,6 +91,9 @@ the issues under each failure.
 - Given a `spore.yaml` with `intent`, zoom 0 fails when `spore.md` lacks a
   required section, a package is not named under *Components*, or a
   command, route or flow names no declared feature.
+- Given a Go package in the module that `spore.yaml` does not declare,
+  verify fails at zoom 1 naming its directory, and at zoom 2 naming every
+  package that imports it.
 - Given `language: rails`, verify fails with "structural checks not
   implemented" rather than passing.
 
@@ -214,6 +217,11 @@ read only by the agents that shape or review the spore:
   Every package must appear in `spore.md`, but not the reverse, because
   intent-only components and features are how a mixed project records
   the parts `spore.yaml` does not cover.
+- **The spore declares every package the code has.** Verify fails for a
+  Go package `spore.yaml` does not name, even one nothing imports.
+  Rejected: checking only the packages the spore declares, which let an
+  agent add a package, import it, and keep verify green — the drift
+  sporecaster exists to catch.
 - **Contracts are compared as source; relations are decided by type.**
   Signatures, fields and types are compared as the Go source `spore.yaml`
   writes them, without parameter names, which are not part of a contract.

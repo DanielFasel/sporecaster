@@ -63,6 +63,7 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 			results = append(results, checkPackage(u))
 		}
 	}
+	results = append(results, checkAllDeclared(mod, byImportPath))
 
 	// ── Zoom 2: connections ─────────────────────────────────────────────
 
@@ -77,7 +78,7 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 
 	for _, u := range units {
 		if u.pkg != nil {
-			results = append(results, checkImports(u, byImportPath))
+			results = append(results, checkImports(u, byImportPath, mod))
 		}
 	}
 	if core := loaded(s.Core.Name); core != nil {

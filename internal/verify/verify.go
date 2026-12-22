@@ -91,9 +91,9 @@ func zoomDescription(z int) string {
 	case 0:
 		return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, and that every entry point and flow belongs to a documented feature."
 	case 1:
-		return "Checking that every declared package directory exists with its declared files, and holds a Go package with the declared name that loads and type-checks. Files a build tag excludes do not count."
+		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
 	case 2:
-		return "Checking that the import graph matches spore.yaml, CLI commands are handled, os.Exit is used only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
+		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled, os.Exit is used only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
 	case 3:
 		return "Checking the public contracts: exported symbols and their kinds, signatures (parameter names aside), struct fields, the methods of interfaces and of types that declare them, var/const types, and implements."
 	default:

@@ -25,7 +25,7 @@ The codebase is what grows from them. Sporecaster keeps all three in step.
 
 Not every fact belongs in both. A fact a reviewer cares about and a script can check goes in `spore.yaml`; one a script cannot check goes in `spore.md`. This is decided per component — a Go core package is shape-heavy, a Rails page lives in `spore.md`.
 
-**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — package declarations, imports, public contracts, goroutines and channels — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature.
+**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, imports, public contracts, goroutines and channels — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature.
 
 A green verify means the shape is intact. It does not mean the code is correct: verify checks shape, tests check behaviour. Both are necessary.
 

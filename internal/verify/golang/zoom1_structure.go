@@ -29,6 +29,20 @@ func checkDir(u *unit, root string) spore.Result {
 	return r.Result
 }
 
+// checkAllDeclared: every Go package in the module is the core or a package
+// of the spore. A package only the code knows about is how a codebase most
+// often outgrows its spore: added and imported without anyone deciding it.
+func checkAllDeclared(mod *module, byImportPath map[string]*unit) spore.Result {
+	r := spore.Result{Zoom: 1, Label: "every Go package in the module is declared in spore.yaml", OK: true}
+	for _, p := range mod.own() {
+		if _, ok := byImportPath[p.PkgPath]; !ok {
+			r.OK = false
+			r.Issues = append(r.Issues, fmt.Sprintf("%s (package %s) is not declared", mod.rel(p.PkgPath), p.Name))
+		}
+	}
+	return r
+}
+
 // checkPackage: the build system finds a Go package in the unit's directory,
 // with the package name spore.yaml expects, and it loads and type-checks.
 // Files a build tag excludes do not count, as they do not for `go build`.
