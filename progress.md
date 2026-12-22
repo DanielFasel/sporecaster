@@ -1,58 +1,64 @@
 # Progress
 
+<!--
+Where the work stands, so the next session, a person's or an agent's, can
+pick it up. Read it before changing anything; update it before you stop.
+Keep the sections, even empty ones.
+-->
+
 ## First loop
-`sporecaster verify` — load spore.yaml, run Go structural checks, print a pass/fail report.
 
-## Completed
+`sporecaster verify` — load spore.yaml, run the Go checks, print a pass/fail report. Done.
 
-### Verify
-- Zoom 0 — intent: spore.md has its sections, names every package as a component, and every command, route and flow names a documented feature (opt-in)
-- Loading: spore.yaml is read strictly — unknown fields, missing `app`/`language`, duplicate packages and names that resolve to no package are all reported at once, before any check runs
+## Done
+
+**Loading**
+- spore.yaml is read strictly: unknown fields, a missing `app` or `language`, duplicate packages and names that resolve to no package are all reported at once, before any check runs
+
+**Verify**
+- Zoom 0 — intent: spore.md has its sections, names every package as a component, every command, route and flow names a documented feature, and no template placeholder is left (opt-in through `intent`)
 - The Go checker loads the module once through `go/packages`, with types: build tags count, calls are resolved by type
 - Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
-- Zoom 2 — connections: import graph (declared vs actual, both directions; imports of undeclared module packages named at the importer), CLI commands handled in core (literal or constant cases), os.Exit only in `terminates_at` (under any import name), sentinel errors exported, goroutines started by name and stoppable where declared, internal channels made/sent/received (incl. range)/closed with their declared element type
-- Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields (embedded too); methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
-- Rails: placeholder checker reports "not implemented" instead of passing
-- Checker tests: `internal/verify/golang/testdata/calc` is a small project that matches its spore; each test case breaks one thing and expects the matching zoom 1–3 issue
+- Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the core (literal or constant cases); os.Exit only in `terminates_at`, under any import name; sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
+- Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields, embedded ones too; methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
+- Rails: the placeholder checker reports "not implemented" instead of passing
+- Tests: `internal/verify/golang/testdata/calc` matches its spore, and each case breaks one thing and expects the matching issue; the intent checker, the loader and init have tests from their acceptance criteria
 
-### Spore model
-- Packages, core, exports (func, struct, interface, var, const), error handling, external channels (commands, routes), goroutines, internal channels, flows
-- `feature:` on commands, routes and flows; top-level `intent` field naming spore.md
+**Spore model**
+- Packages, core, exports (func, struct, interface, var, const, type, with methods on any named type), error handling, external channels (commands, routes), goroutines, internal channels, flows
+- `feature:` on commands, routes and flows; top-level `intent` naming spore.md
 
-### Commands
+**Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing|--update`
-- `init` lives in `scaffold`, tested against its acceptance criteria on temporary directories; `main` only parses and dispatches
+- `init` lives in `scaffold`; `main` only parses and dispatches
 
-### Agents and docs
-- Shipped: `.sporecaster/README.md` (rules, words, commands, agent table — read by every agent), `method.md` (reasoning, read by architect/reviewer/convert), `reference.md` (spore.yaml fields for the project's language), five agents; templates for spore.md and spore.yaml
+**Agents and docs**
+- Shipped: `.sporecaster/README.md` (rules and words, read by every agent), `method.md` (reasons), `reference.md` (formats: a shared part plus the language's), five agents that add only what their role needs; templates for spore.md, spore.yaml and progress.md
+- The templates leave `{{placeholders}}` that zoom 0 reports, so an unwritten spore never passes
+- Tests keep the reference honest: every spore.yaml field appears in it, and every example in it decodes strictly
 - Project layout: the project owns spore.md, spore.yaml, progress.md and AGENTS.md; sporecaster owns `.sporecaster/` and one marked block in AGENTS.md, both refreshed by `init --update`
 - This repo is set up by `init` like any project: its `.sporecaster/` is generated from `assets/`, committed, and checked by a test
 
----
+## In progress
 
 ## Next
 
-### Tests
 - Feature → test link: verify that every feature id is referenced by at least one test
+- Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
+- HTTP and web: verify that declared routes have handlers wired to the declared handler package; a route table and the features from spore.md in the visualiser
+- Rails: real checks for routes, models and associations, service objects
+- Deferred: the `visualizer` HTTP server goroutine blocks in `http.ListenAndServe`; it needs a graceful shutdown before it can be declared in spore.yaml
 
-### Flows
-- Check that a flow's step packages exist and that its package sequence is consistent with the import graph
-- Generate integration test stubs from flows
+## Open questions
 
-### HTTP and web
-- Verify that declared routes have handlers wired to the declared handler package
-- Visualiser: route table; show features from spore.md
-
-### Rails
-- Real checks for Rails conventions: routes, models and associations, service objects
-
----
+- Should zoom 0 run whenever spore.md exists, rather than only when `intent` names it? Opt-in protected existing spores; before 1.0 there may be none worth protecting.
+- Should the core become a package with `kind: entry`, rather than a section of its own? `Core` and `Package` are near-duplicates in the model.
+- Should `terminates_at` also govern `log.Fatal` and its kin, which end the process as surely as `os.Exit`?
 
 ## Known gaps
 
-- External dependencies (`gopkg.in/yaml.v3` etc.) not declared in spore.yaml
+- `inspect` listens on all interfaces (`:7171`), so anyone on the network can read the project's structure; `server.go` also assigns to a captured variable inside a handler, a data race
+- `verify.go` is language-neutral, yet its zoom descriptions are written for Go
+- External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
 - `verify <path>` reads the spore at path but always checks the code in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
-
-## Deferred
-- `visualizer` HTTP server goroutine — blocks in `http.ListenAndServe`; needs graceful shutdown and a goroutine declaration in spore.yaml

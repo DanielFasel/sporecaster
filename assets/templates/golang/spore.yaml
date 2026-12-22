@@ -1,132 +1,28 @@
+# The shape half of the spore. Every field, and what verify checks for it, is
+# in .sporecaster/reference.md; .sporecaster/agents/architect.md fills it in
+# zoom level by zoom level.
+
 app: my-app
-description: >
-  What this application does, in one or two sentences.
+description: "{{One line: what my-app does.}}"
 language: golang
-go_layout: internal   # packages resolve to internal/<name> unless go_path overrides
-intent: spore.md      # the intent half of the spore; enables zoom 0 checks
+go_layout: internal     # packages live under internal/ unless go_path says otherwise
+intent: spore.md        # the intent half; turns on the zoom 0 checks
 
 error_handling:
-  terminates_at: main   # only this package may call os.Exit
-  strategy: >
-    All packages return errors to callers, wrapping with %w.
-    main converts errors to stderr and exits with code 1.
+  terminates_at: main   # only the main package may call os.Exit
+  strategy: Packages return wrapped errors; main prints them and exits 1.
   sentinels_are_exported: true
 
 core:
   name: my-app
   kind: entry
   go_path: cmd/my-app
-  go_package: main
-  description: CLI entry point, command dispatch, dependency wiring
   files:
     - name: main.go
-      role: Argument parsing, command dispatch, interface wiring
   imports: []
-  exports: []
-
-
-# ── Packages ──────────────────────────────────────────────────────────────────
-# What the app is made of. Each package declares what it is, what it exposes,
-# and what it depends on.
-#
-# kind: shared    data-contract package; few or no imports, exports mainly types
-# kind: internal  library package used within this app
-#
-# Supported export kinds: func, struct, interface, var, const
-#
-# - name: loader
-#   kind: internal
-#   description: Reads and parses the spec file
-#   go_path: ""                      # omit if package lives at internal/<name>
-#   files:
-#     - name: loader.go
-#       role: YAML parsing and validation
-#   imports:
-#     - spore                         # internal packages only; not stdlib or third-party
-#   exports:
-#     - name: Load
-#       kind: func
-#       signature: "(path string) (*spore.Spore, error)"
-#     - name: Spore
-#       kind: struct
-#       fields:
-#         - { name: App,      type: string }
-#         - { name: Language, type: string }
-#     - name: Checker
-#       kind: interface
-#       methods:
-#         - { name: Run, signature: "(s *spore.Spore, root string) []Result" }
-#     - name: ErrNotFound
-#       kind: var
-#       type: "error"
 
 packages: []
 
-
-# ── External channels ──────────────────────────────────────────────────────────
-# How the app communicates with the outside world.
-# Common types: cli, http, websocket, grpc, file, stdin_stdout, message_queue
-#
-# - name: cli
-#   type: cli
-#   description: User-facing command-line interface
-#   commands:
-#     - name: verify
-#       usage: "myapp verify [path]"
-#       description: Run checks against the spec at the given path
-#       feature: verify-project        # a feature id from spore.md
-
 external_channels: []
-
-
-# ── Goroutines ─────────────────────────────────────────────────────────────────
-# Long-running goroutines with non-trivial lifecycles. Only declare goroutines
-# that cross a package boundary, run for a meaningful duration, or have a subtle
-# shutdown condition. Ad-hoc go func() calls for quick parallel work don't need
-# to be listed.
-#
-# started_by and stopped_by name the package responsible for each.
-#
-# - name: workerLoop
-#   started_by: worker
-#   stopped_by: worker
-
-goroutines: []
-
-
-# ── Internal channels ──────────────────────────────────────────────────────────
-# Go channels that cross package boundaries. Channels used only within a single
-# function don't need to be declared. Exactly one package owns and closes each
-# channel — this prevents double-close panics.
-#
-# - name: jobs
-#   type: "chan Check"
-#   owned_by: verify
-#   senders: [verify]
-#   receivers: [worker]
-#   closed_by: verify
-
-internal_channels: []
-
-
-
-# ── Flows ──────────────────────────────────────────────────────────────────────
-# The checkable half of a feature's flow: trigger, package sequence, outcome.
-# The behaviour itself (what the user sees, edge cases, acceptance criteria)
-# lives under the feature in spore.md; `feature` links the two. Omit
-# `steps` where the framework decides the path and the sequence proves nothing.
-# Flows are the natural source for integration tests.
-#
-# - name: verify-project
-#   trigger: "myapp verify [path]"
-#   steps:
-#     - package: my-app
-#       action: parses path argument, defaults to ./spore.yaml
-#     - package: loader
-#       action: reads and parses spec file
-#     - package: verify
-#       action: runs checker, collects results, prints report
-#   outcome: exits 0 if all checks pass, exits 1 on any failure
-#   feature: verify-project
 
 flows: []

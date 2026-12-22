@@ -23,13 +23,13 @@ The codebase is what grows from them. Sporecaster keeps all three in step.
 
 **2. Define the shape.** `spore.yaml` declares the packages and how they connect. Every command, route and flow names the feature it serves in `spore.md`.
 
-Not every fact belongs in both. A fact a reviewer cares about and a script can check goes in `spore.yaml`; one a script cannot check goes in `spore.md`. This is decided per component — a Go core package is shape-heavy, a Rails page lives in `spore.md`.
+Each fact lives in one of the two, decided per component: a Go core package is shape-heavy, a Rails page lives in `spore.md`. The rule is in [the README every agent reads](assets/sporecaster/README.md#rules), the reasoning in [method.md](assets/sporecaster/method.md).
 
-**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, imports, public contracts, goroutines and channels — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature.
+**3. Verify it holds.** `sporecaster verify` checks that the code matches `spore.yaml` — every package declared, imports, public contracts, goroutines and channels — and that the two files still link up: every package described in `spore.md`, every entry point and flow tied to a documented feature, no template placeholder left.
 
 A green verify means the shape is intact. It does not mean the code is correct: verify checks shape, tests check behaviour. Both are necessary.
 
-**4. Grow with agents.** `init` adds one line to your `AGENTS.md` pointing agents to `.sporecaster/README.md`, which gives them the rules and the instructions for their task:
+**4. Grow with agents.** `init` adds a short marked block to your `AGENTS.md` pointing agents to `.sporecaster/README.md`, which gives them the rules and the instructions for their task:
 
 | Agent | Role |
 |---|---|
@@ -52,19 +52,21 @@ sporecaster verify
 sporecaster inspect                             # web view at http://localhost:7171
 ```
 
-`init` writes the files your project owns — `spore.md`, `spore.yaml`, `progress.md` — only when they are missing, and adds a marked block to `AGENTS.md` without touching the rest of it. Everything else goes under `.sporecaster/`, which belongs to sporecaster:
+`init` writes the files your project owns — `spore.md`, `spore.yaml`, `progress.md` — only when they are missing, and adds a marked block to `AGENTS.md` without touching the rest of it. The templates leave `{{placeholders}}`, and `verify` lists every one still to fill in. Everything else goes under `.sporecaster/`, which belongs to sporecaster:
 
 ```
 .sporecaster/
-  README.md      every agent reads this first: rules, words, commands, which agent for which task
+  README.md      every agent reads this first: the rules, the words, the commands, which agent for which task
   method.md      the reasoning, read by the agents that shape or review the spore
-  reference.md   the spore.yaml fields for your project's language
+  reference.md   the format of spore.md and of spore.yaml for your project's language
   agents/        architect, builder, debugger, reviewer (and convert while converting)
 ```
 
 ```
 sporecaster init --update    # refresh .sporecaster/ after upgrading sporecaster
 ```
+
+Verifying a Go project needs the `go` command, as building it does: verify loads the module the way `go build` does.
 
 In this repo, the shipped files live in `assets/`; the repo's own `.sporecaster/` is generated from them.
 

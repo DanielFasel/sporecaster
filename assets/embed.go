@@ -1,9 +1,10 @@
 // Package assets embeds everything `sporecaster init` writes into a project.
 //
 // The sporecaster/ directory mirrors a project's .sporecaster/ exactly, apart
-// from reference.md, which is chosen per language from reference/. The
-// templates seed the files the project owns: spore.md, spore.yaml, and the
-// pointer block added to AGENTS.md.
+// from reference.md, which is reference/common.md followed by the part for
+// the project's language. The templates seed the files the project owns:
+// spore.md, spore.yaml, progress.md, and the pointer block added to
+// AGENTS.md.
 package assets
 
 import (
@@ -16,6 +17,9 @@ import (
 //go:embed sporecaster
 var tool embed.FS
 
+//go:embed reference/common.md
+var referenceCommon []byte
+
 //go:embed reference/golang.md
 var referenceGolang []byte
 
@@ -24,6 +28,9 @@ var templateGolang []byte
 
 //go:embed templates/spore.md
 var TemplateIntent []byte
+
+//go:embed templates/progress.md
+var TemplateProgress []byte
 
 //go:embed templates/agents-pointer.md
 var AgentsPointer []byte
@@ -67,11 +74,15 @@ func SporeTemplate(language string) ([]byte, error) {
 	}
 }
 
+// reference returns the reference for language: the part every language
+// shares, then the language's own.
 func reference(language string) ([]byte, error) {
+	var part []byte
 	switch language {
 	case "golang":
-		return referenceGolang, nil
+		part = referenceGolang
 	default:
 		return nil, fmt.Errorf("no reference for language %q", language)
 	}
+	return append(append([]byte{}, referenceCommon...), part...), nil
 }

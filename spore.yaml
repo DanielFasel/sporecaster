@@ -6,12 +6,7 @@ intent: spore.md                # intent half of the spore; enables zoom 0 check
 
 error_handling:
   terminates_at: main           # The named package MAY call os.Exit; all others MUST NOT.
-  strategy: >
-    All packages return errors to their callers, wrapping with %w to preserve the
-    chain. main converts any returned error into a message on stderr and exits with
-    code 1. The one exception is verify: individual check failures are represented
-    as data (Result.OK = false, with issues) rather than errors, and verify.Run
-    reports overall success as a bool.
+  strategy: Packages return wrapped errors; main prints them and exits 1. Failed checks are results, not errors.
   sentinels_are_exported: true
 
 core:
@@ -37,12 +32,12 @@ packages:
   - name: assets
     kind: internal
     go_path: assets
-    description: Embeds everything init writes into a project and defines the contents of .sporecaster/.
+    description: Embeds everything init writes into a project; ToolFiles defines the contents of .sporecaster/.
     files:
       - name: embed.go
         role: Embeds and exposes the shipped files; ToolFiles defines the contents of .sporecaster/
       - name: sporecaster/README.md
-        role: Entry point every agent reads; shipped as .sporecaster/README.md
+        role: The rules and the words every agent reads first; shipped as .sporecaster/README.md
       - name: sporecaster/method.md
         role: Reasoning for the architect, reviewer and convert agents; shipped as .sporecaster/method.md
       - name: sporecaster/agents/architect.md
@@ -55,12 +50,16 @@ packages:
         role: Reviewer agent instructions — what to check on every change, and why
       - name: sporecaster/agents/convert.md
         role: Conversion guide for existing projects
+      - name: reference/common.md
+        role: The format of spore.md and the spore.yaml fields every language shares; the start of .sporecaster/reference.md
       - name: reference/golang.md
-        role: spore.yaml field reference for Go; shipped as .sporecaster/reference.md
+        role: The Go part of .sporecaster/reference.md
       - name: templates/spore.md
-        role: spore.md starter template (language-independent)
+        role: spore.md starter, with placeholders zoom 0 reports
       - name: templates/golang/spore.yaml
-        role: spore.yaml starter template for Go
+        role: spore.yaml starter for Go
+      - name: templates/progress.md
+        role: progress.md starter; its sections are the progress format
       - name: templates/agents-pointer.md
         role: The marked block init adds to a project's AGENTS.md
     imports: []
@@ -74,6 +73,9 @@ packages:
         description: Returns the starter spore.yaml for language.
         signature: "(language string) ([]byte, error)"
       - name: TemplateIntent
+        kind: var
+        type: "[]byte"
+      - name: TemplateProgress
         kind: var
         type: "[]byte"
       - name: AgentsPointer
@@ -348,7 +350,7 @@ packages:
     description: Starts the local web UI and blocks until interrupted.
     files:
       - name: visualizer.go
-        role: Serve entry point, wires spore data and verify results to the HTTP handler
+        role: Serve, which wires the spore and the verify results to the HTTP handler
     imports:
       - spore
       - visualizer/server
@@ -381,9 +383,11 @@ flows:
       - package: sporecaster
         action: parse path argument (default ./spore.yaml), select language checker, wire dependencies
       - package: loader
-        action: read spore.yaml from disk, validate required fields, construct *spore.Spore
+        action: read spore.yaml strictly into a *spore.Spore
+      - package: verify/intent
+        action: check the links between spore.md and spore.yaml (zoom 0)
       - package: verify/golang
-        action: run zoom 1/2/3 checks against the codebase
+        action: check the code against spore.yaml (zoom 1-3)
       - package: verify
         action: aggregate results, print grouped report to stdout
     outcome: exits 0 if all checks pass, exits 1 on any failure
@@ -395,9 +399,11 @@ flows:
       - package: sporecaster
         action: parse path argument, select language checker
       - package: loader
-        action: read and parse spore.yaml into *spore.Spore
+        action: read spore.yaml strictly into a *spore.Spore
+      - package: verify/intent
+        action: check the links between spore.md and spore.yaml (zoom 0)
       - package: verify/golang
-        action: run all zoom checks, return results slice
+        action: check the code against spore.yaml (zoom 1-3)
       - package: visualizer
         action: start HTTP server with spore data and verify results
       - package: visualizer/server

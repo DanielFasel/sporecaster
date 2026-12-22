@@ -17,8 +17,8 @@ changed first, on purpose.
 
 - Read `spore.md`, `spore.yaml` and `progress.md` before changing anything.
 - Run `sporecaster verify` after every change. It must pass.
-- Changing a public contract, an import or an entry point means changing
-  `spore.yaml` in the same change.
+- Adding a package, or changing a public contract, an import or an entry
+  point, means changing `spore.yaml` in the same change.
 - Changing behaviour a user would notice means changing its feature in
   `spore.md` in the same change.
 - Each fact has one home:
@@ -29,7 +29,9 @@ changed first, on purpose.
   | yes | no | `spore.md`, and a test where behaviour can be tested |
   | no | — | the code |
 
-- Do not edit `.sporecaster/` by hand: `sporecaster init --update` replaces it.
+- Before you stop, update `progress.md`, in the sections it has.
+- Do not edit `.sporecaster/` by hand: `sporecaster init --update` replaces
+  it.
 
 ## Which instructions to follow
 
@@ -43,11 +45,11 @@ changed first, on purpose.
 
 Paths are relative to `.sporecaster/`. Also there:
 
-- `reference.md` — every field `spore.yaml` can hold in this project's
-  language.
-- `method.md` — why the method works this way, how to choose between the
-  two files for each component, and how to write `spore.md`. The architect,
-  reviewer and convert instructions tell you when to read it.
+- `reference.md` — the format of `spore.md` and of `spore.yaml` in this
+  project's language, and what verify checks in each.
+- `method.md` — why the method works this way, and how to decide, per
+  component, which file a part of the system belongs in. The architect,
+  reviewer and convert instructions say when to read it.
 
 ## Commands
 
@@ -64,18 +66,22 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   by tests.
 - **Component** — a part of the system as `spore.md` describes it; it maps
   to one or more **packages** in `spore.yaml`, or to none.
+- **Core** — the package the program starts in. Every other package is
+  declared under `packages`.
 - **Feature** — a capability someone would notice if it disappeared. Each
   has a heading `### <id>: <title>` in `spore.md`; the id is stable, and
   `spore.yaml` and tests refer to it.
-- **Entry point** — a CLI command or HTTP route. **Flow** — what happens
-  when one is used: behaviour in `spore.md`, the checkable mapping in
-  `spore.yaml`.
+- **Entry point** — a way in for a user: a CLI command or an HTTP route.
+  **Flow** — what happens when one is used: behaviour in `spore.md`, the
+  checkable mapping in `spore.yaml`.
+- **First loop** — the smallest path through the app that proves it works
+  end to end. It is built first.
 - **Zoom levels** — the depth verify reports at, shallowest first. Fix the
   lowest failing level first:
 
   | Level | Checks | A failure means |
   |---|---|---|
-  | 0 intent | `spore.md` and `spore.yaml` link up | a package not described, or an entry point or flow without a documented feature — a spore problem, for the architect |
-  | 1 skeleton | packages and files exist | something was moved, renamed or never created |
+  | 0 intent | `spore.md` and `spore.yaml` link up, and no template placeholder is left | a package not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
+  | 1 skeleton | every package exists, with its files, and the code has no package the spore lacks | something was moved, renamed, never created, or added without a decision |
   | 2 connections | imports, entry points, goroutines, channels | the dependency graph has drifted |
   | 3 contracts | exported names, signatures, fields, methods | a contract changed in the code or in `spore.yaml` but not both |

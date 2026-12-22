@@ -44,7 +44,30 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 		checkComponents(name, s, doc),
 		checkEntryPoints(name, s, doc),
 		checkFlows(name, s, doc),
+		checkPlaceholders(name, s, doc),
 	}
+}
+
+// checkPlaceholders fails while a template placeholder — text in double
+// braces — is left in spore.md outside code, or in the app's description in
+// spore.yaml. A spore straight from init therefore fails verify, and says
+// what is left to fill in.
+func checkPlaceholders(name string, s *spore.Spore, doc document) spore.Result {
+	var issues []string
+	for _, p := range doc.placeholders {
+		issues = append(issues, fmt.Sprintf("line %d: %s", p.line, shorten(p.text, 72)))
+	}
+	if p := placeholderRE.FindString(s.Description); p != "" {
+		issues = append(issues, "spore.yaml description: "+shorten(p, 72))
+	}
+	return result(name+" — no template placeholders left", issues)
+}
+
+func shorten(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…}}"
+	}
+	return s
 }
 
 func checkSections(name string, doc document) spore.Result {

@@ -89,7 +89,7 @@ func zoomLabel(z int) string {
 func zoomDescription(z int) string {
 	switch z {
 	case 0:
-		return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, and that every entry point and flow belongs to a documented feature."
+		return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
 	case 1:
 		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
 	case 2:

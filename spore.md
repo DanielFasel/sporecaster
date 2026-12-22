@@ -70,8 +70,9 @@ files.
 `sporecaster/` directory mirrors a project's `.sporecaster/`, and its
 `ToolFiles` function is the one definition of what that directory holds,
 used by `init` and by the test that keeps this repo's own copy current. It
-also holds the language references and the templates for `spore.md`,
-`spore.yaml` and the `AGENTS.md` block. It lives at the module root rather
+also holds the reference — a part every language shares and a part per
+language, joined into a project's `reference.md` — and the templates for
+`spore.md`, `spore.yaml`, `progress.md` and the `AGENTS.md` block. It lives at the module root rather
 than under `internal/` so that the files it embeds sit next to it.
 
 ## Features
@@ -102,6 +103,9 @@ the issues under each failure.
 - Given a Go package in the module that `spore.yaml` does not declare,
   verify fails at zoom 1 naming its directory, and at zoom 2 naming every
   package that imports it.
+- Given `intent`, and a template placeholder (`{{…}}`) left in `spore.md`
+  outside code or in the app's `description`, zoom 0 fails listing each
+  one.
 - Given `language: rails`, verify fails with "structural checks not
   implemented" rather than passing.
 
@@ -147,6 +151,8 @@ and one marked block inside `AGENTS.md` that points to it.
   was. Running init twice leaves the file unchanged.
 - `--update` rewrites `.sporecaster/agents/convert.md` only if it still
   exists, so a finished conversion stays finished.
+- A spore straight from `init` fails zoom 0 for its template placeholders
+  and for nothing else, so the first verify lists what to fill in.
 
 ### agent-guidance: Instructions for agents working in the project
 
@@ -159,8 +165,9 @@ Agents are reached in three steps, so each reads only what it needs.
 `AGENTS.md`, which every agent tool reads, carries one block pointing to
 `.sporecaster/README.md`. That README — short, read by every agent — holds
 the rules, the words, the commands and which instructions to follow for
-which task. `method.md`, the reasoning and the format of `spore.md`, is
-read only by the agents that shape or review the spore:
+which task. `reference.md` holds the format of both files, and
+`method.md` the reasoning, read by the agents that shape or review the
+spore:
 
 - **Architect** shapes the spore, zoom level by zoom level, starting from
   intent.
@@ -176,8 +183,12 @@ read only by the agents that shape or review the spore:
   not change.
 - The agents use the words defined in `.sporecaster/README.md` and agree
   with it on where each kind of fact lives.
-- Something every agent needs is in `README.md`; `method.md` holds only
-  what the architect, reviewer and convert agents need.
+- Each piece of guidance has one home: the rules and the words in
+  `README.md`, the reasons in `method.md`, the formats in `reference.md`,
+  the progress sections in the `progress.md` template. An agent file adds
+  only what its role needs and points to the rest.
+- The reference shows every field `spore.yaml` can hold, and every example
+  in it is a valid spore.
 
 ## Decisions
 
@@ -214,6 +225,15 @@ read only by the agents that shape or review the spore:
   the one place sporecaster writes and deletes a user's files — lives in
   `scaffold`, where tests can exercise it on a temporary directory.
   Rejected: keeping it in `main`, where nothing could test it.
+- **Each piece of guidance has one home.** Rules every agent needs live in
+  `README.md`, reasons in `method.md`, formats in `reference.md`; agent
+  files add only what their role needs. Tests hold the reference to the
+  model. Rejected: restating the rules in every agent file, which left five
+  copies of the one-home rule to drift apart — the drift the spore exists
+  to prevent, in its own guidance.
+- **Templates leave placeholders verify can see.** Rejected: plain
+  example text, which passed zoom 0 untouched, so neither verify nor the
+  architect could tell a spore nobody had written from a real one.
 - **Check failures are data, not errors.** A failing check is a `Result`
   with `OK: false`; errors are reserved for setup failures. This lets one
   run report every problem instead of stopping at the first.

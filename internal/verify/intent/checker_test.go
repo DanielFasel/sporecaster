@@ -135,6 +135,33 @@ func TestEntryPointsNeedDocumentedFeatures(t *testing.T) {
 	assertIssue(t, failed, `cli route GET / names feature "missing"`)
 }
 
+func TestPlaceholdersLeftByTheTemplate(t *testing.T) {
+	doc := strings.Replace(goodDoc, "Does a thing.", "{{What this app is for.}}\n\n`{{in code}}` and {{another}}", 1)
+	doc = strings.Replace(doc, "### load-file: Load a file", "### load-file: {{Title}}", 1)
+	s := baseSpore()
+	s.Description = "{{One line.}}"
+	failed := run(t, doc, s)
+	assertIssue(t, failed, "{{What this app is for.}}")
+	assertIssue(t, failed, "{{another}}")
+	assertIssue(t, failed, ": {{Title}}")
+	assertIssue(t, failed, "spore.yaml description: {{One line.}}")
+	for _, issues := range failed {
+		for _, issue := range issues {
+			if strings.Contains(issue, "in code") {
+				t.Errorf("a placeholder inside a code span was reported: %s", issue)
+			}
+		}
+	}
+}
+
+func TestPlaceholdersInCommentsAndFencesAreIgnored(t *testing.T) {
+	doc := strings.Replace(goodDoc, "### commented-out: Must not count as a feature", "{{in a comment}}", 1)
+	doc = strings.Replace(doc, "### fenced: Must not count either", "{{in a fence}}", 1)
+	if failed := run(t, doc, baseSpore()); len(failed) > 0 {
+		t.Fatalf("unexpected failures: %v", failed)
+	}
+}
+
 func assertIssue(t *testing.T, failed map[string][]string, want string) {
 	t.Helper()
 	for _, issues := range failed {

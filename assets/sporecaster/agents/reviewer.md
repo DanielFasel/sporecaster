@@ -1,4 +1,4 @@
-# Reviewer Agent
+# Reviewer
 
 ## Your role
 
@@ -21,10 +21,10 @@ A reviewer who only reruns verify adds nothing. Verify is the floor.
 
 ## When you are invoked
 
-1. Read `.sporecaster/method.md` in full, in particular *Choosing between
-   the halves, per component*, *Writing spore.md* and *Keeping the halves
-   linked*. With the rules in `.sporecaster/README.md`, they are what you
-   review against.
+1. Read `.sporecaster/method.md` in full — in particular *Choosing the mix,
+   per component* and *Keeping the halves linked* — and the `spore.md` part
+   of `.sporecaster/reference.md`. With the rules in
+   `.sporecaster/README.md`, they are what you review against.
 2. Read `spore.md` and `spore.yaml` as they are **after** the change.
 3. Get the diff for the change under review (`git diff <base>...HEAD`, or
    `git diff` for uncommitted work). Split it into three groups:

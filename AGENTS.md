@@ -20,11 +20,20 @@ All four must pass before a change is done.
 - This repo's own `.sporecaster/` is generated from `assets/`. Never edit it:
   edit `assets/`, then run `go run ./cmd/sporecaster init --update`. A test
   fails while the two differ.
-- A new or renamed `spore.yaml` field touches four places in the same change:
-  `internal/spore/spore.go`, `assets/reference/<language>.md`, the
-  `spore.yaml` template, and this repo's own `spore.yaml`.
+- A new or renamed `spore.yaml` field goes into `internal/spore/spore.go`
+  and the reference in the same change: `assets/reference/common.md` if
+  every language has it, `assets/reference/<language>.md` if not. A test
+  fails until the reference shows every field and every example in it
+  decodes. Add it to the `spore.yaml` template only if every new project
+  needs it.
+- Each piece of shipped guidance has one home: rules and words in
+  `assets/sporecaster/README.md`, reasons in `method.md`, formats in the
+  reference, the progress sections in `assets/templates/progress.md`. An
+  agent file adds only what its role needs and points to the rest.
 - A new check belongs in the file for its zoom level, and its description in
-  `verify.go` must say what the level now checks.
+  `verify.go` must say what the level now checks. A Go check gets a case in
+  `internal/verify/golang/checker_test.go`: break the `testdata/calc`
+  fixture in one way and expect the issue.
 
 <!-- sporecaster -->
 This project uses sporecaster: its spec is `spore.md` (intent) and `spore.yaml` (shape). Before any change, read `.sporecaster/README.md` and follow it.

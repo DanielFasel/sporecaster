@@ -16,6 +16,13 @@ type document struct {
 	// badHeadings are "### " lines inside the features section that do not
 	// follow the "<id>: <title>" convention.
 	badHeadings []string
+	// placeholders are the {{…}} a template left, outside code and comments.
+	placeholders []placeholder
+}
+
+type placeholder struct {
+	line int
+	text string
 }
 
 type feature struct {
@@ -27,6 +34,7 @@ var (
 	featureHeading = regexp.MustCompile(`^###\s+([^\s:]+):\s+(.+)$`)
 	featureID      = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	codeSpan       = regexp.MustCompile("`([^`\n]+)`")
+	placeholderRE  = regexp.MustCompile(`\{\{[^{}]*\}\}`)
 )
 
 func parse(text string) document {
@@ -43,7 +51,7 @@ func parse(text string) document {
 	}
 
 	inComment := false
-	for _, line := range strings.Split(text, "\n") {
+	for i, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		// HTML comments hold authoring guidance; a commented-out heading
 		// must not count as a declared section or feature.
@@ -63,6 +71,9 @@ func parse(text string) document {
 		}
 		if inFence {
 			continue
+		}
+		for _, p := range placeholderRE.FindAllString(codeSpan.ReplaceAllString(line, ""), -1) {
+			doc.placeholders = append(doc.placeholders, placeholder{line: i + 1, text: p})
 		}
 		if strings.HasPrefix(trimmed, "## ") {
 			flush()

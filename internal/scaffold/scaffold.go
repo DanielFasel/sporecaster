@@ -64,7 +64,7 @@ func Run(root string, mode Mode, language string, out io.Writer) error {
 		}{
 			{"spore.md", assets.TemplateIntent},
 			{"spore.yaml", tmpl},
-			{"progress.md", []byte(progressContent(mode))},
+			{"progress.md", assets.TemplateProgress},
 		} {
 			if err := w.write(filepath.Join(root, f.name), f.data, false); err != nil {
 				return err
@@ -95,7 +95,7 @@ func Run(root string, mode Mode, language string, out io.Writer) error {
 	switch mode {
 	case New:
 		fmt.Fprintln(out, "project initialized.")
-		fmt.Fprintln(out, "describe the app in spore.md, define its shape in spore.yaml, then run `sporecaster verify`.")
+		fmt.Fprintln(out, "fill in spore.md and spore.yaml — `sporecaster verify` lists what is left — or have an agent do it, starting from "+toolDir+"/README.md.")
 	case Existing:
 		fmt.Fprintln(out, "sporecaster added to existing project.")
 		fmt.Fprintln(out, "open "+toolDir+"/agents/convert.md for next steps, then run `sporecaster verify`.")
@@ -214,24 +214,6 @@ func (w writer) writeAgentsPointer(path string) error {
 	}
 	w.report(verb, path, "sporecaster block")
 	return nil
-}
-
-func progressContent(mode Mode) string {
-	if mode == New {
-		return "# Progress\n\n## Status: Ready\n\n" +
-			"Project initialized with sporecaster. spore.md states the intent, spore.yaml the shape.\n\n" +
-			"Start building — run `sporecaster verify` at any time to check alignment.\n"
-	}
-	return "# Conversion Progress\n\n## Status: In Progress\n\n" +
-		"Converting existing project to sporecaster management.\n\n" +
-		"### Steps\n\n" +
-		"- [ ] Map existing packages to `spore.yaml` — Zoom 1 passes\n" +
-		"- [ ] Declare import relationships — Zoom 2 import checks pass\n" +
-		"- [ ] Declare CLI commands in external_channels — Zoom 2 CLI checks pass\n" +
-		"- [ ] Declare exports (functions, structs, interfaces) — Zoom 3 passes\n" +
-		"- [ ] Write spore.md: intent, components, features; link commands, routes and flows to features — Zoom 0 passes\n" +
-		"- [ ] `sporecaster verify` passes clean at all zoom levels\n" +
-		"- [ ] Delete `.sporecaster/agents/convert.md` — conversion complete\n"
 }
 
 func fileExists(path string) bool {
