@@ -44,6 +44,29 @@ where = lambda do |file|
   { app: file.start_with?(root), gem: nil, file: file.delete_prefix(root) }
 end
 
+# action_of reads the controller and action out of an endpoint made with
+# SomeController.action(:name) — a lambda that closes over both — which
+# engines' registries route to instead of naming "controller#action".
+action_of = lambda do |target|
+  next unless target.is_a?(Proc) && target.lambda?
+  receiver = target.binding.receiver
+  next unless receiver.is_a?(Class) && receiver < ActionController::Metal
+  name = begin
+    target.binding.local_variable_get(:name)
+  rescue NameError
+    nil
+  end
+  [ receiver.controller_path, name.to_s ] if name
+end
+
+# available tells whether a controller has an action, as Rails decides it
+# when the route is requested.
+available = lambda do |klass, action|
+  klass && !klass.new.send(:available_action?, action).nil?
+rescue StandardError
+  false
+end
+
 # Routes, with the file and line that drew each one.
 ActionDispatch::Routing::Mapper.route_source_locations = true
 Rails.application.reload_routes!
@@ -55,14 +78,11 @@ routes = Rails.application.routes.routes.filter_map do |r|
   # Rails wraps an endpoint that is not a controller in Constraints.
   target = r.app
   target = target.app while target.is_a?(ActionDispatch::Routing::Mapper::Constraints)
-  if (controller = r.defaults[:controller]) && (action = r.defaults[:action])
+  controller, action = r.defaults.values_at(:controller, :action)
+  controller, action = action_of.call(target) unless controller && action
+  if controller && action
     klass = "#{controller.camelize}Controller".safe_constantize
-    available = begin
-      klass && !klass.new.send(:available_action?, action).nil?
-    rescue StandardError
-      false
-    end
-    route.merge!(controller: controller, action: action, available: available)
+    route.merge!(controller: controller, action: action, available: available.call(klass, action))
   elsif target.is_a?(ActionDispatch::Routing::Redirect)
     route[:redirect] = true
   elsif (name = target.is_a?(Module) ? target.name : (target.class.name unless target.is_a?(Proc)))
@@ -86,19 +106,17 @@ end
 mounted.each do |mount, engine|
   engine.routes.routes.each do |r|
     next if r.internal
-    controller, action = r.defaults[:controller], r.defaults[:action]
+    target = r.app
+    target = target.app while target.is_a?(ActionDispatch::Routing::Mapper::Constraints)
+    controller, action = r.defaults.values_at(:controller, :action)
+    controller, action = action_of.call(target) unless controller && action
     next unless controller && action
     klass = "#{controller.camelize}Controller".safe_constantize
     file = klass && Object.const_source_location(klass.name)&.first
     next unless file && where.call(file)[:app]
-    available = begin
-      !klass.new.send(:available_action?, action).nil?
-    rescue StandardError
-      false
-    end
     routes << { verb: r.verb.to_s, path: mount + r.path.spec.to_s.delete_suffix("(.:format)"),
                 source: file.delete_prefix(root), app: true, gem: nil, engine: engine.name,
-                controller: controller, action: action, available: available }
+                controller: controller, action: action, available: available.call(klass, action) }
   end
 end
 
