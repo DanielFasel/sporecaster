@@ -142,6 +142,9 @@ issues; selecting a flow highlights its packages in order.
 - The page's summary counts every check, and lists the failing ones that
   belong to no package — `spore.md`, the module, undeclared packages — so
   it never reads "all checks passing" while verify fails.
+- The page marks the packages `terminates_at` covers as verify decides it,
+  draws a channel's edges only to the packages the spore names for it, and
+  draws one node per goroutine, by the package that starts it.
 - The page is served on the loopback interface only: other machines on
   the network cannot reach it, and inspect refuses to start on any other
   address.

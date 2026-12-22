@@ -72,15 +72,8 @@ async function render() {
   // Apply verification status to nodes
   applyVerifyStatus(cy, spore, verifyResults);
 
-  // Mark the error-termination package
-  const terminatesAt = spore.error_handling?.terminates_at;
-  if (terminatesAt) {
-    for (const pkg of spore.packages || []) {
-      if (pkg.name === terminatesAt || (terminatesAt === 'main' && pkg.kind === 'entry')) {
-        cy.getElementById('pkg-' + pkg.name).addClass('terminates-at');
-      }
-    }
-  }
+  // Mark the packages that may end the process
+  for (const id of terminatesAtIds(spore)) cy.getElementById(id).addClass('terminates-at');
 
   // Functional imports visible by default; shared imports hidden
   cy.edges('[edgeType="imports"][shared = 0]').style('display', 'element');
@@ -147,6 +140,43 @@ function pkgNodeHeight(files) {
 // entriesOf are the packages a program starts in.
 function entriesOf(spore) {
   return (spore.packages || []).filter(p => p.kind === 'entry');
+}
+
+// goNameOf is a package's Go package name, by the Go checker's rule: main for
+// an entry package, otherwise the last element of its name.
+function goNameOf(pkg) {
+  return pkg.kind === 'entry' ? 'main' : pkg.name.slice(pkg.name.lastIndexOf('/') + 1);
+}
+
+// terminatesAtIds are the package nodes error_handling.terminates_at covers,
+// decided as the Go checker decides it: a package by its name or its Go
+// name, where the Go name main belongs to entry packages only.
+function terminatesAtIds(spore) {
+  const t = spore.error_handling?.terminates_at;
+  if (!t) return [];
+  return (spore.packages || [])
+    .filter(p => p.name === t || (goNameOf(p) === t && (p.kind === 'entry') === (goNameOf(p) === 'main')))
+    .map(p => 'pkg-' + p.name);
+}
+
+// channelTargets are the packages an external channel reaches, as the spore
+// declares them: a cli channel's handled_by, each route's handler, and, for a
+// cli channel with neither, the only entry package. Nothing is guessed.
+function channelTargets(spore, ch) {
+  const handlers = [...new Set([
+    ...(ch.handled_by ? [ch.handled_by] : []),
+    ...(ch.routes || []).map(r => r.handler).filter(Boolean),
+  ])];
+  if (handlers.length) return handlers;
+  const entries = entriesOf(spore);
+  const cli = (ch.type || '').toLowerCase() === 'cli';
+  return cli && entries.length === 1 ? [entries[0].name] : [];
+}
+
+// goroutineId keys a goroutine node by the package that starts it and the
+// function it runs: two packages may each start a function of one name.
+function goroutineId(gr) {
+  return 'gr-' + (gr.started_by || '') + '/' + gr.name;
 }
 
 function escHtml(s) {
@@ -237,7 +267,7 @@ function computePositions(spore) {
     const sid = nameToId(gr.started_by);
     const sp = positions[sid] ?? { x: COL_W, y: maxRank * ROW_H };
     const n = (grOffsets[sid] = (grOffsets[sid] ?? 0) + 1);
-    positions['gr-' + gr.name] = { x: sp.x + n * COL_W * 0.9, y: sp.y + ROW_H * 0.45 };
+    positions[goroutineId(gr)] = { x: sp.x + n * COL_W * 0.9, y: sp.y + ROW_H * 0.45 };
   }
 
   // Internal channels: midpoint between first sender and first receiver
@@ -279,7 +309,6 @@ function buildElements(spore) {
   function resolveId(name) {
     if (!name) return null;
     if ((spore.packages || []).some(p => p.name === name)) return 'pkg-' + name;
-    if ((spore.goroutines || []).some(g => g.name === name)) return 'gr-' + name;
     if ((spore.internal_channels || []).some(c => c.name === name)) return 'ich-' + name;
     return null;
   }
@@ -304,7 +333,7 @@ function buildElements(spore) {
 
   for (const gr of spore.goroutines || []) {
     addNode({
-      id: 'gr-' + gr.name, label: gr.name, parent: 'app', nodeType: 'goroutine',
+      id: goroutineId(gr), label: gr.name, parent: 'app', nodeType: 'goroutine',
       description: '', startedBy: gr.started_by || '', stoppedBy: gr.stopped_by || '',
     });
   }
@@ -318,21 +347,15 @@ function buildElements(spore) {
   }
 
   for (const ch of spore.external_channels || []) {
+    const targets = channelTargets(spore, ch);
+    const cli = (ch.type || '').toLowerCase() === 'cli';
     addNode({
       id: 'ech-' + ch.name, label: ch.name, nodeType: 'external-channel',
       description: ch.description || '', chType: ch.type || '',
       commands: ch.commands || [], routes: ch.routes || [],
+      handledBy: cli ? targets.join(', ') : '',
     });
-    // A channel reaches the packages that handle it: a cli channel its
-    // handled_by, routes their handlers, and otherwise the entry packages.
-    const handlers = [...new Set([
-      ...(ch.handled_by ? [ch.handled_by] : []),
-      ...(ch.routes || []).map(r => r.handler).filter(Boolean),
-    ])];
-    const targets = handlers.length ? handlers : entriesOf(spore).map(p => p.name);
-    for (const t of targets) {
-      if (knownIds.has('pkg-' + t)) addEdge('ech-' + ch.name, 'pkg-' + t, 'external');
-    }
+    for (const t of targets) addEdge('ech-' + ch.name, 'pkg-' + t, 'external');
   }
 
   const sharedPkgs = new Set((spore.packages || []).filter(p => p.kind === 'shared').map(p => p.name));
@@ -344,7 +367,7 @@ function buildElements(spore) {
   }
 
   for (const gr of spore.goroutines || []) {
-    const grId = 'gr-' + gr.name;
+    const grId = goroutineId(gr);
     const starter = resolveId(gr.started_by);
     if (starter) addEdge(starter, grId, 'starts', 'starts');
     const stopper = resolveId(gr.stopped_by);
@@ -679,6 +702,7 @@ function showNodeDetail(d, verifyResults, spore) {
   } else if (d.nodeType === 'external-channel') {
     if (d.chType) html += ` ${badge('type-badge', d.chType)}`;
     if (d.description) html += `<p class="detail-desc">${esc(d.description.trim())}</p>`;
+    if (d.handledBy) html += `<div class="detail-section"><span class="detail-label">handled by</span> <span class="mono">${esc(d.handledBy)}</span></div>`;
     if (d.commands?.length) {
       html += `<div class="detail-section"><div class="detail-label">commands</div><ul class="detail-list">`;
       for (const cmd of d.commands) {

@@ -31,6 +31,7 @@ Keep the sections, even empty ones.
 
 **Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
+- The page's decisions — the terminates_at marker, channel edges, goroutine nodes, the summary — are tested by running the real viz.js under node
 - Each checker describes its own zoom levels in the report; `verify` knows nothing about any language
 - `init` lives in `scaffold`; `main` only parses and dispatches
 
@@ -59,3 +60,4 @@ Keep the sections, even empty ones.
 - External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
 - `verify <path>` reads the spore at path but checks the code, and looks for spore.md, in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
+- The page's tests need node; where it is not installed they are skipped, and say so
