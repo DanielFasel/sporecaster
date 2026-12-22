@@ -60,8 +60,32 @@ func TestNoResultsIsAnEmptyList(t *testing.T) {
 }
 
 // Requests are served concurrently, so a handler must not write to state
-// they share. The handler is called directly: requests over a real socket
-// synchronise through the network and would hide the race from -race.
+// they share. This proves something only under -race, which AGENTS.md
+// requires. The handler is called directly: over a real socket the network
+// orders the requests, and whether -race sees the race depends on timing.
+func TestRefusesRequestsAddressedElsewhere(t *testing.T) {
+	h := Handler(&spore.Spore{App: "calc"}, nil)
+	for host, want := range map[string]int{
+		"localhost:7171":        http.StatusOK,
+		"127.0.0.1:7171":        http.StatusOK,
+		"[::1]:7171":            http.StatusOK,
+		"attacker.example:7171": http.StatusMisdirectedRequest,
+		"attacker.example":      http.StatusMisdirectedRequest,
+		"192.168.1.5:7171":      http.StatusMisdirectedRequest,
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/spore", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("Host %s: %d, want %d", host, rec.Code, want)
+		}
+		if want != http.StatusOK && strings.Contains(rec.Body.String(), "calc") {
+			t.Errorf("Host %s: the spore leaked: %s", host, rec.Body.String())
+		}
+	}
+}
+
 func TestConcurrentRequests(t *testing.T) {
 	h := Handler(&spore.Spore{App: "calc"}, nil)
 	var wg sync.WaitGroup
@@ -69,8 +93,10 @@ func TestConcurrentRequests(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			req := httptest.NewRequest(http.MethodGet, "/api/verify", nil)
+			req.Host = "127.0.0.1:7171"
 			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/verify", nil))
+			h.ServeHTTP(rec, req)
 			if strings.TrimSpace(rec.Body.String()) != "[]" {
 				t.Errorf("want [], got %q", rec.Body.String())
 			}

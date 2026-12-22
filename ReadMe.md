@@ -49,7 +49,7 @@ The instructions are plain markdown, so they work with any agent tool that reads
 sporecaster init --new --language golang        # a new project
 sporecaster init --existing --language golang   # an existing codebase
 sporecaster verify
-sporecaster inspect                             # web view at http://localhost:7171
+sporecaster inspect                             # web view at http://127.0.0.1:7171
 ```
 
 `init` writes the files your project owns — `spore.md`, `spore.yaml`, `progress.md` — only when they are missing, and adds a marked block to `AGENTS.md` without touching the rest of it. The templates leave `{{placeholders}}`, and `verify` lists every one still to fill in. Everything else goes under `.sporecaster/`, which belongs to sporecaster:

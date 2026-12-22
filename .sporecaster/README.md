@@ -55,7 +55,7 @@ Paths are relative to `.sporecaster/`. Also there:
 
 ```
 sporecaster verify [path]   # check the code against the spore (default ./spore.yaml)
-sporecaster inspect [path]  # web view of packages and verify results at http://localhost:7171
+sporecaster inspect [path]  # web view of packages and verify results at http://127.0.0.1:7171
 sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 ```
 

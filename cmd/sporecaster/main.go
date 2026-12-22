@@ -17,9 +17,10 @@ import (
 
 var supportedLanguages = []string{"golang"}
 
-// inspectAddr is where inspect serves its page: the loopback interface only,
-// so the project's structure is not published to the network.
-const inspectAddr = "localhost:7171"
+// inspectAddr is where inspect serves its page: a loopback address, as an IP
+// so the address bound is the one printed. visualizer.Serve refuses any
+// other.
+const inspectAddr = "127.0.0.1:7171"
 
 func main() {
 	if len(os.Args) < 2 {

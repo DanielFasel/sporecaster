@@ -5,11 +5,12 @@
 ```
 go build -o sporecaster ./cmd/sporecaster   # the binary is git-ignored
 go vet ./...
-go test ./...
+go test -race ./...
 go run ./cmd/sporecaster verify
 ```
 
-All four must pass before a change is done.
+All four must pass before a change is done. `-race` needs cgo and a C
+compiler; some tests prove nothing without it.
 
 ## Working on sporecaster itself
 

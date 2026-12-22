@@ -113,7 +113,7 @@ the issues under each failure.
 ### inspect-project: Explore the spore visually
 
 **Flow.** `sporecaster inspect [path]` loads `spore.yaml`, runs the same
-checks as verify, and serves a page at `http://localhost:7171` showing the
+checks as verify, and serves a page at `http://127.0.0.1:7171` showing the
 package graph. Selecting a package shows its exports and verification
 issues; selecting a flow highlights its packages in order.
 
@@ -122,7 +122,11 @@ issues; selecting a flow highlights its packages in order.
   current verification results.
 - A failing verification does not prevent the page from being served.
 - The page is served on the loopback interface only: other machines on
-  the network cannot reach it.
+  the network cannot reach it, and inspect refuses to start on any other
+  address.
+- Requests addressed to any host but this machine's loopback name or
+  address are refused, so a web page cannot read the project through the
+  browser by re-pointing its own name at 127.0.0.1.
 - The command blocks until interrupted.
 
 ### init-project: Start, adopt or refresh a project
@@ -270,9 +274,13 @@ spore:
   zoom level comes from the checker that ran there, so it says what was
   checked in the project's language. Rejected: describing the levels in
   `verify`, which printed Go's checks under every language.
-- **`inspect` listens on loopback only.** The page shows a project's whole
-  structure. Rejected: listening on every interface, which published it
-  to anyone on the network.
+- **`inspect` listens on loopback only, and answers only requests
+  addressed to it.** The page shows a project's whole structure. It
+  listens on the address `127.0.0.1`, not the name `localhost`, so the
+  address it prints is the one it bound. Rejected: listening on every
+  interface, which published the structure to anyone on the network; and
+  listening on loopback alone, which still let a DNS-rebound web page
+  read it through the browser.
 - **A placeholder language checker fails, it does not pass.** A checker
   with no checks would otherwise report success for code nobody looked at.
 - **One shared type package.** `spore` holds every shared type so that

@@ -352,7 +352,7 @@ packages:
 
   - name: visualizer
     kind: internal
-    description: Starts the local web UI and blocks until interrupted.
+    description: Serves the local web UI on a loopback address and blocks until interrupted.
     files:
       - name: visualizer.go
         role: Serve, which wires the spore and the verify results to the HTTP handler
@@ -362,7 +362,7 @@ packages:
     exports:
       - name: Serve
         kind: func
-        description: Starts an HTTP server at addr serving the visualizer UI and blocks until interrupted.
+        description: Serves the visualizer UI on addr, refusing any address that is not loopback, and blocks until interrupted.
         signature: "(s *spore.Spore, results []spore.Result, addr string) error"
 
   - name: visualizer/server
@@ -377,7 +377,7 @@ packages:
     exports:
       - name: Handler
         kind: func
-        description: Returns an http.Handler that serves the embedded static UI, /api/spore and /api/verify JSON endpoints.
+        description: Returns an http.Handler that serves the embedded static UI and the /api/spore and /api/verify JSON endpoints, to requests addressed to a loopback host only.
         signature: "(s *spore.Spore, results []spore.Result) http.Handler"
 
 flows:
@@ -413,7 +413,7 @@ flows:
         action: start HTTP server with spore data and verify results
       - package: visualizer/server
         action: serve embedded static UI and /api/spore + /api/verify JSON endpoints
-    outcome: interactive package graph available at http://localhost:7171
+    outcome: interactive package graph available at http://127.0.0.1:7171
 
   - name: init-new-project
     feature: init-project
