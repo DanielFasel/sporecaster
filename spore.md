@@ -144,7 +144,9 @@ and one marked block inside `AGENTS.md` that points to it.
   guides an agent through describing code that already exists.
 - `--update` rewrites `.sporecaster/` from the current binary, removes
   files no longer shipped, and refreshes the block in `AGENTS.md`. It reads
-  the language from `./spore.yaml` unless `--language` is given.
+  the language from `./spore.yaml` unless `--language` is given — only the
+  language, so it works on a spore this version's loader rejects, and
+  installs the reference that says how to fix it.
 
 **Acceptance criteria.**
 - Exactly one of `--new`, `--existing` and `--update` is required.

@@ -72,9 +72,9 @@ HTML comments and fenced code blocks is ignored.
 ## spore.yaml
 
 Read strictly: a field this reference does not describe is an error, and
-every name a field gives for a package — `imports`, `parent`, `started_by`,
-`owned_by`, a flow step's `package` and the rest — must be declared under
-`core` or `packages`. Verify lists every such problem, and runs no checks
+every name a field gives for a package — `imports`, `parent`, a route's
+`handler`, `started_by`, `owned_by`, a flow step's `package` and the rest —
+must be declared under `core` or `packages`. Verify lists every such problem, and runs no checks
 until they are fixed.
 
 ### The app

@@ -101,12 +101,12 @@ func main() {
 
 		lang := *language
 		if lang == "" && mode == scaffold.Update {
-			s, err := loader.Load("spore.yaml")
+			l, err := loader.Language("spore.yaml")
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error: --update reads the language from ./spore.yaml: %v\n", err)
 				os.Exit(1)
 			}
-			lang = s.Language
+			lang = l
 		}
 		if lang == "" {
 			fmt.Fprintln(os.Stderr, "error: --language is required")

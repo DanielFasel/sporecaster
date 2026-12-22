@@ -48,6 +48,26 @@ func Load(path string) (*spore.Spore, error) {
 	}
 }
 
+// Language reads only the language of the spore.yaml at path, and leniently:
+// init --update needs nothing else, and must work on a spore that no longer
+// loads, to install the guidance for the format it has to move to.
+func Language(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+	var head struct {
+		Language string `yaml:"language"`
+	}
+	if err := yaml.Unmarshal(data, &head); err != nil {
+		return "", fmt.Errorf("parsing %s: %w", path, err)
+	}
+	if head.Language == "" {
+		return "", fmt.Errorf("%s: language is required", path)
+	}
+	return head.Language, nil
+}
+
 // validate returns every problem that would leave a checker unable to trust
 // s: required fields, and names that must resolve to a declared package. What
 // the names mean is each checker's business, not the loader's.
@@ -93,6 +113,11 @@ func validate(s *spore.Spore) []string {
 	for _, p := range s.Packages {
 		refs("packages["+p.Name+"].imports", p.Imports)
 		ref("packages["+p.Name+"].parent", p.Parent)
+	}
+	for _, ch := range s.ExternalChannels {
+		for _, r := range ch.Routes {
+			ref("external_channels["+ch.Name+"].routes["+r.Method+" "+r.Path+"].handler", r.Handler)
+		}
 	}
 	for _, g := range s.Goroutines {
 		ref("goroutines["+g.Name+"].started_by", g.StartedBy)

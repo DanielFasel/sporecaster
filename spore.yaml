@@ -252,6 +252,10 @@ packages:
     imports:
       - spore
     exports:
+      - name: Language
+        kind: func
+        description: Reads only the language of the spore.yaml at path, leniently, for init --update.
+        signature: "(path string) (string, error)"
       - name: Load
         kind: func
         description: Reads the spore.yaml at path. Returns one error listing every problem — unreadable file, invalid YAML, unknown field, missing app or language, duplicate package, name that resolves to no package.

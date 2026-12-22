@@ -114,6 +114,37 @@ func TestUnknownFieldsAndUnresolvedNamesTogether(t *testing.T) {
 	wantError(t, load(t, broken), "has 2 problems", "field stoped_by not found", `no package "pars"`)
 }
 
+func TestRouteHandlerMustResolve(t *testing.T) {
+	spore := valid + `external_channels:
+  - name: api
+    type: http
+    routes:
+      - { method: GET, path: /eval, handler: web }
+`
+	wantError(t, load(t, spore), `external_channels[api].routes[GET /eval].handler: no package "web"`)
+}
+
+// feature: init-project — init --update reads only the language, so it works
+// on a spore the loader rejects.
+func TestLanguageReadsASporeTheLoaderRejects(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "spore.yaml")
+	if err := os.WriteFile(path, []byte("language: golang\nretired_field: true\npackages: [{name: a, imports: [nowhere]}]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Fatal("the loader accepted a spore it must reject")
+	}
+	if lang, err := Language(path); err != nil || lang != "golang" {
+		t.Errorf("Language = %q, %v; want golang", lang, err)
+	}
+	if err := os.WriteFile(path, []byte("app: x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Language(path); err == nil || !strings.Contains(err.Error(), "language is required") {
+		t.Errorf("want 'language is required', got %v", err)
+	}
+}
+
 func TestPackageDeclaredTwice(t *testing.T) {
 	err := load(t, strings.Replace(valid, "  - name: ops\n", "  - name: ops\n  - name: expr\n", 1))
 	wantError(t, err, "packages[expr]: declared more than once")
