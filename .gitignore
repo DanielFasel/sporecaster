@@ -1,2 +1,7 @@
 # Built binary (go build ./cmd/sporecaster)
 /sporecaster
+
+# The Rails fixture writes these when it boots (tests run on a copy).
+internal/verify/rails/testdata/library/log/*
+internal/verify/rails/testdata/library/tmp/*
+internal/verify/rails/testdata/library/storage/*.sqlite3*

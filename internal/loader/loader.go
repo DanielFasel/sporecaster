@@ -194,6 +194,14 @@ func validate(s *spore.Spore, o old) []string {
 		}
 	}
 
+	gems := map[string]bool{}
+	for _, d := range s.Dependencies {
+		if gems[d] {
+			add("dependencies: %q declared more than once", d)
+		}
+		gems[d] = true
+	}
+
 	ref := func(field, name string) {
 		if name != "" && !declared[name] {
 			add("%s: no package %q in spore.yaml", field, name)

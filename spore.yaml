@@ -221,6 +221,7 @@ packages:
           - { name: App,              type: string }
           - { name: Description,      type: string }
           - { name: Language,         type: string }
+          - { name: Dependencies,     type: "[]string" }
           - { name: GoLayout,         type: string }
           - { name: ErrorHandling,    type: ErrorHandling }
           - { name: Packages,         type: "[]Package" }
@@ -328,8 +329,10 @@ packages:
     kind: internal
     description: Rails Checker placeholder; reports a single "not implemented" failure.
     files:
-      - name: checks.go
-        role: The placeholder Checker and its description
+      - name: checker.go
+        role: Checker, Run and Describe; what is not checked yet still fails
+      - name: deps.go
+        role: The Gemfile's gems, from Gemfile.lock, against dependencies
     imports:
       - spore
     exports:

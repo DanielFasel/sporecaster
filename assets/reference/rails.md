@@ -25,6 +25,27 @@ are described in `spore.md` until their checks exist.
 - Routes that gems draw, such as Active Storage's or Devise's, and mounted
   engines' own routes.
 
+### Dependencies
+
+The gems the `Gemfile` names, by name, as `Gemfile.lock` lists them under
+DEPENDENCIES. Their versions and groups stay in the `Gemfile`, and why a gem
+is there is a Decision in `spore.md`:
+
+```yaml
+dependencies:
+  - pagy                     # added to the defaults: catalogue pagination
+  - propshaft
+  - puma
+  - rails
+  - sqlite3
+```
+
+Checked both ways at zoom 2, from the file alone: a gem in the `Gemfile`
+but not declared fails, and so does a declared gem the `Gemfile` does not
+name. Adding a gem is a decision — Devise or Sidekiq bring routes, models
+and whole processes with them — so it goes through the spore. The gems
+those gems depend on are not declared.
+
 ### Routes
 
 The app's ways in over HTTP, one line per route, written as

@@ -126,6 +126,16 @@ func TestGoRoutesAreRejected(t *testing.T) {
 	wantError(t, load(t, spore), "line 28: external_channels[api].routes: routes are not checked for Go yet")
 }
 
+func TestGoDependenciesAreRejected(t *testing.T) {
+	err := load(t, strings.Replace(valid, "language: golang\n", "language: golang\ndependencies: [yaml]\n", 1))
+	wantError(t, err, "line 3: dependencies: not checked for Go yet")
+}
+
+func TestDependencyDeclaredTwice(t *testing.T) {
+	err := load(t, "app: library\nlanguage: rails\ndependencies: [rails, pagy, rails]\n")
+	wantError(t, err, `dependencies: "rails" declared more than once`)
+}
+
 func TestRailsDialect(t *testing.T) {
 	rails := `app: library
 language: rails

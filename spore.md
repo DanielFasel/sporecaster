@@ -58,8 +58,11 @@ It knows nothing about any language. Its implementations:
   through the `go` command and with type information, so it checks what
   `go build` sees: build tags count, calls are resolved by type, and
   channels are matched by their element type.
-- `verify/rails` is a placeholder. It checks nothing and says so, as a
-  failing result, so verify never claims success for a Rails project.
+- `verify/rails` checks a Rails app, and is being built. So far it checks
+  the gems the `Gemfile` names, from `Gemfile.lock`, against the
+  dependencies `spore.yaml` declares. What it does not check yet — routes,
+  models, relations and fields — it reports as a failing result, so verify
+  never claims success for a Rails project.
 
 `visualizer` and `visualizer/server` serve a local web page that draws
 the packages, their imports, exports and flows, coloured by the latest
@@ -134,8 +137,10 @@ the issues under each failure.
   `flag.CommandLine.Parse` or `flag.ExitOnError` — naming the file, the
   line and the call. A panic is not reported. In a library, with no entry
   package, `terminates_at: main` means that no package may end it.
-- Given `language: rails`, verify fails with "structural checks not
-  implemented" rather than passing.
+- Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
+  under DEPENDENCIES with the declared `dependencies`, both ways, without
+  booting the app; and verify fails for what the Rails checker does not
+  check yet, rather than pass.
 
 ### inspect-project: Explore the spore visually
 

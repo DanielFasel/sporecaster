@@ -122,7 +122,8 @@ its part shows `steps`.
 
 - **Function bodies, unexported helpers, local names** — the code's job.
 - **Exact error messages** — the wording belongs in the code.
-- **Third-party dependencies** — only the app's own packages are declared.
+- **Third-party dependencies** — except where a language's part says
+  otherwise, as Rails's does for the gems the `Gemfile` names.
 - **Tests** — linking features to tests is a planned check.
 - **Intent and behaviour** — why a package exists, what a feature does for
   its user, edge cases and decisions belong in `spore.md`.

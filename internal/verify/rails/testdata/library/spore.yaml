@@ -1,0 +1,44 @@
+# The spore for the Rails checker tests' fixture: a small library app whose
+# code matches this file. Each test copies the app, breaks one thing, and
+# expects verify to report it.
+app: library
+description: Lends a small library's books to its members, and publishes its catalogue as JSON.
+language: rails
+
+dependencies:
+  - debug
+  - pagy                     # added to the defaults: catalogue pagination
+  - propshaft
+  - puma
+  - rails
+  - sqlite3
+  - tzinfo-data
+
+external_channels:
+  - name: web
+    type: http
+    description: What members and librarians use.
+    routes:
+      - { method: GET,  path: /,                     handler: books#index,   feature: browse-catalogue }
+      - { method: GET,  path: /books,                handler: books#index,   feature: browse-catalogue }
+      - { method: GET,  path: /books/:id,            handler: books#show,    feature: browse-catalogue }
+      - { method: POST, path: /books,                handler: books#create,  feature: manage-catalogue }
+      - { method: GET,  path: /authors,              handler: authors#index, feature: browse-catalogue }
+      - { method: GET,  path: /authors/:id,          handler: authors#show,  feature: browse-catalogue }
+      - { method: POST, path: /books/:book_id/loans, handler: loans#create,  feature: lend-book }
+  - name: api
+    type: http
+    description: Read-only JSON for the library's other systems.
+    routes:
+      - { method: GET, path: /api/books, handler: api/books#index, feature: catalogue-api }
+  - name: health
+    type: http
+    description: What the load balancer polls.
+    routes:
+      - { method: GET, path: /health, handler: health#show, feature: health-check }
+
+flows:
+  - name: lend-book
+    feature: lend-book
+    trigger: POST /books/:book_id/loans
+    outcome: a loan of the book to the member, due on the chosen day
