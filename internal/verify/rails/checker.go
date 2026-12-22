@@ -1,11 +1,14 @@
 // Package rails checks a Rails app against spore.yaml.
 //
-// It reads Gemfile.lock as a file. Routes and models, which need the app
-// booted, are being built; until they are checked, the checker reports a
+// It reads Gemfile.lock as a file, and boots the app through bin/rails
+// runner to ask Rails what it draws and defines. Routes, models, relations
+// and fields are being built; until they are checked, the checker reports a
 // failing result for them rather than let verify pass over them.
 package rails
 
 import (
+	"strings"
+
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
@@ -16,7 +19,7 @@ type Checker struct{}
 func (c Checker) Describe(zoom int) string {
 	switch zoom {
 	case 1:
-		return "Rails checks are being built: routes, models, relations and fields are not checked yet."
+		return "Checking that the app boots in the test environment, with its bundle frozen. Rails checks are being built: routes, models, relations and fields are not checked yet."
 	case 2:
 		return "Checking that the gems the Gemfile names, as Gemfile.lock lists them, are the dependencies spore.yaml declares."
 	}
@@ -24,7 +27,13 @@ func (c Checker) Describe(zoom int) string {
 }
 
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
+	booted := spore.Result{Zoom: 1, Label: "Rails app — boots", OK: true}
+	if _, err := boot(root); err != nil {
+		booted.OK = false
+		booted.Issues = strings.Split(err.Error(), "\n")
+	}
 	return []spore.Result{
+		booted,
 		{
 			Zoom:   1,
 			Label:  "rails — routes and models not checked yet",

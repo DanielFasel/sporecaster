@@ -333,6 +333,10 @@ packages:
         role: Checker, Run and Describe; what is not checked yet still fails
       - name: deps.go
         role: The Gemfile's gems, from Gemfile.lock, against dependencies
+      - name: boot.go
+        role: Boots the app through bin/rails runner and reads what it reports
+      - name: app.rb
+        role: The Ruby the booted app runs to report its routes and models
     imports:
       - spore
     exports:

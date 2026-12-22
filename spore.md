@@ -137,6 +137,9 @@ the issues under each failure.
   `flag.CommandLine.Parse` or `flag.ExitOnError` — naming the file, the
   line and the call. A panic is not reported. In a library, with no entry
   package, `terminates_at: main` means that no package may end it.
+- Given `language: rails`, zoom 1 boots the app through `bin/rails runner`
+  in the test environment, with the bundle frozen, and fails with the
+  app's own error, its backtrace left out, when it does not boot.
 - Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
   under DEPENDENCIES with the declared `dependencies`, both ways, without
   booting the app; and verify fails for what the Rails checker does not

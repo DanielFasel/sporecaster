@@ -12,6 +12,18 @@ go run ./cmd/sporecaster verify
 All four must pass before a change is done. `-race` needs cgo and a C
 compiler; some tests prove nothing without it.
 
+The Rails checker's tests boot `internal/verify/rails/testdata/library`, a
+small Rails app, and need Ruby and that app's bundle; without them they skip
+and say so, and with `SPORECASTER_REQUIRE_RAILS=1` they fail instead. On a
+Debian-based machine:
+
+```
+sudo apt-get install ruby-full build-essential libsqlite3-dev libyaml-dev
+export GEM_HOME="$HOME/.gem" PATH="$HOME/.gem/bin:$PATH"   # also in your shell profile
+gem install bundler
+(cd internal/verify/rails/testdata/library && bundle install)
+```
+
 ## Working on sporecaster itself
 
 - `assets/` is what sporecaster ships into other projects. `assets/sporecaster/`

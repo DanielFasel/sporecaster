@@ -6,6 +6,7 @@ package rails
 import (
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -56,6 +57,55 @@ func fixture(t *testing.T) (string, *spore.Spore) {
 }
 
 func issues(r spore.Result) string { return strings.Join(r.Issues, "\n") }
+
+// requireRails skips a test that boots the fixture when Ruby or its bundle
+// is not installed, or fails it when SPORECASTER_REQUIRE_RAILS is set, so a
+// machine meant to test Rails support cannot skip it unseen.
+func requireRails(t *testing.T, root string) {
+	t.Helper()
+	why := ""
+	if _, err := exec.LookPath("bundle"); err != nil {
+		why = "Ruby's bundle command is not installed"
+	} else if out, err := exec.Command("bundle", "check", "--gemfile", filepath.Join(root, "Gemfile")).CombinedOutput(); err != nil {
+		why = "the fixture's bundle is not installed: " + strings.TrimSpace(string(out))
+	}
+	if why == "" {
+		return
+	}
+	if os.Getenv("SPORECASTER_REQUIRE_RAILS") != "" {
+		t.Fatal(why)
+	}
+	t.Skip(why + " — the Rails checks are not tested here")
+}
+
+func TestBoots(t *testing.T) {
+	root, _ := fixture(t)
+	requireRails(t, root)
+	a, err := boot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Routes) != 9 || len(a.Models) != 4 || !strings.HasPrefix(a.Rails, "8.") {
+		t.Errorf("Rails %s, %d routes, %d models; want 8.x, 9 and 4", a.Rails, len(a.Routes), len(a.Models))
+	}
+}
+
+func TestBootFailureIsShown(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	if err := os.WriteFile(filepath.Join(root, "config", "routes.rb"), []byte("Rails.application.routes.draw do\n  get \"broken\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range (Checker{}).Run(s, root) {
+		if r.Label == "Rails app — boots" {
+			if r.OK || !strings.Contains(issues(r), "routes.rb") {
+				t.Errorf("want the boot to fail, naming routes.rb; got %v", r)
+			}
+			return
+		}
+	}
+	t.Error("no boot result")
+}
 
 func TestDependenciesMatch(t *testing.T) {
 	root, s := fixture(t)
