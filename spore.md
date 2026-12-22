@@ -22,10 +22,11 @@ something they decided, rather than something that accumulated.
 
 Sporecaster is a single CLI binary. `spore.yaml` covers every part of it.
 
-`sporecaster` is the entry point. It parses the subcommand, selects the
-language checker for the spore's `language`, combines it with the intent
-checker, and dispatches. It is the only package allowed to call `os.Exit`;
-everything else returns errors.
+`sporecaster` is the core: the main package. It parses the subcommand and
+its flags, selects the language checker for the spore's `language`,
+combines it with the intent checker, and dispatches. It does no work of its
+own, and it is the only package allowed to call `os.Exit`; everything else
+returns errors.
 
 `spore` is the shared vocabulary: every struct that represents a parsed
 `spore.yaml` field, and `Result`, the output of a check. It has no logic
@@ -57,6 +58,13 @@ level, and prints them. Its implementations:
 `visualizer` and `visualizer/server` serve a local web page that draws
 the packages, their imports, exports and flows, coloured by the latest
 verification results.
+
+`scaffold` writes what `init` puts into a project, in three modes — new,
+existing, update — and keeps the project's files and sporecaster's apart:
+it writes `spore.md`, `spore.yaml` and `progress.md` only when they are
+missing, touches `AGENTS.md` only between its markers, and replaces
+`.sporecaster/` wholesale on update. It is the only code here that deletes
+files.
 
 `assets` embeds everything `init` writes into a project. Its
 `sporecaster/` directory mirrors a project's `.sporecaster/`, and its
@@ -202,6 +210,10 @@ read only by the agents that shape or review the spore:
   `init --update`. Rejected: writing everything into the project root,
   where shipped guidance could never be updated without clobbering the
   user's edits.
+- **The core dispatches; packages do the work.** Init's file handling —
+  the one place sporecaster writes and deletes a user's files — lives in
+  `scaffold`, where tests can exercise it on a temporary directory.
+  Rejected: keeping it in `main`, where nothing could test it.
 - **Check failures are data, not errors.** A failing check is a `Result`
   with `OK: false`; errors are reserved for setup failures. This lets one
   run report every problem instead of stopping at the first.

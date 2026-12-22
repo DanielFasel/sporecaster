@@ -19,13 +19,13 @@ core:
   kind: entry
   go_path: cmd/sporecaster      # directory containing the entry package, relative to root
   go_package: main              # Go package declaration expected in those files
-  description: CLI entry point; dispatches subcommands and wires the language checker with the intent checker.
+  description: The main package; parses commands and flags and wires the checkers.
   files:
     - name: main.go
-      role: Program entry, subcommand dispatch, dependency wiring, asset embedding
+      role: Subcommand dispatch, flag parsing, checker wiring
   imports:
-    - assets
     - loader
+    - scaffold
     - spore
     - verify
     - verify/intent
@@ -79,6 +79,31 @@ packages:
       - name: AgentsPointer
         kind: var
         type: "[]byte"
+
+  - name: scaffold
+    kind: internal
+    description: Writes what init puts into a project, keeping the project's files and sporecaster's apart.
+    files:
+      - name: scaffold.go
+        role: Run and its three modes
+    imports:
+      - assets
+    exports:
+      - name: Mode
+        kind: type
+      - name: New
+        kind: const
+        type: Mode
+      - name: Existing
+        kind: const
+        type: Mode
+      - name: Update
+        kind: const
+        type: Mode
+      - name: Run
+        kind: func
+        description: Writes the files mode calls for into the project at root and reports each file written, skipped or removed to out.
+        signature: "(root string, mode Mode, language string, out io.Writer) error"
 
   - name: spore
     kind: shared
@@ -384,9 +409,11 @@ flows:
     trigger: "sporecaster init --new --language golang"
     steps:
       - package: sporecaster
-        action: parse flags, validate language, select template
+        action: parse flags, validate language
+      - package: scaffold
+        action: write the files
       - package: assets
-        action: provide the spore.md and spore.yaml templates, the AGENTS.md block, and the files for .sporecaster/
+        action: provide the templates, the AGENTS.md block and the files for .sporecaster/
     outcome: writes spore.md, spore.yaml and progress.md if missing, .sporecaster/ (README.md, method.md, reference.md, agents/), and adds the sporecaster block to AGENTS.md; exits 0
 
   - name: init-existing-project
@@ -394,7 +421,9 @@ flows:
     trigger: "sporecaster init --existing --language golang"
     steps:
       - package: sporecaster
-        action: parse flags, validate language, select template
+        action: parse flags, validate language
+      - package: scaffold
+        action: write the files
       - package: assets
         action: provide the same files as --new plus the convert agent
     outcome: writes the same files as --new plus .sporecaster/agents/convert.md; exits 0
@@ -405,6 +434,8 @@ flows:
     steps:
       - package: sporecaster
         action: read the language from ./spore.yaml unless --language is given
+      - package: scaffold
+        action: rewrite .sporecaster/ and the AGENTS.md block
       - package: assets
         action: provide the current files for .sporecaster/ and the AGENTS.md block
     outcome: rewrites .sporecaster/ (convert.md only if still present) and removes files no longer shipped; refreshes only the marked block in AGENTS.md; leaves spore.md, spore.yaml and progress.md untouched; exits 0

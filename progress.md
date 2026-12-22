@@ -21,6 +21,7 @@
 
 ### Commands
 - `verify`, `inspect` (graph view with verification status and flow highlighting), `init --new|--existing|--update`
+- `init` lives in `scaffold`, tested against its acceptance criteria on temporary directories; `main` only parses and dispatches
 
 ### Agents and docs
 - Shipped: `.sporecaster/README.md` (rules, words, commands, agent table — read by every agent), `method.md` (reasoning, read by architect/reviewer/convert), `reference.md` (spore.yaml fields for the project's language), five agents; templates for spore.md and spore.yaml

@@ -3,14 +3,10 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 
-	"github.com/DanielFasel/sporecaster/assets"
 	"github.com/DanielFasel/sporecaster/internal/loader"
+	"github.com/DanielFasel/sporecaster/internal/scaffold"
 	"github.com/DanielFasel/sporecaster/internal/spore"
 	"github.com/DanielFasel/sporecaster/internal/verify"
 	golang "github.com/DanielFasel/sporecaster/internal/verify/golang"
@@ -80,14 +76,14 @@ func main() {
 		initCmd.Parse(os.Args[2:])
 
 		modes := 0
-		mode := ""
+		var mode scaffold.Mode
 		for _, m := range []struct {
 			set  bool
-			name string
-		}{{*newProject, "new"}, {*existing, "existing"}, {*update, "update"}} {
+			mode scaffold.Mode
+		}{{*newProject, scaffold.New}, {*existing, scaffold.Existing}, {*update, scaffold.Update}} {
 			if m.set {
 				modes++
-				mode = m.name
+				mode = m.mode
 			}
 		}
 		if modes == 0 {
@@ -100,7 +96,7 @@ func main() {
 		}
 
 		lang := *language
-		if lang == "" && mode == "update" {
+		if lang == "" && mode == scaffold.Update {
 			s, err := loader.Load("spore.yaml")
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error: --update reads the language from ./spore.yaml: %v\n", err)
@@ -120,7 +116,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		if err := runInit(mode, lang, "."); err != nil {
+		if err := scaffold.Run(".", mode, lang, os.Stdout); err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
@@ -130,207 +126,6 @@ func main() {
 		printUsage()
 		os.Exit(1)
 	}
-}
-
-// toolDir holds the files sporecaster owns in a project. `init --update`
-// replaces its contents; nothing outside it is overwritten.
-const toolDir = ".sporecaster"
-
-const (
-	pointerStart = "<!-- sporecaster -->"
-	pointerEnd   = "<!-- /sporecaster -->"
-)
-
-// runInit writes a project's files. The project owns spore.md, spore.yaml,
-// progress.md and AGENTS.md: the first three are written only when missing,
-// and AGENTS.md only ever gains or refreshes the marked sporecaster block.
-// Sporecaster owns .sporecaster/: --new and --existing write its files when
-// missing, --update rewrites them and removes files no longer shipped.
-func runInit(mode, language, root string) error {
-	dir := filepath.Join(root, toolDir)
-	// convert.md is deleted once a conversion is complete; --update must not
-	// bring it back.
-	withConvert := mode == "existing" ||
-		(mode == "update" && fileExists(filepath.Join(dir, "agents", "convert.md")))
-	files, err := assets.ToolFiles(language, withConvert)
-	if err != nil {
-		return err
-	}
-
-	if mode != "update" {
-		tmpl, err := assets.SporeTemplate(language)
-		if err != nil {
-			return err
-		}
-		for _, o := range []struct {
-			path string
-			data []byte
-		}{
-			{filepath.Join(root, "spore.md"), assets.TemplateIntent},
-			{filepath.Join(root, "spore.yaml"), tmpl},
-			{filepath.Join(root, "progress.md"), []byte(progressContent(mode))},
-		} {
-			if err := writeFile(o.path, o.data, false); err != nil {
-				return err
-			}
-		}
-	}
-
-	paths := make([]string, 0, len(files))
-	for p := range files {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	for _, p := range paths {
-		if err := writeFile(filepath.Join(dir, filepath.FromSlash(p)), files[p], mode == "update"); err != nil {
-			return err
-		}
-	}
-	if mode == "update" {
-		if err := removeUnshipped(dir, files); err != nil {
-			return err
-		}
-	}
-	if err := writeAgentsPointer(filepath.Join(root, "AGENTS.md")); err != nil {
-		return err
-	}
-
-	fmt.Println()
-	switch mode {
-	case "new":
-		fmt.Println("project initialized.")
-		fmt.Println("describe the app in spore.md, define its shape in spore.yaml, then run `sporecaster verify`.")
-	case "existing":
-		fmt.Println("sporecaster added to existing project.")
-		fmt.Println("open " + toolDir + "/agents/convert.md for next steps, then run `sporecaster verify`.")
-	case "update":
-		fmt.Println("refreshed " + toolDir + "/ and the sporecaster block in AGENTS.md. spore.md, spore.yaml and progress.md were not touched.")
-	}
-	return nil
-}
-
-// removeUnshipped deletes files under dir that keep is not shipping, and
-// directories left empty, so .sporecaster/ holds exactly the current set.
-func removeUnshipped(dir string, keep map[string][]byte) error {
-	var stale, dirs []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			dirs = append(dirs, p)
-			return nil
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		if _, ok := keep[filepath.ToSlash(rel)]; !ok {
-			stale = append(stale, p)
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	for _, p := range stale {
-		if err := os.Remove(p); err != nil {
-			return fmt.Errorf("removing %s: %w", p, err)
-		}
-		fmt.Printf("  %-7s %s\n", "removed", p)
-	}
-	for i := len(dirs) - 1; i > 0; i-- { // deepest first; never dir itself
-		if entries, err := os.ReadDir(dirs[i]); err == nil && len(entries) == 0 {
-			os.Remove(dirs[i])
-		}
-	}
-	return nil
-}
-
-// writeAgentsPointer makes AGENTS.md carry the current sporecaster block:
-// it creates the file if missing, replaces the block between the markers if
-// present, and otherwise appends the block. The rest of the file is the
-// project's and is never changed.
-func writeAgentsPointer(path string) error {
-	block := strings.TrimRight(string(assets.AgentsPointer), "\n")
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return writeFile(path, []byte(block+"\n"), false)
-	}
-	if err != nil {
-		return fmt.Errorf("reading %s: %w", path, err)
-	}
-	s := string(data)
-	var updated, verb string
-	if i := strings.Index(s, pointerStart); i >= 0 {
-		j := strings.Index(s[i:], pointerEnd)
-		if j < 0 {
-			return fmt.Errorf("%s: %q has no closing %q", path, pointerStart, pointerEnd)
-		}
-		updated = s[:i] + block + s[i+j+len(pointerEnd):]
-		verb = "updated"
-	} else {
-		sep := "\n"
-		if !strings.HasSuffix(s, "\n") {
-			sep = "\n\n"
-		}
-		updated = s + sep + block + "\n"
-		verb = "added"
-	}
-	if updated == s {
-		fmt.Printf("  %-7s %s (sporecaster block current)\n", "ok", path)
-		return nil
-	}
-	if err := os.WriteFile(path, []byte(updated), 0644); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	fmt.Printf("  %-7s %s (sporecaster block)\n", verb, path)
-	return nil
-}
-
-func progressContent(mode string) string {
-	if mode == "new" {
-		return "# Progress\n\n## Status: Ready\n\n" +
-			"Project initialized with sporecaster. spore.md states the intent, spore.yaml the shape.\n\n" +
-			"Start building — run `sporecaster verify` at any time to check alignment.\n"
-	}
-	return "# Conversion Progress\n\n## Status: In Progress\n\n" +
-		"Converting existing project to sporecaster management.\n\n" +
-		"### Steps\n\n" +
-		"- [ ] Map existing packages to `spore.yaml` — Zoom 1 passes\n" +
-		"- [ ] Declare import relationships — Zoom 2 import checks pass\n" +
-		"- [ ] Declare CLI commands in external_channels — Zoom 2 CLI checks pass\n" +
-		"- [ ] Declare exports (functions, structs, interfaces) — Zoom 3 passes\n" +
-		"- [ ] Write spore.md: intent, components, features; link commands, routes and flows to features — Zoom 0 passes\n" +
-		"- [ ] `sporecaster verify` passes clean at all zoom levels\n" +
-		"- [ ] Delete `.sporecaster/agents/convert.md` — conversion complete\n"
-}
-
-// writeFile writes data to path, creating directories. An existing file is
-// skipped unless overwrite is set.
-func writeFile(path string, data []byte, overwrite bool) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return fmt.Errorf("creating directory for %s: %w", path, err)
-	}
-	existed := fileExists(path)
-	if existed && !overwrite {
-		fmt.Printf("  %-7s %s (already exists)\n", "skip", path)
-		return nil
-	}
-	if err := os.WriteFile(path, data, 0644); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	verb := "wrote"
-	if existed {
-		verb = "updated"
-	}
-	fmt.Printf("  %-7s %s\n", verb, path)
-	return nil
-}
-
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
 
 func isSupported(lang string) bool {
