@@ -36,9 +36,8 @@ packages:
 
 A package's name is its directory under `internal/` — or under the module
 root, without `go_layout` — and the last element of the name is its Go
-package name. An **entry package** is a `main` package: one per command,
-in `cmd/<name>` by default. A module with several commands has several; a
-library has none.
+package name. An **entry package** is a Go `main` package, in
+`cmd/<name>` by default.
 
 **Every package in the module is declared.** A package that exists only in
 the code fails zoom 1, and every import of it fails zoom 2 at the importer:

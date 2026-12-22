@@ -25,10 +25,11 @@ Delete this file when the conversion is complete.
 Do not change any code. You are mapping the code into the spore.
 
 ```markdown
-- [ ] spore.md drafted, and corrected by the user — zoom 0 passes
+- [ ] spore.md drafted — zoom 0 fails at most for the questions to the user
 - [ ] Every package declared, and named under Components — zoom 1 passes
 - [ ] Imports, commands, routes and flows declared, each with its feature — zoom 2 passes
 - [ ] Exports declared, one package at a time — zoom 3 passes
+- [ ] Intent and Non-goals corrected by the user — zoom 0 passes
 - [ ] Components and acceptance criteria revised to today's behaviour
 - [ ] .sporecaster/agents/convert.md deleted
 ```
@@ -37,7 +38,8 @@ Do not change any code. You are mapping the code into the spore.
 
 Work through the levels lowest first, as the README says, and keep the two
 halves in step: whatever you declare in `spore.yaml` gets its sentence in
-`spore.md` in the same pass, so zoom 0 stays green the whole way.
+`spore.md` in the same pass, so zoom 0 never fails for anything you could
+have written — only, at most, for the questions waiting on the user.
 
 ### Zoom 0 — intent, first draft
 
@@ -45,14 +47,21 @@ halves in step: whatever you declare in `spore.yaml` gets its sentence in
 - **Intent** and **Non-goals** — draft them from the project's README and
   its commands, then ask the user to correct them. You can infer what the
   code does; only the user knows what it is *for*. If the user is not
-  there, leave those placeholders in: they are the questions to ask.
+  there, leave those two placeholders in: they are the questions to ask,
+  the only zoom 0 failures to carry on with, and the conversion is not
+  done until they are answered.
+- **Components** — replace the overview placeholder with a first sentence
+  on how the project is put together, and give the entry package's line
+  what it receives and where it hands off. Every other package gets its
+  sentence at zoom 1; revise them all at the end.
 - **Features** — one heading per capability a user can reach, in place of
   the template's first feature, each with a sentence of description.
   Acceptance criteria come at the end.
 - **Decisions** — leave the section empty rather than inventing reasons.
 - The app's one-line `description` in `spore.yaml`.
 
-Run verify: zoom 0 passes once every placeholder you could fill is gone.
+Run verify: zoom 0 now fails, at most, for the Intent and Non-goals
+questions.
 
 ### Zoom 1 — skeleton
 
@@ -60,7 +69,7 @@ Zoom 1 lists every package in the code that `spore.yaml` does not declare
 yet. That list is your work. For each package:
 
 - add an entry under `packages` with `name`, `kind` and a one-line
-  `description` — `kind: entry` for each main package, one per command;
+  `description` — `kind: entry` for each main package;
   `kind: shared` for data contracts (few imports, mainly types);
   `kind: internal` for everything else;
 - list the source files worth naming under `files`;
@@ -75,16 +84,17 @@ For each package, list under `imports` the packages of this project it
 imports — not the standard library, not third-party modules.
 
 If the project has a CLI, add an `external_channels` entry of `type: cli`
-with each subcommand under `commands`; name the package whose `switch`
-dispatches them with `handled_by` when there are several entry packages,
-or when that switch lives outside `main`. Add routes the same way. Give
-every command, route and flow the `feature:` it serves.
+with each subcommand under `commands`, and `handled_by` where `reference.md`
+requires it or where the `switch` that dispatches them lives outside the
+entry package. Add routes the same way. Give every command, route and flow
+the `feature:` it serves.
 
-Fill in `error_handling`: `terminates_at` names the one package that ends
-the process — `reference.md` says what counts — and `strategy` how errors
-travel. If more than one package ends the process, leave `terminates_at`
-out and record each place as an open question in `progress.md`: giving the
-exits one home changes code, which comes after the conversion.
+Fill in `error_handling`: `terminates_at` names where the process may end —
+`main` covers every entry package, and `reference.md` says what counts as
+ending it — and `strategy` how errors travel. If a package other than the
+entry packages ends the process, leave `terminates_at` out and record each
+place as an open question in `progress.md`: giving the exits one home
+changes code, which comes after the conversion.
 
 Run verify until zoom 2 passes.
 

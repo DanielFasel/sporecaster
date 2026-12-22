@@ -50,7 +50,7 @@ Keep the sections, even empty ones.
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: verify that declared routes have handlers wired to the declared handler package; a route table and the features from spore.md in the visualiser
 - Rails: real checks for routes, models and associations, service objects
-- Deferred: the `visualizer` HTTP server goroutine blocks in `http.ListenAndServe`; it needs a graceful shutdown before it can be declared in spore.yaml
+- Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
 ## Open questions
 

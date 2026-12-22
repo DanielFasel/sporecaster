@@ -256,10 +256,10 @@ spore:
   user's edits.
 - **Entry packages are packages.** A program's main package is declared
   under `packages` with `kind: entry`, like every other package, and a
-  module may have several — one per command — or, for a library, none. An
-  entry package is exactly a Go `main` package. A cli channel names the
-  package that dispatches its commands when there is more than one
-  candidate. Rejected: a `core` section of its own, which duplicated the
+  module may have several — one per program it builds — or, for a library,
+  none. An entry package is exactly a Go `main` package. A cli channel names
+  the package that dispatches its commands unless there is exactly one
+  entry package. Rejected: a `core` section of its own, which duplicated the
   package model and allowed one main package, so a module with a second
   command could not pass verify; accepting `core:` as an alias, two
   spellings of one fact; and a migrate command, permanent surface for a
@@ -299,8 +299,9 @@ spore:
   silent skip to deleting a file.
 - **A conversion writes both halves in step, starting from intent.** The
   convert agent drafts `spore.md` first and names each package and command
-  there in the pass that declares it in `spore.yaml`, so zoom 0 holds
-  throughout. Rejected: mapping `spore.yaml` first and writing `spore.md`
+  there in the pass that declares it in `spore.yaml`, so zoom 0 never fails
+  for anything the agent could have written — at most for the intent
+  questions waiting on the user. Rejected: mapping `spore.yaml` first and writing `spore.md`
   last, which needed zoom 0 switched off, contradicted fixing the lowest
   level first, and produced shape changes with no intent change; and a
   `--zoom` flag for verify, new surface that becomes an opt-out when a

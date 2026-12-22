@@ -16,7 +16,7 @@ sitting. Four sections, in this order:
 
 1. **`## Intent`** — what the app is for, who uses it, and what it
    deliberately does not do: its **Non-goals**.
-2. **`## Components`** — the main parts and how they fit, as prose. Name the
+2. **`## Components`** — the main parts and how they fit, as prose. Name
    every `spore.yaml` package in `backticks`. Describe the parts
    `spore.yaml` does not cover too, and say which those are.
 3. **`## Features`** — one heading per feature, `### <id>: <Title>`. Under
@@ -75,8 +75,9 @@ HTML comments and fenced code blocks is ignored.
 Read strictly: a field this reference does not describe is an error, and
 every name a field gives for a package — `imports`, `parent`, a route's
 `handler`, `started_by`, `owned_by`, a flow step's `package` and the rest —
-must be declared under `packages`. Verify lists every such problem, and runs no checks
-until they are fixed.
+must be declared under `packages`. Verify lists every such problem, and runs
+no checks until they are fixed. `error_handling.terminates_at` is the one
+exception: how it names a package is the language's, below.
 
 ### The app
 
@@ -115,8 +116,8 @@ packages:
     imports: []
 ```
 
-- `kind: entry` — an entry package: one a program starts in. One per
-  program; a library has none.
+- `kind: entry` — an entry package: one a program starts in (see the
+  README's words).
 - `kind: internal` — a package used within the app.
 - `kind: shared` — a data contract: few or no imports, exports mainly types.
 
@@ -139,7 +140,7 @@ and types are written, depends on the language: see its part below.
 
 ```yaml
 error_handling:
-  terminates_at: main            # the only package that may end the process
+  terminates_at: main            # where the process may end: the entry packages
   sentinels_are_exported: true   # errors callers compare against are public
   strategy: Packages return wrapped errors; main prints them and exits 1.
 ```
@@ -177,9 +178,9 @@ external_channels:
 Every command and every route names the feature it serves.
 
 A route names the package that handles it; a cli channel names the package
-that dispatches all its commands with `handled_by`. With one entry package,
-`handled_by` may be left out: the entry handles them. With several, or
-none, it is required.
+that dispatches all its commands with `handled_by`. A cli channel with
+commands needs it unless the spore has exactly one entry package, which
+then handles them; with no entry package, or several, it is required.
 
 ### Flows
 

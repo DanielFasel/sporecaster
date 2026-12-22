@@ -67,7 +67,8 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 - **Component** — a part of the system as `spore.md` describes it; it maps
   to one or more **packages** in `spore.yaml`, or to none.
 - **Entry package** — a package a program starts in (`kind: entry`); in Go,
-  a `main` package. A module has one per command; a library has none.
+  a `main` package. One per program — one per binary a module builds; a
+  library has none.
 - **Feature** — a capability someone would notice if it disappeared. Each
   has a heading `### <id>: <title>` in `spore.md`; the id is stable, and
   `spore.yaml` and tests refer to it.
@@ -83,5 +84,5 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   |---|---|---|
   | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left | a missing `spore.md`, a package not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
   | 1 skeleton | every package exists, with its files, and the code has no package the spore lacks | something was moved, renamed, never created, or added without a decision |
-  | 2 connections | imports, entry points, goroutines, channels | the dependency graph has drifted |
+  | 2 connections | imports, entry points, process exits, sentinel errors, goroutines, channels | the dependency graph has drifted, or the process ends, or an error is hidden, where `error_handling` does not allow |
   | 3 contracts | exported names, signatures, fields, methods | a contract changed in the code or in `spore.yaml` but not both |

@@ -34,9 +34,10 @@ compiler; some tests prove nothing without it.
   agent file adds only what its role needs and points to the rest.
 - A new check belongs in the file for its zoom level, and its checker's
   `Describe` must say what the level now checks. `verify` stays
-  language-neutral. A Go check gets a case in
-  `internal/verify/golang/checker_test.go`: break the `testdata/calc`
-  fixture in one way and expect the issue.
+  language-neutral. A Go check gets a case in the Go checker's tests —
+  `internal/verify/golang/checker_test.go`, or a file of its own such as
+  `exits_test.go`: break the `testdata/calc` fixture in one way and expect
+  the issue.
 
 <!-- sporecaster -->
 This project uses sporecaster: its spec is `spore.md` (intent) and `spore.yaml` (shape). Before any change, read `.sporecaster/README.md` and follow it.

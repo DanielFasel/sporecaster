@@ -138,10 +138,11 @@ var processExits = map[string]string{
 	"flag.Parse":            ", which ends the process on a bad flag",
 }
 
-// checkNoProcessExit: the unit never ends the process, by any of the
-// standard library's ways and under any import name. Only the package
-// error_handling.terminates_at names may. A panic does not count: a caller
-// can recover it, and it reports a bug rather than ending on an error.
+// checkNoProcessExit: the unit never ends the process through the standard
+// library's exits listed above, or flag.CommandLine.Parse, under any import
+// name. Only the package error_handling.terminates_at names may. A panic does
+// not count: a caller can recover it, and it reports a bug rather than ending
+// on an error. The exits this cannot see are listed in the Go reference.
 func checkNoProcessExit(u *unit) spore.Result {
 	r := newResult(2, u, "no process exit")
 	for id, obj := range u.pkg.TypesInfo.Uses {
