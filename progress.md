@@ -58,7 +58,7 @@ Keep the sections, even empty ones.
 
 ## Known gaps
 
-- A module with a second binary cannot pass verify: every package must be declared, and a package's expected Go package name is the last element of its name, so a second `package main` fails "package main, want <name>". See the open question on the core.
+- A second binary can only be declared under a name whose last element is `main` (`tool/main` with `go_path: cmd/tool`): every package must be declared, packages have no `go_package`, and under its natural name it fails "package main, want tool". See the open question on the core.
 - External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
 - `verify <path>` reads the spore at path but always checks the code in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline

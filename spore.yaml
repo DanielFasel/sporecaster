@@ -276,7 +276,7 @@ packages:
             signature: "(zoom int) string"
       - name: Combine
         kind: func
-        description: Returns a Checker that runs each checker in order and concatenates their results. main uses it to run a language checker alongside the intent checker.
+        description: Returns a Checker that runs each checker in order, concatenating their results, and joins their descriptions of each level. main uses it to run a language checker alongside the intent checker.
         signature: "(checkers ...Checker) Checker"
       - name: Run
         kind: func
@@ -308,7 +308,7 @@ packages:
     description: Go Checker for zoom 1 (skeleton), 2 (connections) and 3 (contracts), over one type-checked load of the module.
     files:
       - name: checker.go
-        role: Checker and Run; the core and the packages as units
+        role: Checker, Run and Describe; the core and the packages as units
       - name: load.go
         role: Loads the module once through the go command, with types
       - name: zoom1_structure.go
@@ -339,7 +339,7 @@ packages:
     description: Rails Checker placeholder; reports a single "not implemented" failure.
     files:
       - name: checks.go
-        role: The placeholder Checker
+        role: The placeholder Checker and its description
     imports:
       - spore
     exports:

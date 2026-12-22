@@ -83,6 +83,16 @@ func TestPassesWhenSporeAndDocumentAgree(t *testing.T) {
 	}
 }
 
+// Describe heads each level in the report, so it must describe exactly the
+// levels Run reports at: zoom 0.
+func TestDescribesOnlyZoom0(t *testing.T) {
+	for zoom := 0; zoom <= 3; zoom++ {
+		if described := (Checker{}).Describe(zoom) != ""; described != (zoom == 0) {
+			t.Errorf("zoom %d described: %v", zoom, described)
+		}
+	}
+}
+
 func TestSkippedWithoutIntentField(t *testing.T) {
 	s := baseSpore()
 	s.Intent = ""

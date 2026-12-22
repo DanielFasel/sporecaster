@@ -18,7 +18,7 @@ type Checker interface {
 	// Run checks the project rooted at root against s.
 	Run(s *spore.Spore, root string) []spore.Result
 	// Describe says what the checker checks at zoom, for the heading of
-	// that level in the report, or "" if it checks nothing there.
+	// that level in the report, or "" if it reports nothing there.
 	Describe(zoom int) string
 }
 

@@ -26,6 +26,21 @@ func TestFixturePasses(t *testing.T) {
 	}
 }
 
+// Describe heads each level in the report, so it must describe exactly the
+// levels Run reports at.
+func TestDescribesTheLevelsItReports(t *testing.T) {
+	root, s := fixture(t)
+	reported := map[int]bool{}
+	for _, r := range (Checker{}).Run(s, root) {
+		reported[r.Zoom] = true
+	}
+	for zoom := 0; zoom <= 4; zoom++ {
+		if described := (Checker{}).Describe(zoom) != ""; described != reported[zoom] {
+			t.Errorf("zoom %d: described %v, reported %v", zoom, described, reported[zoom])
+		}
+	}
+}
+
 func TestReportsDrift(t *testing.T) {
 	cases := []struct {
 		name  string
