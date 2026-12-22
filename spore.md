@@ -47,7 +47,10 @@ level, and prints them. Its implementations:
   (zoom 0). It is language-independent and does nothing unless
   `spore.yaml` names an intent file.
 - `verify/golang` checks Go code against `spore.yaml`, by zoom level:
-  skeleton (1), connections (2), contracts (3).
+  skeleton (1), connections (2), contracts (3). It loads the module once,
+  through the `go` command and with type information, so it checks what
+  `go build` sees: build tags count, calls are resolved by type, and
+  channels are matched by their element type.
 - `verify/rails` is a placeholder. It checks nothing and says so, as a
   failing result, so verify never claims success for a Rails project.
 
@@ -211,6 +214,15 @@ read only by the agents that shape or review the spore:
   Every package must appear in `spore.md`, but not the reverse, because
   intent-only components and features are how a mixed project records
   the parts `spore.yaml` does not cover.
+- **Contracts are compared as source; relations are decided by type.**
+  Signatures, fields and types are compared as the Go source `spore.yaml`
+  writes them, without parameter names, which are not part of a contract.
+  Whether a type implements an interface, which function a call reaches,
+  and which channel a statement uses are answered by the type checker.
+  Rejected: comparing rendered syntax, which made a renamed parameter a
+  contract change and rendered every generic type as `?`; and requiring
+  `var _ I = T{}` for `implements`, which forces an import the dependency
+  graph may forbid — this repo's own checkers could not use it.
 - **A placeholder language checker fails, it does not pass.** A checker
   with no checks would otherwise report success for code nobody looked at.
 - **One shared type package.** `spore` holds every shared type so that

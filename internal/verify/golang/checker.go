@@ -1,206 +1,231 @@
+// Package golang checks Go code against spore.yaml at zoom levels 1
+// (skeleton), 2 (connections) and 3 (contracts).
+//
+// The module is loaded once, with type information, and every check reads
+// from that one load: package names come from the build system, so build tags
+// count; calls are resolved by type, so an import alias cannot hide os.Exit;
+// and channels are matched by element type, not by any channel at all.
 package golang
 
 import (
+	"fmt"
+	"path"
 	"path/filepath"
+	"sort"
+	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
+	"golang.org/x/tools/go/packages"
 )
 
+// Checker implements verify.Checker for Go projects.
 type Checker struct{}
 
+// unit is the core or one package: something spore.yaml declares and the
+// checks treat alike.
+type unit struct {
+	name    string // as spore.yaml names it
+	label   string // name, marked "(core)" for the core
+	rel     string // directory relative to the root, slash-separated
+	goName  string // the package clause its files must have
+	files   []spore.File
+	imports []string
+	exports []spore.Export
+	pkg     *packages.Package // nil if the build system found no package there
+}
+
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
+	units := unitsOf(s)
 	var results []spore.Result
 
-	corePath := resolveCorePath(s, root)
-	corePkg := coreGoPackage(s)
+	// ── Zoom 1: skeleton ────────────────────────────────────────────────
 
-	// ── Zoom 1: structure ───────────────────────────────────────────────
-
-	results = append(results, withPkg(checkDir(s.Core.Name+" (core)", corePath, s.Core.Files), s.Core.Name))
-	if dirExists(corePath) {
-		results = append(results, withPkg(checkPkgDecl(s.Core.Name+" (core)", corePath, corePkg), s.Core.Name))
+	for _, u := range units {
+		results = append(results, checkDir(u, root))
 	}
 
-	for _, pkg := range s.Packages {
-		pkgPath := resolvePkgPath(s, pkg, root)
-		results = append(results, withPkg(checkDir(pkg.Name, pkgPath, pkg.Files), pkg.Name))
-		if dirExists(pkgPath) {
-			results = append(results, withPkg(checkPkgDecl(pkg.Name, pkgPath, leafName(pkg.Name)), pkg.Name))
+	mod, err := loadModule(root, outsidePackages(s, units))
+	if err != nil {
+		return append(results, spore.Result{
+			Zoom:   1,
+			Label:  "Go module — loads",
+			Issues: []string{err.Error()},
+		})
+	}
+	byImportPath := map[string]*unit{}
+	for _, u := range units {
+		p := mod.importPath(u.rel)
+		u.pkg = mod.byPath[p]
+		byImportPath[p] = u
+	}
+	for _, u := range units {
+		if dirExists(filepath.Join(root, filepath.FromSlash(u.rel))) {
+			results = append(results, checkPackage(u))
 		}
 	}
 
 	// ── Zoom 2: connections ─────────────────────────────────────────────
 
-	modulePath, err := readModulePath(root)
-	if err != nil {
-		results = append(results, spore.Result{
-			Zoom:   2,
-			Label:  "module path",
-			OK:     false,
-			Issues: []string{err.Error()},
-		})
-		return results
+	loaded := func(name string) *unit {
+		for _, u := range units {
+			if u.name == name && u.pkg != nil {
+				return u
+			}
+		}
+		return nil
 	}
 
-	knownPkgs := buildKnownImportPaths(s, modulePath)
-
-	if dirExists(corePath) {
-		results = append(results, withPkg(checkImports(s.Core.Name+" (core)", corePath, knownPkgs, s.Core.Imports), s.Core.Name))
-	}
-	for _, pkg := range s.Packages {
-		pkgPath := resolvePkgPath(s, pkg, root)
-		if dirExists(pkgPath) {
-			results = append(results, withPkg(checkImports(pkg.Name, pkgPath, knownPkgs, pkg.Imports), pkg.Name))
+	for _, u := range units {
+		if u.pkg != nil {
+			results = append(results, checkImports(u, byImportPath))
 		}
 	}
-
-	if dirExists(corePath) {
-		results = append(results, withPkgSlice(checkCLICommands(s.Core.Name+" (core)", corePath, s.ExternalChannels), s.Core.Name)...)
+	if core := loaded(s.Core.Name); core != nil {
+		results = append(results, checkCLICommands(core, s.ExternalChannels)...)
 	}
-
-	if s.ErrorHandling.TerminatesAt != "" {
-		if corePkg != s.ErrorHandling.TerminatesAt && dirExists(corePath) {
-			results = append(results, withPkg(checkNoOsExit(s.Core.Name+" (core)", corePath), s.Core.Name))
-		}
-		for _, pkg := range s.Packages {
-			if leafName(pkg.Name) == s.ErrorHandling.TerminatesAt {
+	if t := s.ErrorHandling.TerminatesAt; t != "" {
+		exempt := false
+		for _, u := range units {
+			if t == u.name || t == u.goName {
+				exempt = true
 				continue
 			}
-			pkgPath := resolvePkgPath(s, pkg, root)
-			if dirExists(pkgPath) {
-				results = append(results, withPkg(checkNoOsExit(pkg.Name, pkgPath), pkg.Name))
+			if u.pkg != nil {
+				results = append(results, checkNoOsExit(u))
 			}
 		}
+		if !exempt {
+			results = append(results, spore.Result{
+				Zoom:   2,
+				Label:  "error_handling.terminates_at names a package",
+				Issues: []string{fmt.Sprintf("no package in spore.yaml is named or declared %q", t)},
+			})
+		}
 	}
-
 	if s.ErrorHandling.SentinelsAreExported {
-		if dirExists(corePath) {
-			results = append(results, withPkg(checkExportedSentinels(s.Core.Name+" (core)", corePath), s.Core.Name))
-		}
-		for _, pkg := range s.Packages {
-			pkgPath := resolvePkgPath(s, pkg, root)
-			if dirExists(pkgPath) {
-				results = append(results, withPkg(checkExportedSentinels(pkg.Name, pkgPath), pkg.Name))
+		for _, u := range units {
+			if u.pkg != nil {
+				results = append(results, checkExportedSentinels(u))
 			}
 		}
 	}
-
-	// goroutines
-	for _, gr := range s.Goroutines {
-		if gr.StartedBy != "" {
-			if path := resolveNamedPkgPath(s, gr.StartedBy, root); dirExists(path) {
-				results = append(results, withPkg(checkSpawnsGoroutines(gr.StartedBy+" — goroutine: "+gr.Name, path), gr.StartedBy))
-			}
+	for _, g := range s.Goroutines {
+		if u := loaded(g.StartedBy); u != nil {
+			results = append(results, checkStartsGoroutine(u, g.Name))
 		}
-		if gr.StoppedBy != "" {
-			if path := resolveNamedPkgPath(s, gr.StoppedBy, root); dirExists(path) {
-				results = append(results, withPkg(checkClosesChannel(gr.StoppedBy+" — stops goroutine: "+gr.Name, path), gr.StoppedBy))
-			}
+		if u := loaded(g.StoppedBy); u != nil {
+			results = append(results, checkStopsGoroutine(u, g.Name))
 		}
 	}
-
-	// internal channels
 	for _, ch := range s.InternalChannels {
-		if ch.OwnedBy != "" {
-			if path := resolveNamedPkgPath(s, ch.OwnedBy, root); dirExists(path) {
-				results = append(results, withPkg(checkMakesChannel(ch.OwnedBy+" — owns channel: "+ch.Name, path), ch.OwnedBy))
+		m := newChanMatcher(ch, loaded(ch.OwnedBy))
+		if u := loaded(ch.OwnedBy); u != nil {
+			results = append(results, checkMakesChannel(u, m))
+		}
+		for _, name := range ch.Senders {
+			if u := loaded(name); u != nil {
+				results = append(results, checkSendsOnChannel(u, m))
 			}
 		}
-		for _, sender := range ch.Senders {
-			if path := resolveNamedPkgPath(s, sender, root); dirExists(path) {
-				results = append(results, withPkg(checkSendsToChannel(sender+" — sends to channel: "+ch.Name, path), sender))
+		for _, name := range ch.Receivers {
+			if u := loaded(name); u != nil {
+				results = append(results, checkReceivesFromChannel(u, m))
 			}
 		}
-		for _, receiver := range ch.Receivers {
-			if path := resolveNamedPkgPath(s, receiver, root); dirExists(path) {
-				results = append(results, withPkg(checkReceivesFromChannel(receiver+" — receives from channel: "+ch.Name, path), receiver))
-			}
-		}
-		if ch.ClosedBy != "" {
-			if path := resolveNamedPkgPath(s, ch.ClosedBy, root); dirExists(path) {
-				results = append(results, withPkg(checkClosesChannel(ch.ClosedBy+" — closes channel: "+ch.Name, path), ch.ClosedBy))
-			}
+		if u := loaded(ch.ClosedBy); u != nil {
+			results = append(results, checkClosesChannel(u, m))
 		}
 	}
 
-	// ── Zoom 3: exports ─────────────────────────────────────────────────
+	// ── Zoom 3: contracts ───────────────────────────────────────────────
 
-	if dirExists(corePath) && len(s.Core.Exports) > 0 {
-		results = append(results, withPkg(checkExports(s.Core.Name+" (core)", corePath, s.Core.Exports), s.Core.Name))
-	}
-
-	for _, pkg := range s.Packages {
-		pkgPath := resolvePkgPath(s, pkg, root)
-		if dirExists(pkgPath) && len(pkg.Exports) > 0 {
-			results = append(results, withPkg(checkExports(pkg.Name, pkgPath, pkg.Exports), pkg.Name))
+	ifaces := interfaceResolver{units: units, mod: mod}
+	for _, u := range units {
+		if u.pkg != nil && len(u.exports) > 0 {
+			results = append(results, checkExports(u, ifaces))
 		}
 	}
 
+	for i := range results {
+		sort.Strings(results[i].Issues)
+	}
 	return results
 }
 
-func resolveNamedPkgPath(s *spore.Spore, name, root string) string {
-	if name == s.Core.Name {
-		return resolveCorePath(s, root)
+// unitsOf lists the core, if the spore has one, then every package, with the
+// directory each resolves to.
+func unitsOf(s *spore.Spore) []*unit {
+	var units []*unit
+	if c := s.Core; c.Name != "" {
+		rel := c.GoPath
+		if rel == "" {
+			rel = "cmd/" + c.Name
+		}
+		goName := c.GoPackage
+		if goName == "" {
+			goName = "main"
+		}
+		units = append(units, &unit{
+			name: c.Name, label: c.Name + " (core)", rel: cleanRel(rel), goName: goName,
+			files: c.Files, imports: c.Imports, exports: c.Exports,
+		})
 	}
-	for _, pkg := range s.Packages {
-		if pkg.Name == name {
-			return resolvePkgPath(s, pkg, root)
+	for _, p := range s.Packages {
+		rel := p.GoPath
+		if rel == "" {
+			rel = p.Name
+			if s.GoLayout == "internal" {
+				rel = "internal/" + p.Name
+			}
+		}
+		units = append(units, &unit{
+			name: p.Name, label: p.Name, rel: cleanRel(rel), goName: leafName(p.Name),
+			files: p.Files, imports: p.Imports, exports: p.Exports,
+		})
+	}
+	return units
+}
+
+func cleanRel(rel string) string {
+	return path.Clean(filepath.ToSlash(rel))
+}
+
+// outsidePackages returns the import paths implements names that are not
+// packages of the spore, such as "io" in io.Reader, so they load too.
+func outsidePackages(s *spore.Spore, units []*unit) []string {
+	known := map[string]bool{}
+	for _, u := range units {
+		known[u.name] = true
+		known[u.goName] = true
+	}
+	seen := map[string]bool{}
+	var extra []string
+	for _, u := range units {
+		for _, e := range u.exports {
+			for _, name := range e.Implements {
+				i := strings.LastIndex(name, ".")
+				if i <= 0 {
+					continue
+				}
+				q := name[:i]
+				if !known[q] && !seen[q] {
+					seen[q] = true
+					extra = append(extra, q)
+				}
+			}
 		}
 	}
-	return ""
+	return extra
 }
 
-func resolveCorePath(s *spore.Spore, root string) string {
-	if s.Core.GoPath != "" {
-		return filepath.Join(root, filepath.FromSlash(s.Core.GoPath))
-	}
-	return filepath.Join(root, "cmd", s.Core.Name)
+// result starts a passing result; fail turns it into a failing one.
+type result struct{ spore.Result }
+
+func newResult(zoom int, u *unit, label string) *result {
+	return &result{spore.Result{Zoom: zoom, Label: u.label + " — " + label, PackageName: u.name, OK: true}}
 }
 
-func coreGoPackage(s *spore.Spore) string {
-	if s.Core.GoPackage != "" {
-		return s.Core.GoPackage
-	}
-	return "main"
-}
-
-func resolvePkgPath(s *spore.Spore, pkg spore.Package, root string) string {
-	if pkg.GoPath != "" {
-		return filepath.Join(root, filepath.FromSlash(pkg.GoPath))
-	}
-	if s.GoLayout == "internal" {
-		return filepath.Join(root, "internal", filepath.FromSlash(pkg.Name))
-	}
-	return filepath.Join(root, filepath.FromSlash(pkg.Name))
-}
-
-func buildKnownImportPaths(s *spore.Spore, modulePath string) map[string]string {
-	known := map[string]string{}
-	for _, pkg := range s.Packages {
-		known[resolveImportPath(s, pkg, modulePath)] = pkg.Name
-	}
-	return known
-}
-
-func withPkg(r spore.Result, name string) spore.Result {
-	r.PackageName = name
-	return r
-}
-
-func withPkgSlice(rs []spore.Result, name string) []spore.Result {
-	for i := range rs {
-		rs[i].PackageName = name
-	}
-	return rs
-}
-
-func resolveImportPath(s *spore.Spore, pkg spore.Package, modulePath string) string {
-	if pkg.GoPath != "" {
-		return modulePath + "/" + pkg.GoPath
-	}
-	if s.GoLayout == "internal" {
-		return modulePath + "/internal/" + pkg.Name
-	}
-	return modulePath + "/" + pkg.Name
+func (r *result) fail(format string, args ...any) {
+	r.OK = false
+	r.Issues = append(r.Issues, fmt.Sprintf(format, args...))
 }

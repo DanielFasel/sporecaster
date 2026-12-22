@@ -95,7 +95,7 @@ func TestReportsDrift(t *testing.T) {
 	"os"`)
 			},
 			zoom:  2,
-			issue: "parse.go: os.Exit called",
+			issue: "parse.go:20: calls os.Exit",
 		},
 		{
 			name: "unexported sentinel",
@@ -115,31 +115,31 @@ func TestReportsDrift(t *testing.T) {
 			name:  "goroutine not stopped where declared",
 			spore: func(t *testing.T, s *spore.Spore) { s.Goroutines[0].StoppedBy = "eval" },
 			zoom:  2,
-			issue: "no close(ch) found",
+			issue: "no close of a channel and no context cancel call",
 		},
 		{
 			name:  "channel not made by its owner",
 			spore: func(t *testing.T, s *spore.Spore) { s.InternalChannels[0].OwnedBy = "eval" },
 			zoom:  2,
-			issue: "no make(chan ...) found",
+			issue: "no make(chan Entry) found",
 		},
 		{
 			name:  "channel sender does not send",
 			spore: func(t *testing.T, s *spore.Spore) { s.InternalChannels[0].Senders = []string{"eval"} },
 			zoom:  2,
-			issue: "no channel send",
+			issue: "no send on a chan Entry",
 		},
 		{
 			name:  "channel receiver does not receive",
 			spore: func(t *testing.T, s *spore.Spore) { s.InternalChannels[0].Receivers = []string{"eval"} },
 			zoom:  2,
-			issue: "no channel receive",
+			issue: "no receive from a chan Entry",
 		},
 		{
 			name:  "channel not closed where declared",
 			spore: func(t *testing.T, s *spore.Spore) { s.InternalChannels[0].ClosedBy = "eval" },
 			zoom:  2,
-			issue: "no close(ch) found",
+			issue: "no close of a chan Entry",
 		},
 
 		// Zoom 3 — contracts
@@ -229,17 +229,121 @@ func TestReportsDrift(t *testing.T) {
 			issue: "MaxDepth: type int64, want int",
 		},
 		{
-			name: "implements without its assertion",
+			name: "type does not implement a declared interface",
 			code: func(t *testing.T, root string) {
-				edit(t, root, "internal/ops/add/add.go", "var _ ops.Operation = Add{}\n", "")
+				edit(t, root, "internal/ops/add/add.go", "func (Add) Symbol() string { return \"+\" }\n", "")
 			},
 			zoom:  3,
-			issue: "Add: no compile-time assertion for ops.Operation",
+			issue: "Add: does not implement ops.Operation (missing method Symbol)",
+		},
+		{
+			name:  "type does not implement an interface from outside the spore",
+			spore: func(t *testing.T, s *spore.Spore) { export(t, s, "expr", "Number").Implements = []string{"io.Reader"} },
+			zoom:  3,
+			issue: "Number: does not implement io.Reader (missing method Read)",
+		},
+		{
+			name: "implements names an unknown package",
+			spore: func(t *testing.T, s *spore.Spore) {
+				export(t, s, "expr", "Number").Implements = []string{"nosuch.Thing"}
+			},
+			zoom:  3,
+			issue: "Number: implements nosuch.Thing",
+		},
+		{
+			name: "struct method missing",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/ops/add/add.go", "func (Add) Symbol() string { return \"+\" }\n", "")
+			},
+			zoom:  3,
+			issue: "Add.Symbol: method not found",
+		},
+		{
+			name: "struct method not declared",
+			code: func(t *testing.T, root string) {
+				appendTo(t, root, "internal/ops/add/add.go", "\nfunc (Add) Precedence() int { return 1 }\n")
+			},
+			zoom:  3,
+			issue: "Add.Precedence: method present but not declared",
+		},
+		{
+			name: "struct method signature differs",
+			spore: func(t *testing.T, s *spore.Spore) {
+				export(t, s, "ops/add", "Add").Methods[1].Signature = "(a, b float64) float64"
+			},
+			zoom:  3,
+			issue: "Add.Apply: signature (a, b float64) (float64, error), want (a, b float64) float64",
+		},
+		{
+			name: "embedded struct field not declared",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/history/history.go", "\tResult float64\n", "\tResult float64\n\ttime.Time\n")
+			},
+			zoom:  3,
+			issue: "Entry.Time: field present but not declared",
+		},
+		{
+			name: "generic signature differs",
+			code: func(t *testing.T, root string) { appendTo(t, root, "internal/eval/eval.go", memo) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				p := pkg(t, s, "eval")
+				p.Exports = append(p.Exports,
+					spore.Export{Name: "Memo", Kind: "struct", Fields: []spore.Field{{Name: "Values", Type: "map[K]float64"}}},
+					spore.Export{Name: "Fresh", Kind: "func", Signature: "[K comparable]() Memo[string]"})
+			},
+			zoom:  3,
+			issue: "Fresh: signature [K comparable]() Memo[K], want [K comparable]() Memo[string]",
+		},
+		{
+			name: "declared signature that is not Go",
+			spore: func(t *testing.T, s *spore.Spore) {
+				export(t, s, "parse", "Parse").Signature = "(s string) -> expr.Expr"
+			},
+			zoom:  3,
+			issue: `Parse: declared signature "(s string) -> expr.Expr" is not valid Go`,
+		},
+
+		// Loading and cross-cutting rules
+		{
+			name: "code that does not type-check",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/eval/eval.go", "return e.Value, nil", "return e.Valu, nil")
+			},
+			zoom:  1,
+			issue: "e.Valu undefined",
+		},
+		{
+			name:  "terminates_at names no package",
+			spore: func(t *testing.T, s *spore.Spore) { s.ErrorHandling.TerminatesAt = "cmd" },
+			zoom:  2,
+			issue: `no package in spore.yaml is named or declared "cmd"`,
+		},
+		{
+			name: "os.Exit under another import name",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/parse/parse.go", "\"fmt\"", "\"fmt\"\n\tsys \"os\"")
+				appendTo(t, root, "internal/parse/parse.go", "\nfunc quit() { sys.Exit(1) }\n")
+			},
+			zoom:  2,
+			issue: "calls os.Exit",
+		},
+		{
+			name:  "goroutine started under another name",
+			spore: func(t *testing.T, s *spore.Spore) { s.Goroutines[0].Name = "flushLoop" },
+			zoom:  2,
+			issue: "no go statement starts flushLoop; go statements here start writeLoop",
+		},
+		{
+			name:  "receiving from a channel of another type does not count",
+			spore: func(t *testing.T, s *spore.Spore) { s.InternalChannels[0].Receivers = []string{"calc"} },
+			zoom:  2,
+			issue: "calc (core) — receives from channel entries: no receive from a chan Entry",
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			root, s := fixture(t)
 			if tc.code != nil {
 				tc.code(t, root)
@@ -251,6 +355,157 @@ func TestReportsDrift(t *testing.T) {
 		})
 	}
 }
+
+// TestAccepts covers changes that keep the contract, which verify must not
+// report.
+func TestAccepts(t *testing.T) {
+	cases := []struct {
+		name  string
+		code  func(t *testing.T, root string)
+		spore func(t *testing.T, s *spore.Spore)
+	}{
+		{
+			name: "parameters renamed",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/history/history.go", "func Start(path string)", "func Start(file string)")
+				edit(t, root, "internal/history/history.go", "os.OpenFile(path,", "os.OpenFile(file,")
+			},
+		},
+		{
+			name: "parameters grouped differently",
+			spore: func(t *testing.T, s *spore.Spore) {
+				export(t, s, "ops", "Operation").Methods[1].Signature = "(x float64, y float64) (float64, error)"
+			},
+		},
+		{
+			name: "parameter names left out",
+			spore: func(t *testing.T, s *spore.Spore) {
+				export(t, s, "parse", "Parse").Signature = "(string) (expr.Expr, error)"
+			},
+		},
+		{
+			name: "implements without an assertion line",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/ops/add/add.go", "import \"example.com/calc/internal/ops\"\n", "")
+				edit(t, root, "internal/ops/add/add.go", "var _ ops.Operation = Add{}\n", "")
+			},
+			spore: func(t *testing.T, s *spore.Spore) { pkg(t, s, "ops/add").Imports = nil },
+		},
+		{
+			name: "implements an interface from outside the spore",
+			spore: func(t *testing.T, s *spore.Spore) {
+				export(t, s, "expr", "Number").Implements = []string{"fmt.Stringer"}
+			},
+		},
+		{
+			name: "receive via range",
+			code: func(t *testing.T, root string) { write(t, root, "internal/history/history.go", rangeHistory) },
+		},
+		{
+			name: "cli case written as a constant",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "cmd/calc/main.go", `case "eval":`, `case cmdEval:`)
+				appendTo(t, root, "cmd/calc/main.go", "\nconst cmdEval = \"eval\"\n")
+			},
+		},
+		{
+			name: "const whose type the source leaves out",
+			code: func(t *testing.T, root string) {
+				edit(t, root, "internal/eval/eval.go", "const MaxDepth int = 32", "const MaxDepth = 32")
+			},
+		},
+		{
+			name: "file excluded by a build tag",
+			code: func(t *testing.T, root string) {
+				write(t, root, "internal/parse/gen.go", "//go:build ignore\n\npackage main\n\nfunc main() {}\n")
+			},
+		},
+		{
+			name: "generic types and signatures",
+			code: func(t *testing.T, root string) { appendTo(t, root, "internal/eval/eval.go", memo) },
+			spore: func(t *testing.T, s *spore.Spore) {
+				p := pkg(t, s, "eval")
+				p.Exports = append(p.Exports,
+					spore.Export{Name: "Memo", Kind: "struct", Fields: []spore.Field{{Name: "Values", Type: "map[K]float64"}}},
+					spore.Export{Name: "Fresh", Kind: "func", Signature: "[K comparable]() Memo[K]"})
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root, s := fixture(t)
+			if tc.code != nil {
+				tc.code(t, root)
+			}
+			if tc.spore != nil {
+				tc.spore(t, s)
+			}
+			for _, r := range (Checker{}).Run(s, root) {
+				if !r.OK {
+					t.Errorf("zoom %d %s: %v", r.Zoom, r.Label, r.Issues)
+				}
+			}
+		})
+	}
+}
+
+// memo is a generic type and function, appended to eval.go.
+const memo = `
+// Memo caches values by key.
+type Memo[K comparable] struct {
+	Values map[K]float64
+}
+
+// Fresh returns an empty memo.
+func Fresh[K comparable]() Memo[K] { return Memo[K]{Values: map[K]float64{}} }
+`
+
+// rangeHistory is history.go with writeLoop receiving entries by range.
+const rangeHistory = `package history
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+// Entry is one evaluated expression.
+type Entry struct {
+	Input  string
+	Result float64
+}
+
+// Start opens the history file and starts writeLoop.
+func Start(path string) (chan<- Entry, <-chan error, error) {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil, nil, fmt.Errorf("opening history: %w", err)
+	}
+	entries := make(chan Entry)
+	done := make(chan error, 1)
+	go writeLoop(f, entries, done)
+	return entries, done, nil
+}
+
+func writeLoop(f *os.File, entries <-chan Entry, done chan<- error) {
+	w := bufio.NewWriter(f)
+	var first error
+	for e := range entries {
+		if _, err := fmt.Fprintf(w, "%s = %g\n", e.Input, e.Result); err != nil && first == nil {
+			first = err
+		}
+	}
+	if err := w.Flush(); err != nil && first == nil {
+		first = err
+	}
+	if err := f.Close(); err != nil && first == nil {
+		first = err
+	}
+	done <- first
+	close(done)
+}
+`
 
 // fixture copies testdata/calc into a temporary directory and loads its spore.
 func fixture(t *testing.T) (string, *spore.Spore) {
@@ -313,6 +568,13 @@ func appendTo(t *testing.T, root, file, text string) {
 	}
 }
 
+func write(t *testing.T, root, file, text string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(file)), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func remove(t *testing.T, root, dir string) {
 	t.Helper()
 	if err := os.RemoveAll(filepath.Join(root, filepath.FromSlash(dir))); err != nil {
@@ -354,7 +616,7 @@ func wantIssue(t *testing.T, results []spore.Result, zoom int, want string) {
 			continue
 		}
 		for _, issue := range r.Issues {
-			if r.Zoom == zoom && strings.Contains(issue, want) {
+			if r.Zoom == zoom && strings.Contains(r.Label+": "+issue, want) {
 				return
 			}
 			failures = append(failures, r.Label+": "+issue)

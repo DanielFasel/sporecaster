@@ -1,25 +1,20 @@
 package golang
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
-func noTestFiles(fi os.FileInfo) bool {
-	return !strings.HasSuffix(fi.Name(), "_test.go")
-}
-
 func dirExists(path string) bool {
-	_, err := os.Stat(path)
-	return !os.IsNotExist(err)
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
+// leafName is the last element of a package name: "verify/golang" → "golang".
 func leafName(name string) string {
-	parts := strings.Split(name, "/")
-	return parts[len(parts)-1]
+	return name[strings.LastIndex(name, "/")+1:]
 }
 
 func readModulePath(root string) (string, error) {
@@ -27,24 +22,11 @@ func readModulePath(root string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reading go.mod: %w", err)
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "module ") {
-			return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "module ")), nil
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if rest, ok := strings.CutPrefix(line, "module "); ok {
+			return strings.Trim(strings.TrimSpace(rest), `"`), nil
 		}
 	}
 	return "", fmt.Errorf("no module directive in go.mod")
-}
-
-func readPkgDecl(f *os.File) (string, bool) {
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, "package ") {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				return fields[1], true
-			}
-		}
-	}
-	return "", false
 }

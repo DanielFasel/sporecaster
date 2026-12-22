@@ -1,207 +1,114 @@
 package golang
 
 import (
-	"fmt"
 	"go/ast"
-	"go/parser"
+	"go/constant"
 	"go/token"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-func checkImports(label, dir string, knownPkgs map[string]string, declared []string) spore.Result {
-	r := spore.Result{Zoom: 2, Label: label + " — import graph", OK: true}
-
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, parser.ImportsOnly)
-	if err != nil {
-		r.OK = false
-		r.Issues = append(r.Issues, fmt.Sprintf("parse error: %v", err))
-		return r
-	}
-
+// checkImports: the unit imports exactly the spore packages it declares
+// under imports, no more and no fewer.
+func checkImports(u *unit, byImportPath map[string]*unit) spore.Result {
+	r := newResult(2, u, "import graph")
 	actual := map[string]bool{}
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			for _, imp := range file.Imports {
-				path := strings.Trim(imp.Path.Value, `"`)
-				if name, ok := knownPkgs[path]; ok {
-					actual[name] = true
-				}
-			}
+	for p := range u.pkg.Imports {
+		if v, ok := byImportPath[p]; ok {
+			actual[v.name] = true
 		}
 	}
-
 	want := map[string]bool{}
-	for _, imp := range declared {
-		want[imp] = true
+	for _, name := range u.imports {
+		want[name] = true
 	}
-
-	for imp := range want {
-		if !actual[imp] {
-			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("declared but missing in code: %s", imp))
+	for name := range want {
+		if !actual[name] {
+			r.fail("declared but missing in code: %s", name)
 		}
 	}
-	for imp := range actual {
-		if !want[imp] {
-			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("present in code but undeclared: %s", imp))
+	for name := range actual {
+		if !want[name] {
+			r.fail("present in code but undeclared: %s", name)
 		}
 	}
-
-	return r
+	return r.Result
 }
 
-func checkCLICommands(label, dir string, channels []spore.ExternalChannel) []spore.Result {
+// checkCLICommands: every CLI command spore.yaml declares has a case in a
+// switch in the core. A case may be a string literal or a string constant.
+func checkCLICommands(core *unit, channels []spore.ExternalChannel) []spore.Result {
+	cases := map[string]bool{}
+	inspect(core.pkg, func(n ast.Node) bool {
+		cc, ok := n.(*ast.CaseClause)
+		if !ok {
+			return true
+		}
+		for _, e := range cc.List {
+			if tv, ok := core.pkg.TypesInfo.Types[e]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
+				cases[constant.StringVal(tv.Value)] = true
+			}
+		}
+		return true
+	})
+
 	var results []spore.Result
 	for _, ch := range channels {
 		if ch.Type != "cli" {
 			continue
 		}
 		for _, cmd := range ch.Commands {
-			r := spore.Result{Zoom: 2, Label: fmt.Sprintf("%s — cli command: %s", label, cmd.Name), OK: true}
-			if !caseHandled(dir, cmd.Name) {
-				r.OK = false
-				r.Issues = append(r.Issues, fmt.Sprintf("no case %q found in switch", cmd.Name))
+			r := newResult(2, core, "cli command: "+cmd.Name)
+			if !cases[cmd.Name] {
+				r.fail("no case %q found in a switch", cmd.Name)
 			}
-			results = append(results, r)
+			results = append(results, r.Result)
 		}
 	}
 	return results
 }
 
-func caseHandled(dir, cmd string) bool {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
-	if err != nil {
-		return false
+// checkNoOsExit: the unit never refers to os.Exit, under any import name.
+// Only the package error_handling.terminates_at names may.
+func checkNoOsExit(u *unit) spore.Result {
+	r := newResult(2, u, "no os.Exit calls")
+	for id, obj := range u.pkg.TypesInfo.Uses {
+		if isFunc(obj, "os", "Exit") {
+			r.fail("%s: calls os.Exit", position(u.pkg, id))
+		}
 	}
-	found := false
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			ast.Inspect(file, func(n ast.Node) bool {
-				if found {
-					return false
-				}
-				cc, ok := n.(*ast.CaseClause)
-				if !ok {
-					return true
-				}
-				for _, expr := range cc.List {
-					lit, ok := expr.(*ast.BasicLit)
-					if !ok || lit.Kind != token.STRING {
+	return r.Result
+}
+
+// checkExportedSentinels: every package-level var initialised by errors.New
+// or fmt.Errorf is exported, so callers can compare against it.
+func checkExportedSentinels(u *unit) spore.Result {
+	r := newResult(2, u, "sentinel errors exported")
+	for _, file := range u.pkg.Syntax {
+		for _, decl := range file.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				vs := spec.(*ast.ValueSpec)
+				for i, val := range vs.Values {
+					if i >= len(vs.Names) || vs.Names[i].Name == "_" || vs.Names[i].IsExported() {
 						continue
 					}
-					if s, err := strconv.Unquote(lit.Value); err == nil && s == cmd {
-						found = true
-					}
-				}
-				return true
-			})
-		}
-	}
-	return found
-}
-
-func checkNoOsExit(label, dir string) spore.Result {
-	r := spore.Result{Zoom: 2, Label: label + " — no os.Exit calls", OK: true}
-
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
-	if err != nil {
-		r.OK = false
-		r.Issues = append(r.Issues, fmt.Sprintf("parse error: %v", err))
-		return r
-	}
-
-	for _, pkg := range pkgs {
-		for filename, file := range pkg.Files {
-			ast.Inspect(file, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				sel, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok {
-					return true
-				}
-				id, ok := sel.X.(*ast.Ident)
-				if !ok {
-					return true
-				}
-				if id.Name == "os" && sel.Sel.Name == "Exit" {
-					r.OK = false
-					r.Issues = append(r.Issues, fmt.Sprintf("%s: os.Exit called", filepath.Base(filename)))
-				}
-				return true
-			})
-		}
-	}
-
-	return r
-}
-
-func checkExportedSentinels(label, dir string) spore.Result {
-	r := spore.Result{Zoom: 2, Label: label + " — sentinel errors exported", OK: true}
-
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, noTestFiles, 0)
-	if err != nil {
-		r.OK = false
-		r.Issues = append(r.Issues, fmt.Sprintf("parse error: %v", err))
-		return r
-	}
-
-	for _, pkg := range pkgs {
-		for filename, file := range pkg.Files {
-			for _, decl := range file.Decls {
-				gd, ok := decl.(*ast.GenDecl)
-				if !ok || gd.Tok != token.VAR {
-					continue
-				}
-				for _, spec := range gd.Specs {
-					vs, ok := spec.(*ast.ValueSpec)
+					call, ok := ast.Unparen(val).(*ast.CallExpr)
 					if !ok {
 						continue
 					}
-					for i, val := range vs.Values {
-						if !isSentinelCall(val) {
-							continue
-						}
-						if i >= len(vs.Names) {
-							continue
-						}
-						name := vs.Names[i].Name
-						if !ast.IsExported(name) {
-							r.OK = false
-							r.Issues = append(r.Issues, fmt.Sprintf("%s: sentinel %s is unexported", filepath.Base(filename), name))
-						}
+					fn := callee(u.pkg.TypesInfo, call)
+					if isFunc(fn, "errors", "New") || isFunc(fn, "fmt", "Errorf") {
+						name := filepath.Base(u.pkg.Fset.Position(vs.Names[i].Pos()).Filename)
+						r.fail("%s: sentinel %s is unexported", name, vs.Names[i].Name)
 					}
 				}
 			}
 		}
 	}
-
-	return r
-}
-
-func isSentinelCall(expr ast.Expr) bool {
-	call, ok := expr.(*ast.CallExpr)
-	if !ok {
-		return false
-	}
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	id, ok := sel.X.(*ast.Ident)
-	if !ok {
-		return false
-	}
-	return (id.Name == "errors" && sel.Sel.Name == "New") ||
-		(id.Name == "fmt" && sel.Sel.Name == "Errorf")
+	return r.Result
 }

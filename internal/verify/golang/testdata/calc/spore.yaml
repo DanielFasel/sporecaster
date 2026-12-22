@@ -37,8 +37,10 @@ packages:
         kind: struct
         fields:
           - { name: Value, type: float64 }
+        implements: [Expr]
       - name: Binary
         kind: struct
+        implements: [Expr]
         fields:
           - { name: Op,    type: Op }
           - { name: Left,  type: Expr }
@@ -81,6 +83,9 @@ packages:
     exports:
       - name: Add
         kind: struct
+        methods:
+          - { name: Symbol, signature: "() string" }
+          - { name: Apply,  signature: "(a, b float64) (float64, error)" }
         implements: [ops.Operation]
 
   - name: eval

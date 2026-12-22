@@ -260,39 +260,47 @@ packages:
     description: "Language-independent Checker for zoom 0: the links between spore.md and spore.yaml."
     files:
       - name: checker.go
-        role: "Checker struct and Run; zoom 0 checks: spore.md present, required sections, feature ids, components cover every package, entry points and flows name documented features"
+        role: The zoom 0 checks
       - name: document.go
-        role: Markdown parsing into sections, feature headings and inline code spans; skips fenced code and HTML comments
+        role: Reads spore.md into sections, feature headings and code spans
     imports:
       - spore
     exports:
       - name: Checker
         kind: struct
+        methods:
+          - { name: Run, signature: "(s *spore.Spore, root string) []spore.Result" }
+        implements: [verify.Checker]
 
   - name: verify/golang
     parent: verify
     kind: internal
-    description: Go Checker for zoom 1 (skeleton), 2 (connections) and 3 (contracts). New checks go in the file for their zoom level.
+    description: Go Checker for zoom 1 (skeleton), 2 (connections) and 3 (contracts), over one type-checked load of the module.
     files:
       - name: checker.go
-        role: Checker struct, Run orchestrator, path resolution (resolveCorePath, resolvePkgPath, buildKnownImportPaths, resolveImportPath), result helpers (withPkg, withPkgSlice)
+        role: Checker and Run; the core and the packages as units
+      - name: load.go
+        role: Loads the module once through the go command, with types
       - name: zoom1_structure.go
-        role: "Zoom 1 checks: checkDir (directory and declared file presence), checkPkgDecl (Go package declaration matches spore.yaml)"
+        role: Zoom 1 checks
       - name: zoom2_connections.go
-        role: "Zoom 2 checks: checkImports (import graph vs spore.yaml), checkCLICommands (CLI switch cases via caseHandled), checkNoOsExit (os.Exit restriction), checkExportedSentinels (sentinel errors must be exported)"
+        role: Zoom 2 checks for imports, CLI commands, os.Exit and sentinel errors
       - name: zoom2_concurrency.go
-        role: "Zoom 2 checks: checkSpawnsGoroutines (go statement present), checkMakesChannel (make(chan ...) present), checkSendsToChannel (send statement present), checkReceivesFromChannel (receive expression present), checkClosesChannel (close() call present)"
+        role: Zoom 2 checks for goroutines and internal channels
       - name: zoom3_exports.go
-        role: "Zoom 3 checks: checkExports (symbol existence, kinds, func signatures, interface methods via collectInterfaceMethods, struct fields via collectStructFields, var/const types via collectVarConstTypes)"
-      - name: ast.go
-        role: AST-to-string helpers shared by zoom checks (exprString, funcTypeString, fieldListString, returnString)
+        role: Zoom 3 checks for exported contracts
+      - name: signature.go
+        role: The form signatures and types are compared in
       - name: helpers.go
-        role: File system and spore utilities (dirExists, leafName, readModulePath, readPkgDecl, noTestFiles)
+        role: File system helpers
     imports:
       - spore
     exports:
       - name: Checker
         kind: struct
+        methods:
+          - { name: Run, signature: "(s *spore.Spore, root string) []spore.Result" }
+        implements: [verify.Checker]
 
   - name: verify/rails
     parent: verify
@@ -300,12 +308,15 @@ packages:
     description: Rails Checker placeholder; reports a single "not implemented" failure.
     files:
       - name: checks.go
-        role: Checker stub, Rails-specific zoom checks (placeholder)
+        role: The placeholder Checker
     imports:
       - spore
     exports:
       - name: Checker
         kind: struct
+        methods:
+          - { name: Run, signature: "(s *spore.Spore, root string) []spore.Result" }
+        implements: [verify.Checker]
 
   - name: visualizer
     kind: internal

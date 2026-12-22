@@ -4,67 +4,45 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-func checkDir(label, dir string, files []spore.File) spore.Result {
-	suffix := "directory present"
-	if len(files) > 0 {
-		suffix = fmt.Sprintf("directory present, %d file(s) declared", len(files))
+// checkDir: the unit's directory exists and holds every file spore.yaml
+// declares for it.
+func checkDir(u *unit, root string) spore.Result {
+	label := "directory present"
+	if len(u.files) > 0 {
+		label = fmt.Sprintf("directory present, %d file(s) declared", len(u.files))
 	}
-	r := spore.Result{Zoom: 1, Label: fmt.Sprintf("%s — %s", label, suffix), OK: true}
-
+	r := newResult(1, u, label)
+	dir := filepath.Join(root, filepath.FromSlash(u.rel))
 	if !dirExists(dir) {
-		r.OK = false
-		r.Issues = append(r.Issues, fmt.Sprintf("directory not found: %s", dir))
-		return r
+		r.fail("directory not found: %s", u.rel)
+		return r.Result
 	}
-
-	for _, f := range files {
-		if _, err := os.Stat(filepath.Join(dir, f.Name)); os.IsNotExist(err) {
-			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("missing file: %s", f.Name))
+	for _, f := range u.files {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f.Name))); err != nil {
+			r.fail("missing file: %s", f.Name)
 		}
 	}
-
-	return r
+	return r.Result
 }
 
-func checkPkgDecl(label, dir, want string) spore.Result {
-	r := spore.Result{Zoom: 1, Label: fmt.Sprintf("%s — package declaration: %s", label, want), OK: true}
-
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		r.OK = false
-		r.Issues = append(r.Issues, fmt.Sprintf("cannot read directory: %v", err))
-		return r
+// checkPackage: the build system finds a Go package in the unit's directory,
+// with the package name spore.yaml expects, and it loads and type-checks.
+// Files a build tag excludes do not count, as they do not for `go build`.
+func checkPackage(u *unit) spore.Result {
+	r := newResult(1, u, "Go package "+u.goName+", type-checks")
+	if u.pkg == nil {
+		r.fail("no Go package in %s", u.rel)
+		return r.Result
 	}
-
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
-			continue
-		}
-		f, err := os.Open(filepath.Join(dir, e.Name()))
-		if err != nil {
-			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("%s: cannot open: %v", e.Name(), err))
-			continue
-		}
-		declared, found := readPkgDecl(f)
-		f.Close()
-
-		if !found {
-			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("%s: no package declaration", e.Name()))
-			continue
-		}
-		if declared != want {
-			r.OK = false
-			r.Issues = append(r.Issues, fmt.Sprintf("%s: package %s, want %s", e.Name(), declared, want))
-		}
+	if u.pkg.Name != "" && u.pkg.Name != u.goName {
+		r.fail("package %s, want %s", u.pkg.Name, u.goName)
 	}
-
-	return r
+	for _, e := range errorsOf(u.pkg, 5) {
+		r.fail("%s", e)
+	}
+	return r.Result
 }

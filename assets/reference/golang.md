@@ -36,7 +36,8 @@ internal/
       checker.go    ← sub-package, package golang
 ```
 
-- `cmd/<name>/` holds the binary entry point. Only this package may call `os.Exit`.
+- `cmd/<name>/` holds the binary's main package. By convention, and by
+  `terminates_at: main` in `spore.yaml`, only it calls `os.Exit`.
 - `internal/` makes packages importable only within this module.
 - Sub-packages are nested directories. `verify/golang` is a separate package
   from `verify`; they share a name prefix but have no automatic relationship.
@@ -44,6 +45,11 @@ internal/
 ---
 
 ## How spore.yaml captures Go structure
+
+Verify loads the module the way `go build` does — it needs the `go` command
+— so a package is what the build system sees: files a build tag excludes do
+not count, and a package must type-check. `core` is optional: a library has
+none.
 
 ### Module and layout
 
@@ -134,23 +140,58 @@ exports:
     type: "time.Duration"
 ```
 
-Supported kinds: `func`, `struct`, `interface`, `var`, `const`.
+Supported kinds: `func`, `struct`, `interface`, `var`, `const`, and `type`
+for any other named type (`type Op string`, `type Handler func()`) and for
+aliases.
 
-The checker verifies names, kinds, signatures, fields, and method signatures in
-both directions. A symbol in code but absent from `spore.yaml` is a failure, and
-vice versa.
+The checker verifies names and kinds in both directions: once a package
+declares `exports`, a symbol in code but absent from `spore.yaml` is a
+failure, and vice versa. The same holds inside a declaration — once a struct
+lists `fields` or a type lists `methods`, the lists must be complete.
 
-To declare that a struct satisfies an interface, add an `implements` field:
+**Signatures and types are written as Go source**, the way the package's own
+code would write them: its own types bare (`Operation`), other packages' by
+package name (`*spore.Spore`, `http.Handler`). Parameter names are optional
+and never compared, nor is how parameters are grouped: `(a, b float64)`,
+`(x float64, y float64)` and `(float64, float64)` are the same signature. A
+generic function writes its type parameters first:
+`"[K comparable](m map[K]int) []K"`.
+
+**Struct fields** include embedded ones, under the embedded type's name
+(`{ name: Time, type: time.Time }`).
+
+**Methods** can be declared on a struct or any other named type, with value
+or pointer receivers, the same way as on an interface:
+
+```yaml
+- name: Add
+  kind: struct
+  methods:
+    - { name: Symbol, signature: "() string" }
+    - { name: Apply,  signature: "(a, b float64) (float64, error)" }
+```
+
+For an interface, `methods` lists the methods it declares itself; an
+embedded interface is not listed.
+
+**`var` and `const` types** compare against the type the source writes, or,
+where it writes none, the one the compiler infers: `const MaxDepth = 32` is
+an `int`.
+
+To declare that a type satisfies an interface, add `implements`:
 
 ```yaml
 - name: Checker
   kind: struct
   implements:
-    - verify.Checker    # requires var _ verify.Checker = Checker{} in the package
+    - verify.Checker    # a package of this spore, by its name
+    - fmt.Stringer      # or any import path: io, encoding/json, …
 ```
 
-The checker verifies that the compile-time assertion is present, so the
-compiler then guarantees the interface is satisfied.
+The type checker decides — the type, or a pointer to it, must have every
+method of the interface. No `var _ verify.Checker = Checker{}` line is
+needed, so the package does not have to import the interface's package. A
+bare name (`error`, or an interface in the same package) works too.
 
 ### Error handling
 
@@ -163,8 +204,11 @@ error_handling:
     main converts errors to stderr + exit code 1.
 ```
 
-The checker enforces `terminates_at` (no `os.Exit` outside that package) and
-`sentinels_are_exported` (any `var Err... = errors.New(...)` must be exported).
+The checker enforces `terminates_at` — no package but the one it names uses
+`os.Exit`, under any import name — and `sentinels_are_exported`: any
+package-level var initialised by `errors.New` or `fmt.Errorf` must be
+exported. `terminates_at` names a package by its name in `spore.yaml` or by
+its Go package name, so `main` names the core.
 
 ## Goroutines
 
@@ -174,17 +218,20 @@ responsible for each:
 
 ```yaml
 goroutines:
-  - name: workerLoop
-    started_by: worker    # package that calls go ...
-    stopped_by: worker    # package that signals shutdown
+  - name: writeLoop       # the function or method the go statement starts
+    started_by: history   # package with `go writeLoop(…)` or `go x.writeLoop()`
+    stopped_by: calc      # package that signals it to stop
 ```
 
 Only declare goroutines that cross a package boundary, run for a meaningful
 duration, or have a subtle shutdown condition. Ad-hoc `go func()` calls for
-quick parallel work don't need to be listed.
+quick parallel work don't need to be listed. A declared goroutine runs a
+named function, so it can be found.
 
-The checker verifies that the `started_by` package contains a `go` statement
-and that the `stopped_by` package contains a `close()` call.
+The checker verifies that the `started_by` package has a `go` statement
+starting the function or method `name`, and that the `stopped_by` package
+can signal a stop: it closes a channel or calls a context's cancel
+function. Which goroutine the signal reaches is beyond a static check.
 
 ---
 
@@ -197,17 +244,20 @@ prevents double-close panics:
 
 ```yaml
 internal_channels:
-  - name: jobs
-    type: "chan Check"
-    owned_by: verify      # creates the channel with make(chan ...)
-    senders: [verify]     # packages that send on the channel
-    receivers: [worker]   # packages that receive from the channel
-    closed_by: verify     # exactly one owner
+  - name: entries
+    type: "chan Entry"    # element type as the owner's source writes it
+    owned_by: history     # makes the channel
+    senders: [calc]       # send on it
+    receivers: [history]  # receive from it
+    closed_by: calc       # closes it — exactly one package
 ```
 
-The checker verifies that `owned_by` contains a `make(chan ...)` call, senders
-contain a send statement, receivers contain a receive expression, and
-`closed_by` contains a `close()` call.
+Every check is tied to the element type: `owned_by` must `make` a channel of
+that element type, each sender must send on one, each receiver must receive
+from one — with `<-`, in a `select`, or with `range` — and `closed_by` must
+close one. Direction does not matter: a `chan<- Entry` parameter is the
+same channel. Write the element type as the owner's code does (`Entry` for
+a type the owner declares, `expr.Value` for one from package `expr`).
 
 ---
 
@@ -238,8 +288,9 @@ external_channels:
         handler: visualizer/server
 ```
 
-The checker verifies that each CLI command named here has a corresponding
-`case` clause in a switch statement in the core package.
+The checker verifies that each CLI command named here has a `case` in a
+switch statement in the core package — a string literal (`case "verify":`)
+or a string constant (`case cmdVerify:`).
 
 When `intent` is set, every command and route also carries
 `feature: <id>`, naming the feature in `spore.md` that it serves.
