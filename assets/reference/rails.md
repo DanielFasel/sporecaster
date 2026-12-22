@@ -3,9 +3,10 @@
 
 ## Rails
 
-How `spore.yaml` maps onto a Rails app, and what verify checks. Rails
-support is being built: until every check below has landed, verify fails a
-Rails spore with "not implemented" rather than pass over it.
+How `spore.yaml` maps onto a Rails app, and what verify checks. This first
+slice covers the gems, the models with their relations and fields, and the
+routes; jobs, mailers and the controllers' authentication guards come
+later, and until then belong in `spore.md`.
 
 Verify boots the app through `bin/rails runner` in the test environment —
 with the bundle frozen, so it never rewrites `Gemfile.lock` — and asks Rails
@@ -49,8 +50,8 @@ models:
 
 - **`fields`** are the columns of the model's table in `db/schema.rb`, by
   name and by the type the schema writes (`string`, `text`, `integer`,
-  `date`, `datetime`, `boolean` …). Column options and indexes are left to
-  `spore.md` and tests.
+  `date`, `datetime`, `boolean` …), compared both ways at zoom 3. Column
+  options and indexes are left to `spore.md` and tests.
 - **`relations`** are the model's associations as its code declares them:
   `kind` is the macro (`belongs_to`, `has_many`, `has_one`,
   `has_and_belongs_to_many`, `has_one_attached`, `has_many_attached`,

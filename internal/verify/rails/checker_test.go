@@ -139,17 +139,6 @@ func TestDependenciesWithoutALockfile(t *testing.T) {
 	}
 }
 
-// Until routes and models are checked, a Rails spore must not pass.
-func TestWhatIsNotCheckedYetFails(t *testing.T) {
-	root, s := fixture(t)
-	for _, r := range (Checker{}).Run(s, root) {
-		if r.Zoom == 1 && !r.OK && strings.Contains(r.Label, "not checked yet") {
-			return
-		}
-	}
-	t.Error("no failing result for what the Rails checker does not check yet")
-}
-
 // Describe heads each level in the report, so it must describe exactly the
 // levels Run reports at.
 func TestDescribesTheLevelsItReports(t *testing.T) {
@@ -205,12 +194,11 @@ func TestStructureSQLIsNotReadYet(t *testing.T) {
 	}
 }
 
-// The fixture fails only for what is not checked yet.
 func TestFixturePasses(t *testing.T) {
 	root, s := fixture(t)
 	requireRails(t, root)
 	for _, r := range (Checker{}).Run(s, root) {
-		if !r.OK && !strings.Contains(r.Label, "not checked yet") {
+		if !r.OK {
 			t.Errorf("zoom %d %s: %s", r.Zoom, r.Label, issues(r))
 		}
 	}
@@ -376,5 +364,33 @@ func TestRelationDrift(t *testing.T) {
 	}
 	if r := result(t, s, root, "Book — relations"); !strings.Contains(issues(r), "Book.loans: in the code (has_many), but not declared") {
 		t.Errorf("Book: %s", issues(r))
+	}
+}
+
+func TestCompareFields(t *testing.T) {
+	sch := &schema{tables: map[string][]column{"loans": {
+		{name: "book_id", typ: "integer"}, {name: "due_on", typ: "date"}, {name: "returned_at", typ: "datetime"},
+		{name: "note", typ: "text"}, {name: "created_at", typ: "datetime"}, {name: "updated_at", typ: "datetime"},
+	}}}
+	code := model{Name: "Loan", Table: "loans", Associations: []association{{Macro: "belongs_to", Name: "book", ForeignKey: "book_id"}}}
+	declared := spore.Model{Name: "Loan", Fields: []spore.Field{
+		{Name: "due_on", Type: "datetime"},
+		{Name: "returned_at", Type: "datetime"},
+		{Name: "book_id", Type: "integer"},
+		{Name: "fine", Type: "decimal"},
+	}}
+	got := strings.Join(compareFields(declared, code, sch), "\n")
+	for _, want := range []string{
+		"Loan.due_on: date in db/schema.rb, datetime declared",
+		"Loan.book_id: implied by Rails; leave it out",
+		"Loan.fine: declared, but loans has no such column",
+		"Loan.note: a text column of loans, but not declared",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no issue %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "returned_at") || strings.Contains(got, "created_at") {
+		t.Errorf("unexpected issues:\n%s", got)
 	}
 }

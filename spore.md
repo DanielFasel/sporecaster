@@ -58,11 +58,11 @@ It knows nothing about any language. Its implementations:
   through the `go` command and with type information, so it checks what
   `go build` sees: build tags count, calls are resolved by type, and
   channels are matched by their element type.
-- `verify/rails` checks a Rails app, and is being built. So far it checks
-  the gems the `Gemfile` names, from `Gemfile.lock`, against the
-  dependencies `spore.yaml` declares. What it does not check yet — routes,
-  models, relations and fields — it reports as a failing result, so verify
-  never claims success for a Rails project.
+- `verify/rails` checks a Rails app. It reads `Gemfile.lock` and
+  `db/schema.rb` as files, and boots the app through `bin/rails runner` in
+  the test environment to ask Rails what it draws and defines; it compares
+  the gems, the models with their relations and fields, and the routes
+  with `spore.yaml`, all both ways.
 
 `visualizer` and `visualizer/server` serve a local web page that draws
 the packages, their imports, exports and flows, coloured by the latest
@@ -154,8 +154,11 @@ the issues under each failure.
   foreign key is not a column of the table.
 - Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
   under DEPENDENCIES with the declared `dependencies`, both ways, without
-  booting the app; and verify fails for what the Rails checker does not
-  check yet, rather than pass.
+  booting the app.
+- Given `language: rails`, zoom 3 fails for a field a model declares that
+  its table lacks, a column it does not declare, a different type, and a
+  declared column Rails implies (`id`, the timestamps, a `belongs_to`'s
+  foreign key).
 
 ### inspect-project: Explore the spore visually
 
@@ -387,7 +390,9 @@ spore:
   interface, which published the structure to anyone on the network; and
   listening on loopback alone, which still let a DNS-rebound web page
   read it through the browser.
-- **A placeholder language checker fails, it does not pass.** A checker
-  with no checks would otherwise report success for code nobody looked at.
+- **A checker fails for what it does not check yet; it does not pass.** A
+  checker with no checks — Rails's, until its first slice — would otherwise
+  report success for code nobody looked at; and a section no checker reads
+  is rejected at load, for the same reason.
 - **One shared type package.** `spore` holds every shared type so that
   `loader`, `verify` and the checkers depend on it and not on each other.

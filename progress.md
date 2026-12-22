@@ -23,7 +23,7 @@ Keep the sections, even empty ones.
 - Zoom 1 — skeleton: package directories exist, declared files present, each holds a Go package with the declared name that type-checks; every Go package in the module is declared
 - Zoom 2 — connections: import graph in both directions, with imports of undeclared module packages named at the importer; CLI commands handled in the package their channel names, by default the only entry package (literal or constant cases); the process ended only in `terminates_at` — `os.Exit`, `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`, `flag.CommandLine.Parse`, `flag.ExitOnError` — under any import name (in a library, `main` means nowhere); sentinel errors exported; goroutines started by name and stoppable where declared; internal channels made, sent on, received from (range included) and closed with their declared element type
 - Zoom 3 — contracts: symbols by name and kind in both directions; signatures compared as source without parameter names, generics included; struct fields, embedded ones too; methods of interfaces and of types that declare them; var/const types; `implements` decided by the type checker
-- Rails (being built): gems checked both ways against Gemfile.lock; the app booted through bin/rails runner; models both ways, and every schema.rb table accounted for; routes both ways, gem routes counted; relations both ways, valid, with their foreign keys; what is not checked yet fails; the fixture is `internal/verify/rails/testdata/library`, a small Rails 8.1 app
+- Rails, first slice: gems checked both ways against Gemfile.lock; the app booted through bin/rails runner; models both ways, and every schema.rb table accounted for; routes both ways, gem routes counted; relations both ways, valid, with their foreign keys; fields both ways against schema.rb; the fixture is `internal/verify/rails/testdata/library`, a small Rails 8.1 app
 - Tests: `internal/verify/golang/testdata/calc` matches its spore, and each case breaks one thing and expects the matching issue; the intent checker, the loader and init have tests from their acceptance criteria
 
 **Spore model**
@@ -51,7 +51,7 @@ Keep the sections, even empty ones.
 - Flows: check that a flow's package sequence is consistent with the import graph; generate integration test stubs from flows
 - HTTP and web: verify that declared routes have handlers wired to the declared handler package; a route table and the features from spore.md in the visualiser
 - Splitting a large spore into areas (agreed, after the first Rails slice): `spore/<area>.md` and `.yaml` beside the root pair; the root keeps the app's Intent, an `## Areas` map with one line per area, shared packages and channels, and app-wide Decisions; each area file has its own Intent (purpose, boundaries, non-goals), Components, Features and Decisions; verify reads every file in `spore/`, and fails on an orphan, a duplicate, or a feature whose entry points live in another pair; features that span areas stay in the root. First fix `verify <path>`, which still reads from the current directory
-- Rails: first routes, models with the schema, and gems; then jobs, mailers and the controllers' authentication guards; views stay in spore.md
+- Rails, next: jobs with their queues and schedules, mailers, the controllers' authentication guards; polymorphic relations; db/structure.sql and several databases; views stay in spore.md
 - Deferred: `visualizer.Serve` blocks in `http.Serve` with no graceful shutdown; inspect stops only when interrupted
 
 ## Open questions
