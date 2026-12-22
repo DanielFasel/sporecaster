@@ -137,6 +137,12 @@ generic function writes its type parameters first:
   initialised by `errors.New` or `fmt.Errorf` to be exported, so callers
   can compare against it.
 
+### HTTP routes
+
+Not checked for Go yet: the loader rejects routes in a Go spore rather than
+let verify pass over them. Describe each route under its feature in
+`spore.md`.
+
 ### CLI commands
 
 Every command of a `cli` channel needs a `case` in a `switch` in the package

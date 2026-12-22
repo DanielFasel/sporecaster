@@ -13,6 +13,7 @@ Keep the sections, even empty ones.
 ## Done
 
 **Loading**
+- Each language has a dialect: sections its checker does not check are rejected at load, with directions (Go: routes; Rails: packages, goroutines, internal channels, error_handling, cli channels, flow steps)
 - spore.yaml is read strictly: unknown fields, a missing `app` or `language`, duplicate packages, unknown kinds and names that resolve to no package are all reported at once, before any check runs; a field an earlier format had (`core`, `go_package`, `intent`, `architecture`) fails with directions to the new form
 - `init --update` reads only the language, so it installs the new reference even for a spore the loader rejects
 

@@ -20,7 +20,8 @@ import (
 // a field the spore model does not define — with directions, for one an
 // earlier format had — a missing app or language, a package declared twice,
 // an unknown kind, a cli channel with commands and nothing to check them in,
-// or a name that refers to no declared package.
+// a name that refers to no declared package, or a section the language's
+// checker does not check.
 func Load(path string) (*spore.Spore, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -47,6 +48,7 @@ func Load(path string) (*spore.Spore, error) {
 		}
 	}
 	problems = append(problems, validate(&s, old)...)
+	problems = append(problems, dialect(&s, topLevelLines(data))...)
 
 	note := ""
 	if earlierFormat {
@@ -219,9 +221,6 @@ func validate(s *spore.Spore, o old) []string {
 			add("%s: required — no package has kind: entry, so nothing says where the commands are handled", field)
 		case cli && len(ch.Commands) > 0 && len(entries) > 1:
 			add("%s: required — %d packages have kind: entry (%s); name the one that handles these commands", field, len(entries), strings.Join(entries, ", "))
-		}
-		for _, r := range ch.Routes {
-			ref("external_channels["+ch.Name+"].routes["+r.Method+" "+r.Path+"].handler", r.Handler)
 		}
 	}
 	for _, g := range s.Goroutines {

@@ -39,9 +39,11 @@ tags make it the wire format for the visualiser as well.
 one that is not a well-formed spore: a field the model does not define —
 with directions to the new form for one an earlier format had — a missing
 `app` or `language`, a package declared twice, a kind it does not know, a
-cli channel with commands and no package to check them in, or a name that
-refers to no declared package. It reports every such problem at once. It
-checks that names resolve, not what they mean for any language.
+cli channel with commands and no package to check them in, a name that
+refers to no declared package, or a section the language's checker does not
+check. It reports every such problem at once. It knows which sections each
+language has and how names are spelled in it; what they mean is each
+checker's business.
 
 `verify` owns the `Checker` interface — the extension point for new
 languages — and the report: it runs a checker, groups results by zoom
@@ -106,6 +108,10 @@ the issues under each failure.
   `architecture` — the problem names its line and says where the fact
   lives now, from the old values, and the error says that `init --update`
   installs the reference for the current format.
+- Given a section the spore's language does not check — routes in a Go
+  spore; packages, goroutines, cli channels or flow steps in a Rails one —
+  or a Rails route handler not written as `controller#action`, the spore
+  does not load, and the problem says where the fact goes instead.
 - Given a Go `main` package not declared with `kind: entry`, or an entry
   package that is not `package main`, verify fails at zoom 1; only an
   entry package counts as `main` for `terminates_at`.
@@ -294,6 +300,12 @@ spore:
 - **Check failures are data, not errors.** A failing check is a `Result`
   with `OK: false`; errors are reserved for setup failures. This lets one
   run report every problem instead of stopping at the first.
+- **The loader knows each language's dialect.** A section of `spore.yaml`
+  that the language's checker does not check is rejected at load, with
+  directions to where that fact goes instead — so Go spores declare no
+  routes until Go checks them, and Rails spores no packages. Rejected:
+  accepting every section for every language, which let verify pass over
+  facts nothing compared with the code.
 - **A malformed spore is an error, not a failed check.** Unknown fields
   and names that resolve to nothing are rejected by the loader, all at
   once, before any checker runs, so a checker can trust every name it is

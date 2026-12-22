@@ -72,9 +72,11 @@ HTML comments and fenced code blocks is ignored.
 
 ## spore.yaml
 
-Read strictly: a field this reference does not describe is an error, and
+Read strictly: a field this reference does not describe is an error, a
+section the project's language does not check yet is rejected with
+directions to where that fact goes instead, and
 every name a field gives for a package — `imports`, `parent`, a route's
-`handler`, `started_by`, `owned_by`, a flow step's `package` and the rest —
+`started_by`, `owned_by`, a flow step's `package` and the rest —
 must be declared under `packages`. Verify lists every such problem, and runs
 no checks until they are fixed. `error_handling.terminates_at` is the one
 exception: how it names a package is the language's, below.
@@ -171,13 +173,14 @@ external_channels:
     routes:
       - method: GET
         path: /eval
-        handler: web             # the package that handles it
+        handler: web             # in the language's terms: see its part
         feature: evaluate
 ```
 
 Every command and every route names the feature it serves.
 
-A route names the package that handles it; a cli channel names the package
+A route names its handler in the language's terms — its part below says how,
+and whether the language checks routes yet. A cli channel names the package
 that dispatches all its commands with `handled_by`. A cli channel with
 commands needs it unless the spore has exactly one entry package, which
 then handles them; with no entry package, or several, it is required.
@@ -354,6 +357,12 @@ generic function writes its type parameters first:
 - `sentinels_are_exported: true` requires every package-level var
   initialised by `errors.New` or `fmt.Errorf` to be exported, so callers
   can compare against it.
+
+### HTTP routes
+
+Not checked for Go yet: the loader rejects routes in a Go spore rather than
+let verify pass over them. Describe each route under its feature in
+`spore.md`.
 
 ### CLI commands
 

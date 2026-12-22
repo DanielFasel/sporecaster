@@ -114,14 +114,53 @@ func TestUnknownFieldsAndUnresolvedNamesTogether(t *testing.T) {
 	wantError(t, load(t, broken), "has 2 problems", "field stoped_by not found", `no package "pars"`)
 }
 
-func TestRouteHandlerMustResolve(t *testing.T) {
+// Each language's checker checks some sections; a section it does not check
+// is rejected, with directions, so verify never passes over a declared fact.
+func TestGoRoutesAreRejected(t *testing.T) {
 	spore := valid + `external_channels:
   - name: api
     type: http
     routes:
       - { method: GET, path: /eval, handler: web }
 `
-	wantError(t, load(t, spore), `external_channels[api].routes[GET /eval].handler: no package "web"`)
+	wantError(t, load(t, spore), "line 28: external_channels[api].routes: routes are not checked for Go yet")
+}
+
+func TestRailsDialect(t *testing.T) {
+	rails := `app: library
+language: rails
+go_layout: internal
+packages:
+  - name: billing
+external_channels:
+  - name: web
+    type: http
+    routes:
+      - { method: GET, path: /books, handler: books#index }
+      - { method: GET, path: /books/:id, handler: BooksController }
+      - { method: ANY, path: /jobs, handler: MissionControl::Jobs::Engine }
+  - name: tasks
+    type: cli
+    commands:
+      - name: import
+flows:
+  - name: lend
+    steps:
+      - package: books
+`
+	err := load(t, rails)
+	wantError(t, err,
+		"line 3: go_layout: a Go field",
+		"line 4: packages: not checked for Rails yet",
+		`routes[GET /books/:id].handler: "BooksController" — write it as controller#action`,
+		"external_channels[tasks]: commands are not checked for Rails yet",
+		"flows[lend].steps: in Rails the framework decides the path",
+	)
+	for _, ok := range []string{"routes[GET /books].handler", "routes[ANY /jobs]"} {
+		if strings.Contains(err.Error(), ok) {
+			t.Errorf("%s is a valid Rails handler:\n%v", ok, err)
+		}
+	}
 }
 
 // feature: init-project — init --update reads only the language, so it works
