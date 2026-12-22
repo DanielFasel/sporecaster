@@ -326,3 +326,55 @@ func TestRouteDrift(t *testing.T) {
 		t.Errorf("gem routes: %v", g)
 	}
 }
+
+func TestCompareRelations(t *testing.T) {
+	sch := &schema{tables: map[string][]column{"loans": {{name: "book_id", typ: "integer"}}}}
+	code := model{Name: "Loan", Table: "loans", Associations: []association{
+		{Macro: "belongs_to", Name: "book", ClassName: "Book", ImpliedClassName: "Book", ForeignKey: "book_id"},
+		{Macro: "belongs_to", Name: "member", ClassName: "Member", ImpliedClassName: "Member", ForeignKey: "member_id"},
+		{Macro: "belongs_to", Name: "lender", ClassName: "Member", ImpliedClassName: "Lender", ForeignKey: "book_id"},
+		{Macro: "has_many", Name: "notes", ClassName: "Note", ImpliedClassName: "Note", Invalid: "Missing model Note"},
+		{Macro: "belongs_to", Name: "subject", Polymorphic: true, ForeignKey: "subject_id"},
+		{Macro: "has_one_attached", Name: "receipt"},
+	}}
+	declared := spore.Model{Name: "Loan", Relations: []spore.Relation{
+		{Name: "book", Kind: "belongs_to", Model: "Book"},
+		{Name: "member", Kind: "has_one"},
+		{Name: "lender", Kind: "belongs_to"},
+		{Name: "notes", Kind: "has_many"},
+		{Name: "subject", Kind: "belongs_to"},
+		{Name: "reviews", Kind: "has_many"},
+	}}
+	got := strings.Join(compareRelations(declared, code, sch), "\n")
+	for _, want := range []string{
+		"Loan.book: model Book is implied by the name; leave it out",
+		"Loan.member: belongs_to in the code, has_one declared",
+		"Loan.member: its foreign key member_id is not a column of loans",
+		"Loan.lender: its model is Member, which the name does not imply — declare model: Member",
+		"Loan.notes: Rails rejects it: Missing model Note",
+		"Loan.subject: a polymorphic association, which spore.yaml cannot declare yet",
+		"Loan.reviews: declared, but Loan has no such association",
+		"Loan.receipt: in the code (has_one_attached), but not declared",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no issue %q in:\n%s", want, got)
+		}
+	}
+}
+
+func TestRelationDrift(t *testing.T) {
+	root, s := fixture(t)
+	requireRails(t, root)
+	if err := os.WriteFile(filepath.Join(root, "app", "models", "author.rb"), []byte("class Author < ApplicationRecord\n  has_many :books\n  has_many :reviews\nend\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	book := &s.Models[1]
+	book.Relations = book.Relations[:1] // loans no longer declared
+	r := result(t, s, root, "Author — relations")
+	if !strings.Contains(issues(r), "Author.reviews: in the code (has_many), but not declared") {
+		t.Errorf("Author: %s", issues(r))
+	}
+	if r := result(t, s, root, "Book — relations"); !strings.Contains(issues(r), "Book.loans: in the code (has_many), but not declared") {
+		t.Errorf("Book: %s", issues(r))
+	}
+}

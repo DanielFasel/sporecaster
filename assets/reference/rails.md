@@ -57,6 +57,11 @@ models:
   `has_rich_text`); `model` the target, written only when the name does not
   imply it; `through` the relation a `has_many :through` goes through.
 
+Zoom 2 compares each declared model's relations with its associations, both
+ways, on name, kind, target and `through`; fails a relation Rails itself
+finds invalid; and checks that each `belongs_to`'s foreign key is a column
+of the table. Polymorphic associations cannot be declared yet, and say so.
+
 Zoom 1 checks that the declared models are exactly the models the app
 defines, both ways, and that every table `db/schema.rb` creates belongs to a
 declared model, a `has_and_belongs_to_many` join table, or a gem's model.

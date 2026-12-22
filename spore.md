@@ -148,6 +148,10 @@ the issues under each failure.
   draw that `spore.yaml` does not declare, a declared route the app does
   not draw, and a route whose controller lacks its action; routes a gem
   draws are counted per gem, not compared.
+- Given `language: rails`, zoom 2 fails for a relation the code has but
+  `spore.yaml` does not declare or the reverse, a different kind, target
+  or `through`, a relation Rails finds invalid, and a `belongs_to` whose
+  foreign key is not a column of the table.
 - Given `language: rails`, zoom 2 compares the gems `Gemfile.lock` lists
   under DEPENDENCIES with the declared `dependencies`, both ways, without
   booting the app; and verify fails for what the Rails checker does not

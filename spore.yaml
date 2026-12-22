@@ -357,6 +357,8 @@ packages:
         role: "Zoom 1 checks: models, tables, databases"
       - name: zoom2_routes.go
         role: "Zoom 2 check: routes, both ways"
+      - name: zoom2_relations.go
+        role: "Zoom 2 check: each model's relations, both ways"
     imports:
       - spore
     exports:
