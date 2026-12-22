@@ -30,8 +30,9 @@ All four must pass before a change is done.
   `assets/sporecaster/README.md`, reasons in `method.md`, formats in the
   reference, the progress sections in `assets/templates/progress.md`. An
   agent file adds only what its role needs and points to the rest.
-- A new check belongs in the file for its zoom level, and its description in
-  `verify.go` must say what the level now checks. A Go check gets a case in
+- A new check belongs in the file for its zoom level, and its checker's
+  `Describe` must say what the level now checks. `verify` stays
+  language-neutral. A Go check gets a case in
   `internal/verify/golang/checker_test.go`: break the `testdata/calc`
   fixture in one way and expect the issue.
 

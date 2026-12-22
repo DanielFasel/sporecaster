@@ -30,6 +30,7 @@ Keep the sections, even empty ones.
 
 **Commands**
 - `verify`, `inspect` (graph view with verification status and flow highlighting, served on loopback only), `init --new|--existing|--update`
+- Each checker describes its own zoom levels in the report; `verify` knows nothing about any language
 - `init` lives in `scaffold`; `main` only parses and dispatches
 
 **Agents and docs**
@@ -57,7 +58,7 @@ Keep the sections, even empty ones.
 
 ## Known gaps
 
-- `verify.go` is language-neutral, yet its zoom descriptions are written for Go
+- A module with a second binary cannot pass verify: every package must be declared, and a package's expected Go package name is the last element of its name, so a second `package main` fails "package main, want <name>". See the open question on the core.
 - External dependencies (`gopkg.in/yaml.v3`, `golang.org/x/tools`) are not declared in spore.yaml
 - `verify <path>` reads the spore at path but always checks the code in the current directory
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline

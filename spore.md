@@ -42,7 +42,8 @@ checks that names resolve, not what they mean for any language.
 
 `verify` owns the `Checker` interface — the extension point for new
 languages — and the report: it runs a checker, groups results by zoom
-level, and prints them. Its implementations:
+level, and prints them under the checker's own description of each level.
+It knows nothing about any language. Its implementations:
 
 - `verify/intent` checks the links between `spore.md` and `spore.yaml`
   (zoom 0). It is language-independent and does nothing unless
@@ -265,6 +266,10 @@ spore:
   contract change and rendered every generic type as `?`; and requiring
   `var _ I = T{}` for `implements`, which forces an import the dependency
   graph may forbid — this repo's own checkers could not use it.
+- **Each checker describes its own levels.** The report's heading for a
+  zoom level comes from the checker that ran there, so it says what was
+  checked in the project's language. Rejected: describing the levels in
+  `verify`, which printed Go's checks under every language.
 - **`inspect` listens on loopback only.** The page shows a project's whole
   structure. Rejected: listening on every interface, which published it
   to anyone on the network.

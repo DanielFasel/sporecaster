@@ -153,6 +153,20 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	return results
 }
 
+// Describe says what each zoom level checks in Go. A new check's level
+// description must say what the level now checks.
+func (c Checker) Describe(zoom int) string {
+	switch zoom {
+	case 1:
+		return "Checking that every declared package directory exists with its declared files and holds a Go package with the declared name that type-checks, and that the module has no Go package spore.yaml does not declare. Files a build tag excludes do not count."
+	case 2:
+		return "Checking that the import graph matches spore.yaml, with no imports of undeclared packages, CLI commands are handled, os.Exit is used only where terminates_at allows, sentinel errors are exported, each goroutine is started by name and can be stopped where declared, and each internal channel is made, sent on, received from and closed, with its declared element type, where spore.yaml says."
+	case 3:
+		return "Checking the public contracts: exported symbols and their kinds, signatures (parameter names aside), struct fields, the methods of interfaces and of types that declare them, var/const types, and implements."
+	}
+	return ""
+}
+
 // unitsOf lists the core, if the spore has one, then every package, with the
 // directory each resolves to.
 func unitsOf(s *spore.Spore) []*unit {

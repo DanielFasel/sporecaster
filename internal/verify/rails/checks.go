@@ -8,6 +8,14 @@ import (
 // reports one failing result rather than letting verify claim success.
 type Checker struct{}
 
+// Describe says what the placeholder checks: nothing yet.
+func (c Checker) Describe(zoom int) string {
+	if zoom != 1 {
+		return ""
+	}
+	return "Rails checks are not implemented yet: nothing about the code is checked."
+}
+
 func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	return []spore.Result{{
 		Zoom:   1,

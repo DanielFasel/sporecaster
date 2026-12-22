@@ -44,7 +44,7 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("verifying spore: %s\n\n", s.App)
-		if !verify.Run(checker, s, ".") {
+		if !verify.Run(checker, s, ".", os.Stdout) {
 			os.Exit(1)
 		}
 

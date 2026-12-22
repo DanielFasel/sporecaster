@@ -268,18 +268,20 @@ packages:
     exports:
       - name: Checker
         kind: interface
-        description: Implemented by each language-specific verify package. main selects the concrete Checker and passes it to Run.
+        description: Implemented by each language's checker and by the intent checker. main selects the concrete Checker and passes it to Run.
         methods:
           - name: Run
             signature: "(s *spore.Spore, root string) []spore.Result"
+          - name: Describe
+            signature: "(zoom int) string"
       - name: Combine
         kind: func
         description: Returns a Checker that runs each checker in order and concatenates their results. main uses it to run a language checker alongside the intent checker.
         signature: "(checkers ...Checker) Checker"
       - name: Run
         kind: func
-        description: Runs checker against s rooted at root, prints the grouped results to stdout, and returns true if all checks passed.
-        signature: "(checker Checker, s *spore.Spore, root string) bool"
+        description: Runs checker against s rooted at root, writes the results to out grouped by zoom level under the checker's descriptions, and returns true if all checks passed.
+        signature: "(checker Checker, s *spore.Spore, root string, out io.Writer) bool"
 
   - name: verify/intent
     parent: verify
@@ -296,7 +298,8 @@ packages:
       - name: Checker
         kind: struct
         methods:
-          - { name: Run, signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Describe, signature: "(zoom int) string" }
         implements: [verify.Checker]
 
   - name: verify/golang
@@ -326,7 +329,8 @@ packages:
       - name: Checker
         kind: struct
         methods:
-          - { name: Run, signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Describe, signature: "(zoom int) string" }
         implements: [verify.Checker]
 
   - name: verify/rails
@@ -342,7 +346,8 @@ packages:
       - name: Checker
         kind: struct
         methods:
-          - { name: Run, signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Run,      signature: "(s *spore.Spore, root string) []spore.Result" }
+          - { name: Describe, signature: "(zoom int) string" }
         implements: [verify.Checker]
 
   - name: visualizer

@@ -16,9 +16,9 @@ import (
 	"github.com/DanielFasel/sporecaster/internal/spore"
 )
 
-// zoom is the level reported for these checks: intent sits above the
+// zoomLevel is the level reported for these checks: intent sits above the
 // skeleton (zoom 1), because it is what the skeleton is derived from.
-const zoom = 0
+const zoomLevel = 0
 
 var requiredSections = []string{"intent", "components", "features"}
 
@@ -68,6 +68,14 @@ func shorten(s string, n int) string {
 		return string(r[:n-1]) + "…}}"
 	}
 	return s
+}
+
+// Describe says what the intent checks cover. They report only at zoom 0.
+func (c Checker) Describe(zoom int) string {
+	if zoom != zoomLevel {
+		return ""
+	}
+	return "Checking that spore.md has its required sections, names every package in spore.yaml as a component, that every entry point and flow belongs to a documented feature, and that no template placeholder is left."
 }
 
 func checkSections(name string, doc document) spore.Result {
@@ -154,7 +162,7 @@ func appendFeatureIssue(issues []string, doc document, what, id string) []string
 }
 
 func result(label string, issues []string) spore.Result {
-	return spore.Result{Zoom: zoom, Label: label, OK: len(issues) == 0, Issues: issues}
+	return spore.Result{Zoom: zoomLevel, Label: label, OK: len(issues) == 0, Issues: issues}
 }
 
 func titleCase(s string) string {
