@@ -155,6 +155,14 @@ time the design meets reality and gets deleted, so it carries a tolerance.
 Written as a comparison without saying which side is right, it turns a
 reviewer into a defender of whatever existed first.
 
+Constants are grouped by how safe they are to change because that is the
+one thing the code cannot say. `64` in the source looks the same whether a
+customer depends on it or someone typed a round number; an agent asked to
+make things faster will change either. Writing a load-bearing value in the
+spore makes a silent change to it visible in review. Naming an incidental
+one gives the next reader permission. Admitting an unvalidated one turns a
+value everyone was afraid to touch into a question someone can answer.
+
 Decisions get a section of their own because code records *what* was chosen
 and never *why*, and the why disappears fastest when agents make the
 changes. Without it, the next person or agent cannot tell a deliberate

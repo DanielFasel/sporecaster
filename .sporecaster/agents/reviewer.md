@@ -109,6 +109,10 @@ Flag:
 - **Checkable shape only in `spore.md`** — a public contract, an entry
   point, or a route described in prose but missing from `spore.yaml`, in a
   part of the system the components section says `spore.yaml` covers.
+- **A changed load-bearing constant** — a value listed as load-bearing
+  under **Constants.** changed in the code but not in `spore.md`, or in
+  both without a *Decisions* entry. A new limit a user would notice, listed
+  nowhere, is a finding too.
 - **Implementation in either** — function bodies, helper names, loop
   structure, exact error wording. It belongs in the code.
 - **The same explanation in both** — one copy will go stale. Keep the one

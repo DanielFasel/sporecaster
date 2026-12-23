@@ -52,6 +52,9 @@ Never assume. When in doubt, ask.
   its current behaviour — a limit, an equivalence with another system, a
   thing it never touches — write it under **Guardrails.**, with its
   tolerance, and name the authoritative side of any comparison.
+- **Say how safe each chosen number is.** A limit, threshold or timeout
+  the feature's behaviour depends on goes under **Constants.**:
+  load-bearing, incidental or unvalidated, as `reference.md` describes.
 - **Decide each component's mix** between the two files as `method.md`
   describes, and record it under *Components*.
 

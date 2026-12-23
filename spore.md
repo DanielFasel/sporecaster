@@ -93,6 +93,14 @@ tags make it the wire format for the visualiser as well.
   regression guardrails of Marfle's living specs; decided 2026-12-23.
   Rejected: folding them into acceptance criteria, where a change reads
   only the criteria it is changing.
+- **Constants grouped by how safe they are to change.** A
+  `**Constants.**` paragraph lists the numbers a feature or part depends
+  on as load-bearing (value written, a change is a spore change),
+  incidental (no value, any would do) or unvalidated (value, and what
+  would settle it). Taken from Marfle's living-spec template; decided
+  2026-12-23. Rejected: grouping by where they are defined, which says
+  nothing about whether one may change; leaving them to the code, where a
+  load-bearing value and a round number look the same.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

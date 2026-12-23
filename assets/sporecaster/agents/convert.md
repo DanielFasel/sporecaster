@@ -93,6 +93,10 @@ have written — only, at most, for the questions waiting on the user.
   dependency, with why it is there where the code makes that plain; a
   reason you cannot tell is a question for the user.
 - **Decisions** — leave the section empty rather than inventing reasons.
+- **Constants** — a limit or threshold you find in the code that a user
+  would notice goes under its feature's **Constants.** as *unvalidated*,
+  unless the code or its history says why it has that value; the user
+  moves it to load-bearing or incidental.
 - The app's one-line `description` in `spore.yaml`.
 
 Run verify: zoom 0 passes, listing as open what waits on the user —

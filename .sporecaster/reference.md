@@ -73,6 +73,30 @@ guardrail that spans the whole app, or a whole area, goes under its
 A guardrail is tested like an acceptance criterion, by a test that names
 the feature; one no test can check is still written down, for review.
 
+**Constants.** A number or limit chosen in the code — a timeout, a
+threshold, a batch size — is listed in a `**Constants.**` paragraph under
+the feature whose behaviour depends on it, or under *Components* beside
+the part that owns it, once a reader could mistake how safe it is to
+change. Group them by that, never by where they are defined:
+
+- **Load-bearing** — what a user sees or another system relies on rests
+  on it: name, value and unit, and what rests on it. A change to it is a
+  change to the spore.
+- **Incidental** — chosen for convenience: name, and why another value
+  would do. The value is the code's.
+- **Unvalidated** — nobody knows why it has this value, or it was never
+  measured: name, value, and what would settle it. Saying so is a finding,
+  not a failure to fill the paragraph.
+
+```markdown
+**Constants.**
+- Load-bearing: `maxDepth`, 64 levels — deeper input is a syntax error,
+  and scripts that generate expressions rely on the limit.
+- Incidental: `readBuffer` — any size that holds one line would do.
+- Unvalidated: `evalTimeout`, 2 s — never measured; timing the slowest
+  expression in the test suite would settle it.
+```
+
 **Feature ids** are lower-case kebab-case and unique in the file.
 `spore.yaml` and the tests refer to a feature by its id, so renaming a title
 is free, and renaming an id is a change to the spore: every `feature:` and
