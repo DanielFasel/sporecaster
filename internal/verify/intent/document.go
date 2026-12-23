@@ -18,6 +18,10 @@ type document struct {
 	badHeadings []string
 	// placeholders are the {{…}} a template left, outside code and comments.
 	placeholders []placeholder
+	// status is the word on a "Status: **<word>**" line before the first
+	// section, "" without one; statusLine is that line's number.
+	status     string
+	statusLine int
 }
 
 type placeholder struct {
@@ -38,6 +42,7 @@ var (
 	featureID      = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	codeSpan       = regexp.MustCompile("`([^`\n]+)`")
 	placeholderRE  = regexp.MustCompile(`\{\{[^{}]*\}\}`)
+	statusRE       = regexp.MustCompile(`^Status:\s*\*\*([^*]+)\*\*`)
 )
 
 // servesMark opens the paragraph that lists what a feature serves.
@@ -58,6 +63,7 @@ func parse(text string) document {
 
 	inComment := false
 	inServes := false
+	beforeSections := true
 	for i, line := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		// HTML comments hold authoring guidance; a commented-out heading
@@ -85,7 +91,14 @@ func parse(text string) document {
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			inServes = false
 		}
+		if beforeSections && doc.statusLine == 0 {
+			if m := statusRE.FindStringSubmatch(trimmed); m != nil {
+				doc.status = strings.ToLower(strings.TrimSpace(m[1]))
+				doc.statusLine = i + 1
+			}
+		}
 		if strings.HasPrefix(trimmed, "## ") {
+			beforeSections = false
 			flush()
 			current = normalise(strings.TrimPrefix(trimmed, "## "))
 			continue

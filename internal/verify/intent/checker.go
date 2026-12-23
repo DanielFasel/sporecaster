@@ -170,7 +170,7 @@ func (c Checker) Describe(zoom int) string {
 	if zoom != zoomLevel {
 		return ""
 	}
-	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, and that no template placeholder is left — and, in a spore split into areas, that the areas listed are the area files, each describing its own parts and features."
+	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, and that no template placeholder is left outside a file marked as a seed — and, in a spore split into areas, that the areas listed are the area files, each describing its own parts and features."
 }
 
 // checkSections: the root needs Intent, Components and Features — or, once
@@ -316,21 +316,60 @@ func appendFeatureIssue(issues []string, sp spec, what, id, area string) []strin
 	return issues
 }
 
+// seedStatus is the one status a spore.md file may declare: a file still
+// being written, whose placeholders are its open questions.
+const seedStatus = "seed"
+
 // checkPlaceholders fails while a template placeholder — text in double
 // braces — is left in a spore.md file outside code, or in the app's
 // description in spore.yaml. A spore straight from init therefore fails
 // verify, and says what is left to fill in.
+//
+// A file whose "Status: **seed**" line says it is still being written keeps
+// its placeholders as notes, the questions it carries, and passes; the
+// root's seed covers the app's description too. A seed with no placeholder
+// left is complete and fails until the line goes, so the status is decided
+// by the placeholders, never by memory.
 func checkPlaceholders(name string, s *spore.Spore, sp spec) spore.Result {
-	var issues []string
+	var issues, notes []string
+	var seeds []string
 	for _, p := range sp.parts {
+		seed := false
+		switch p.doc.status {
+		case "":
+		case seedStatus:
+			seed = true
+			seeds = append(seeds, p.file)
+			if len(p.doc.placeholders) == 0 && (p.area != "" || placeholderRE.FindString(s.Description) == "") {
+				issues = append(issues, fmt.Sprintf("%sline %d: Status says seed, but no placeholder is left — the file is complete; remove the Status line", p.prefix(), p.doc.statusLine))
+			}
+		default:
+			issues = append(issues, fmt.Sprintf("%sline %d: Status %q is not one sporecaster knows — a file still being written is a seed; a complete one has no Status line", p.prefix(), p.doc.statusLine, p.doc.status))
+		}
 		for _, ph := range p.doc.placeholders {
-			issues = append(issues, fmt.Sprintf("%sline %d: %s", p.prefix(), ph.line, shorten(ph.text, 72)))
+			msg := fmt.Sprintf("%sline %d: %s", p.prefix(), ph.line, shorten(ph.text, 72))
+			if seed {
+				notes = append(notes, "open in a seed: "+msg)
+			} else {
+				issues = append(issues, msg)
+			}
 		}
 	}
 	if p := placeholderRE.FindString(s.Description); p != "" {
-		issues = append(issues, "spore.yaml description: "+shorten(p, 72))
+		msg := "spore.yaml description: " + shorten(p, 72)
+		if sp.root().doc.status == seedStatus {
+			notes = append(notes, "open in a seed: "+msg)
+		} else {
+			issues = append(issues, msg)
+		}
 	}
-	return result(name+" — no template placeholders left", issues)
+	label := name + " — no template placeholders left"
+	if len(seeds) > 0 {
+		label += ", except as the open questions of a seed (" + strings.Join(seeds, ", ") + ")"
+	}
+	r := result(label, issues)
+	r.Notes = notes
+	return r
 }
 
 // checkDependencies: in a split spore, each library is listed under

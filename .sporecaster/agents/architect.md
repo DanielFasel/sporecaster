@@ -24,6 +24,9 @@ architectural coherence.
    - If zoom 0 reports template placeholders, or no `spore.md`, the spore
      has not been written yet: start at Zoom 0 below, by asking the user
      what they want to build.
+   - If it lists placeholders left open in a seed, those are questions
+     someone could not answer yet: ask the user the ones your task
+     touches before building on them.
    - Otherwise the user is changing a project that exists: ask what the
      feature is and which parts they think it touches.
 
@@ -136,7 +139,9 @@ or new — the feature touches, and update their descriptions.
 When `spore.md` no longer reads in one sitting, propose splitting it into
 areas, as `reference.md` describes and `method.md` explains; in a split
 spore, a new feature goes in the area it stays inside, or in the root if
-it spans areas.
+it spans areas. A new area whose intent is not settled may start as a
+seed, as `reference.md` describes: what is known written, what is not left
+as placeholders for the user, never guessed.
 
 Before moving on, confirm the skeleton with the user in plain language.
 *"Does this match what you want?"* Revise until they say yes.

@@ -156,6 +156,57 @@ func TestPlaceholdersLeftByTheTemplate(t *testing.T) {
 	}
 }
 
+// notesOf runs the checks and returns every note a passing check left.
+func notesOf(t *testing.T, root string, s *spore.Spore) []string {
+	t.Helper()
+	var notes []string
+	for _, r := range (Checker{}).Run(s, root) {
+		notes = append(notes, r.Notes...)
+	}
+	return notes
+}
+
+func writeDoc(t *testing.T, doc string) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "spore.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// A seed keeps its placeholders as open questions: zoom 0 passes and lists
+// them, the app's description included when the root is the seed.
+func TestSeedKeepsItsPlaceholdersAsNotes(t *testing.T) {
+	doc := strings.Replace(goodDoc, "# app\n", "# app\n\nStatus: **seed** — drafted from the code.\n", 1)
+	doc = strings.Replace(doc, "Does a thing.", "{{Who uses it, and why.}}", 1)
+	s := baseSpore()
+	s.Description = "{{One line.}}"
+	if failed := run(t, doc, s); len(failed) > 0 {
+		t.Fatalf("a seed's placeholders must not fail: %v", failed)
+	}
+	notes := strings.Join(notesOf(t, writeDoc(t, doc), s), "\n")
+	for _, want := range []string{"open in a seed: line 12: {{Who uses it, and why.}}", "open in a seed: spore.yaml description: {{One line.}}"} {
+		if !strings.Contains(notes, want) {
+			t.Errorf("notes lack %q:\n%s", want, notes)
+		}
+	}
+}
+
+// The status is decided by the placeholders: a seed with none left is
+// complete, and a status sporecaster does not know is a mistake.
+func TestSeedStatusMatchesThePlaceholders(t *testing.T) {
+	doc := strings.Replace(goodDoc, "# app\n", "# app\n\nStatus: **seed**\n", 1)
+	assertIssue(t, run(t, doc, baseSpore()), "line 3: Status says seed, but no placeholder is left")
+	doc = strings.Replace(goodDoc, "# app\n", "# app\n\nStatus: **current**\n", 1)
+	assertIssue(t, run(t, doc, baseSpore()), `line 3: Status "current" is not one sporecaster knows`)
+	// A Status line inside a section is prose, not the file's status.
+	doc = strings.Replace(goodDoc, "Does a thing.", "Status: **whatever** in passing.", 1)
+	if failed := run(t, doc, baseSpore()); len(failed) > 0 {
+		t.Fatalf("a Status line under a section must not count: %v", failed)
+	}
+}
+
 func TestPlaceholdersInCommentsAndFencesAreIgnored(t *testing.T) {
 	doc := strings.Replace(goodDoc, "### commented-out: Must not count as a feature", "{{in a comment}}", 1)
 	doc = strings.Replace(doc, "### fenced: Must not count either", "{{in a fence}}", 1)
@@ -348,6 +399,26 @@ func TestAreaSectionsIDsAndPlaceholders(t *testing.T) {
 	assertIssue(t, failed, `spore/parsing.md: missing section "## Intent"`)
 	assertIssue(t, failed, `spore/parsing.md: feature id "version" declared more than once (also in spore.md)`)
 	assertIssue(t, failed, `spore/parsing.md: line 15: {{left over}}`)
+}
+
+// Seeds are per file: an area may be a seed while the root and the other
+// areas are complete, and its placeholders do not excuse anyone else's.
+func TestSeedIsPerFile(t *testing.T) {
+	seed := strings.Replace(parsingArea, "## Intent", "Status: **seed**\n\n## Intent", 1)
+	seed = strings.Replace(seed, "## Components", "{{Why it is an area.}}\n\n## Components", 1)
+	if failed := runSplit(t, splitRoot, map[string]string{"parsing.md": seed}, splitSpore()); len(failed) > 0 {
+		t.Fatalf("a seed area must pass: %v", failed)
+	}
+	root := strings.Replace(splitRoot, "## Areas", "{{Not a seed.}}\n\n## Areas", 1)
+	failed := runSplit(t, root, map[string]string{"parsing.md": seed}, splitSpore())
+	assertIssue(t, failed, "{{Not a seed.}}")
+	for _, issues := range failed {
+		for _, issue := range issues {
+			if strings.Contains(issue, "Why it is an area") {
+				t.Errorf("a seed area's placeholder was reported as an issue: %s", issue)
+			}
+		}
+	}
 }
 
 func TestDependencyListedOnce(t *testing.T) {

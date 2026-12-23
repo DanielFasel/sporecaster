@@ -120,6 +120,13 @@ the issues under each failure.
   package that imports it.
 - Given a template placeholder (`{{…}}`) left in `spore.md` outside code,
   or in the app's `description`, zoom 0 fails listing each one.
+- Given a `spore.md` file with `Status: **seed**` between its title and its
+  first section, its placeholders — and the app's `description`'s, for a
+  seed root — are listed as left open under the placeholder check, which
+  passes; verify ends with `spore verified: all checks passed, N left open
+  (listed above)` and exits 0. A seed with no placeholder left, or a status
+  other than seed, fails zoom 0 naming the line. A seed excuses only its
+  own placeholders: another file's still fail.
 - Given `error_handling.terminates_at`, zoom 2 fails for each place another
   package ends the process through the standard library — `os.Exit`,
   `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`,

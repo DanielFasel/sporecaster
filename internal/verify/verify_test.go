@@ -63,6 +63,23 @@ func TestReportPassesAndOmitsMissingDescriptions(t *testing.T) {
 	}
 }
 
+// What a passing check leaves open is listed under it, fails nothing, and
+// is counted in the verdict.
+func TestReportListsNotesAndCountsThem(t *testing.T) {
+	out, pass := report(t, fake{results: []spore.Result{{Zoom: 0, Label: "placeholders", OK: true, Notes: []string{"open in a seed: line 3: {{x}}"}}}})
+	if !pass {
+		t.Error("a note must not fail the run")
+	}
+	for _, want := range []string{
+		"  ok   placeholders\n         open in a seed: line 3: {{x}}\n",
+		"spore verified: all checks passed, 1 left open (listed above)\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("report lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestCombineRunsAndDescribesEveryChecker(t *testing.T) {
 	a := fake{results: []spore.Result{{Label: "a"}}, descriptions: map[int]string{0: "A."}}
 	b := fake{results: []spore.Result{{Label: "b"}}, descriptions: map[int]string{0: "B.", 1: "B one."}}

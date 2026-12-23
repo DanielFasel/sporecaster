@@ -158,6 +158,19 @@ change to the intent, not a line in a lock file.
 The template leaves placeholders verify can see, so a spore nobody has
 written yet never passes for one that someone has.
 
+A seed is the exception that keeps that rule honest. Some intent cannot be
+written in one sitting: a spore drafted from existing code knows what the
+code does but not what it is for, and an area split off early may know its
+features before its boundaries. Forcing every placeholder out before
+verify passes invites a plausible guess, and a guess written as intent is
+worse than a question, because the next reader trusts it. So a file may
+say it is a seed: its placeholders stay, visible as open questions in
+every verify run, while everything else is checked as usual. The status is
+read off the placeholders rather than kept up by hand, so a seed cannot
+quietly become finished, and a finished file cannot stay a seed. The
+sentence after the status says where the content came from, so the next
+reader knows how far to trust it.
+
 ## Flows
 
 A flow's behaviour lives in `spore.md`, under its feature: the trigger,

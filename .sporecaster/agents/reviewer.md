@@ -46,6 +46,10 @@ a change against a guessed intent produces confident, wrong findings.
 
 Run `sporecaster verify`. Every failure is a finding.
 
+Notes verify lists as left open in a seed are not findings, but read them:
+a change that builds on one of those questions, or answers one without
+removing its placeholder, is.
+
 *Why:* a failing verify means the spore and the code disagree about
 something a script can see. Nothing else in the review is trustworthy
 until that is resolved, because you would be reviewing against a spore the

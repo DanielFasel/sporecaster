@@ -15,6 +15,9 @@ type Result struct {
 	PackageName string   `json:"package_name"`
 	OK          bool     `json:"ok"`
 	Issues      []string `json:"issues"`
+	// Notes are what a passing check leaves open, such as the questions a
+	// seed file still carries; they are reported, and fail nothing.
+	Notes []string `json:"notes,omitempty"`
 }
 
 type File struct {

@@ -47,6 +47,7 @@ packages:
           - { name: PackageName, type: string }
           - { name: OK,          type: bool }
           - { name: Issues,      type: "[]string" }
+          - { name: Notes,       type: "[]string" }
       - name: File
         kind: struct
         fields:

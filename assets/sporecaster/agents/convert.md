@@ -28,13 +28,13 @@ Do not change any code. You are mapping the code into the spore.
 
 ```markdown
 - [ ] Existing docs and agent instructions folded into the spore
-- [ ] spore.md drafted — zoom 0 fails at most for the questions to the user
+- [ ] spore.md drafted as a seed — zoom 0 passes, its placeholders the questions to the user
 - [ ] Every part declared, and named under Components — zoom 1 passes
 - [ ] Connections and entry points declared, each entry point with its feature — zoom 2 passes
 - [ ] Contracts declared, one part at a time — zoom 3 passes
 - [ ] Each feature's tests name it — the features check passes, or the
       features without a test are open questions
-- [ ] Intent and Non-goals corrected by the user — zoom 0 passes
+- [ ] Intent and Non-goals corrected by the user — no placeholder left, the Status line removed
 - [ ] Components and acceptance criteria revised to today's behaviour
 - [ ] .sporecaster/agents/convert.md deleted
 ```
@@ -74,12 +74,15 @@ have written — only, at most, for the questions waiting on the user.
 ### Zoom 0 — intent, first draft
 
 - Rename the template's `my-app` to the project's name, in both files.
+- Mark the file a seed: `Status: **seed** — drafted from the code on
+  <date>` under the title, as `reference.md` describes. While it is one,
+  the placeholders you leave are the questions for the user, and verify
+  lists them instead of failing.
 - **Intent** and **Non-goals** — draft them from the project's README and
   its commands, then ask the user to correct them. You can infer what the
   code does; only the user knows what it is *for*. If the user is not
   there, leave those two placeholders in: they are the questions to ask,
-  the only zoom 0 failures to carry on with, and the conversion is not
-  done until they are answered.
+  and the conversion is not done until they are answered.
 - **Components** — replace the overview placeholder with a first sentence
   on how the project is put together. Every part gets its sentence at
   zoom 1; revise them all at the end.
@@ -92,8 +95,8 @@ have written — only, at most, for the questions waiting on the user.
 - **Decisions** — leave the section empty rather than inventing reasons.
 - The app's one-line `description` in `spore.yaml`.
 
-Run verify: zoom 0 now fails, at most, for the Intent and Non-goals
-questions.
+Run verify: zoom 0 passes, listing as open what waits on the user —
+the Intent and Non-goals questions at least.
 
 ### Zoom 1 — skeleton
 
@@ -134,8 +137,10 @@ When `sporecaster verify` passes at every zoom level:
    `progress.md`, rather than writing it into a feature as intended. Ask
    the user about anything that looks deliberate but unexplained, for
    *Decisions*.
-2. Mark the conversion done in `progress.md`.
-3. Delete this file. `sporecaster init --update` will not bring it back.
-4. From now on, use `agents/architect.md` for changes to the spore,
+2. Once the user has answered every open question, no placeholder is left:
+   remove the Status line — verify fails until you do.
+3. Mark the conversion done in `progress.md`.
+4. Delete this file. `sporecaster init --update` will not bring it back.
+5. From now on, use `agents/architect.md` for changes to the spore,
    `agents/builder.md` for implementation, and `agents/reviewer.md` to
    review each change.

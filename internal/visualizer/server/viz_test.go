@@ -28,6 +28,7 @@ type pageDecisions struct {
 	TerminatesAt   []string           `json:"terminatesAt"`
 	Banner         string             `json:"banner"`
 	ListsSporeWide bool               `json:"listsSporeWide"`
+	ListsOpen      bool               `json:"listsOpen"`
 }
 
 type scenario struct {
@@ -117,6 +118,10 @@ func TestPageDecisions(t *testing.T) {
 			Spore:   &spore.Spore{App: "calc", Language: "golang", Packages: []spore.Package{{Name: "calc", Kind: "entry"}}},
 			Results: []spore.Result{{Zoom: 1, Label: "calc — directory present", PackageName: "calc", OK: true}},
 		},
+		"seed": {
+			Spore:   &spore.Spore{App: "calc", Language: "golang", Packages: []spore.Package{{Name: "calc", Kind: "entry"}}},
+			Results: []spore.Result{{Zoom: 0, Label: "spore.md — no template placeholders left", OK: true, Notes: []string{"open in a seed: line 3: {{x}}"}}},
+		},
 	})
 
 	two := got["two entries"]
@@ -182,5 +187,11 @@ func TestPageDecisions(t *testing.T) {
 	}
 	if p := got["all passing"]; !strings.Contains(p.Banner, "all checks passing") || p.ListsSporeWide {
 		t.Errorf("all passing: banner %q, listed %v", p.Banner, p.ListsSporeWide)
+	}
+	if p := got["all passing"]; p.ListsOpen {
+		t.Error("all passing: lists open notes it does not have")
+	}
+	if s := got["seed"]; !strings.Contains(s.Banner, "all checks passing") || !s.ListsOpen {
+		t.Errorf("seed: banner %q, lists open %v; want a pass that lists what is open", s.Banner, s.ListsOpen)
 	}
 }

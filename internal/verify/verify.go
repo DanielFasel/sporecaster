@@ -66,6 +66,7 @@ func Run(checker Checker, s *spore.Spore, root string, out io.Writer) bool {
 	sort.Ints(zooms)
 
 	pass := true
+	open := 0
 	for _, z := range zooms {
 		fmt.Fprintf(out, "Zoom %d — %s\n", z, zoomLabel(z))
 		if d := checker.Describe(z); d != "" {
@@ -78,6 +79,10 @@ func Run(checker Checker, s *spore.Spore, root string, out io.Writer) bool {
 			}
 			if r.OK {
 				fmt.Fprintf(out, "  ok   %s\n", r.Label)
+				for _, note := range r.Notes {
+					fmt.Fprintf(out, "         %s\n", note)
+				}
+				open += len(r.Notes)
 				continue
 			}
 			pass = false
@@ -89,9 +94,12 @@ func Run(checker Checker, s *spore.Spore, root string, out io.Writer) bool {
 		fmt.Fprintln(out)
 	}
 
-	if pass {
+	switch {
+	case pass && open > 0:
+		fmt.Fprintf(out, "spore verified: all checks passed, %d left open (listed above)\n", open)
+	case pass:
 		fmt.Fprintln(out, "spore verified: all checks passed")
-	} else {
+	default:
 		fmt.Fprintln(out, "spore verification failed")
 	}
 	return pass

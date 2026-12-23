@@ -635,6 +635,13 @@ function showAppDetail(spore, verifyResults) {
       }
       html += '</ul></div>';
     }
+    // What a passing check leaves open, such as a seed's questions.
+    const open = verifyResults.flatMap(r => r.notes || []);
+    if (open.length) {
+      html += `<div class="detail-section"><div class="detail-label">left open (${open.length})</div><ul class="detail-list">`;
+      for (const note of open) html += `<li><div class="detail-file-role">${esc(note)}</div></li>`;
+      html += '</ul></div>';
+    }
   }
 
   if (spore.description) html += `<p class="detail-desc">${esc(spore.description.trim())}</p>`;

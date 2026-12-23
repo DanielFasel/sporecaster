@@ -75,6 +75,16 @@ tags make it the wire format for the visualiser as well.
   Rejected: one ever-growing `spore.md`, which every agent reads in full
   before every change; splitting by layer, which every feature crosses;
   an area `spore.yaml` for Rails, which has no shape there to declare.
+- **A file still being written may say so: `Status: **seed**`.** Its
+  placeholders are open questions that verify lists and does not fail on;
+  the status is decided by the placeholders, so a seed with none left
+  fails until the line goes, and seed is the only status. Taken from the
+  living-spec practice at Marfle, where seed specs let intent accumulate
+  without a guess standing in for it; decided 2026-12-23. Rejected:
+  failing on every placeholder, which leaves a converted spore red until
+  its owner answers, or tempts a guess; a `current` status alongside
+  seed, which a file could keep claiming after it stopped being true;
+  excusing more than placeholders, which would let a seed's shape drift.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

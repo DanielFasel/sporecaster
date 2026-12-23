@@ -70,7 +70,27 @@ test; the tests are where it is tested, and `spore.md` does not repeat
 them.
 
 **Placeholders.** Text in double braces — `{{like this}}` — is something the
-template left to fill in. Verify fails while one is left outside code.
+template left to fill in. Verify fails while one is left outside code,
+except in a seed.
+
+**Seeds.** A file still being written — a spore drafted from existing
+code, an area whose intent is not settled yet — says so on a line between
+its title and its first section, followed by where its content came from:
+
+```markdown
+# library
+
+Status: **seed** — drafted from the code on 2026-12-23; Intent waits on the owner.
+```
+
+A seed's placeholders are its open questions: verify lists them under the
+placeholder check and passes. The status is decided by the placeholders,
+not by memory: a seed with none left is complete, and verify fails until
+the line is removed. Seed is the only status; a complete file has no
+Status line. Seeds are per file — in a split spore one area may be a seed
+while the rest are complete — and a seed root covers the app's
+`description` in `spore.yaml` too. Only placeholders are excused: every
+other check runs on a seed as on any file.
 
 **What zoom 0 checks.** It always runs, since a spore is both halves:
 
@@ -82,7 +102,8 @@ template left to fill in. Verify fails while one is left outside code.
   Components;
 - every command and flow in `spore.yaml` names, with `feature:`, a
   feature declared here;
-- no placeholder is left, here or in the app's `description`.
+- no placeholder is left, here or in the app's `description`, outside a
+  seed; a seed has at least one, and no other status is declared.
 
 Zoom 2 adds the link to the tests above. The reverse is not required: a
 component or a feature may exist only here,

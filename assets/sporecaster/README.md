@@ -96,6 +96,10 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
   **Flow** — what happens when one is used, under its feature in
   `spore.md`. Where the language has them, `spore.yaml` adds the
   checkable mapping.
+- **Seed** — a `spore.md` file still being written, marked
+  `Status: **seed**` under its title; its placeholders are its open
+  questions, which verify lists instead of failing on them. A seed with no
+  placeholder left is complete and loses the line.
 - **First loop** — the smallest path through the app that proves it works
   end to end. It is built first.
 - **Zoom levels** — the depth verify reports at, shallowest first. Fix the
@@ -103,7 +107,7 @@ sporecaster init --update   # refresh .sporecaster/ after upgrading sporecaster
 
   | Level | Checks | A failure means |
   |---|---|---|
-  | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left | a missing `spore.md`, a part not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
+  | 0 intent | `spore.md` exists and links up with `spore.yaml`, and no template placeholder is left outside a seed | a missing `spore.md`, a part not described, an entry point or flow without a documented feature, or a template not yet filled in — a spore problem, for the architect |
   | 1 skeleton | every part the spore names exists, and the code has none the spore leaves out | something was moved, renamed, never created, or added without a decision |
   | 2 connections | how the parts connect and how users reach them: imports, entry points, process exits and errors in Go; which feature serves each route, and valid associations, in Rails | the dependency graph has drifted, or an entry point or dependency changed without a decision |
   | 3 contracts | the detail of each contract: exported names and signatures in Go; nothing in Rails, whose model files and schema are the contract | a contract changed in the code or in `spore.yaml` but not both |

@@ -28,6 +28,7 @@ for (const [name, sc] of Object.entries(scenarios)) {
     terminatesAt: ctx.api.terminatesAtIds(sc.spore),
     banner: (html.match(/verify-banner[^>]*>([^<]*)</) || [])[1] || '',
     listsSporeWide: html.includes('failing spore-wide checks'),
+    listsOpen: html.includes('left open ('),
   };
 }
 process.stdout.write(JSON.stringify(out));
