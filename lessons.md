@@ -36,9 +36,12 @@ its practice had learned things about the prose that sporecaster had not:
   **columns with their readers**, so one nobody reads can be dropped.
   Folded in: `**Superseded by**` under a feature, checked at zoom 0; the
   Rails reference on columns read outside the app.
-- *Not folded:* writing rules for spec prose — anchor to a path and a
-  symbol, never a line; present tense, no "this change moves"; rejected
-  options with their measurements. Under consideration.
+- **A reader to write for.** Marfle's PR template names its reader and
+  a voice. Folded in: *Writing spore.md* in the README, written for the
+  person who designs and maintains the app, in Simplified Technical
+  English. *Not settled:*
+  whether a persona on top of the rules reads better. Compare a few
+  features written both ways.
 
 The other way round, the comparison confirmed what sporecaster already
 does better: a shape file verify checks, stable feature ids tied to tests,

@@ -119,6 +119,10 @@ tags make it the wire format for the visualiser as well.
   stays until the replacement lands. Taken from Marfle's "deprecate over
   delete". Decided by Daniel, 2026-12-23. Rejected: a status per feature
   (deprecated, planned), which describes a delivery rather than intent.
+- **`spore.md` is written for the person who designs and maintains the
+  app.** Their knowledge of code can vary, so agents write as teachers,
+  in Simplified Technical English (ASD-STE100), and introduce a complex
+  concept before they use it. Decided by Daniel, 2026-12-23.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

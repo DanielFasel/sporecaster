@@ -61,6 +61,21 @@ Paths are relative to `.sporecaster/`. Also there:
   component, which file a part of the system belongs in. The architect,
   reviewer and convert instructions say when to read it.
 
+## Writing spore.md
+
+`spore.md` is written for the person who designs and maintains the app.
+Their knowledge of code can vary. So introduce a more complex concept
+before you use it.
+
+Write as a teacher. Do not compress. Use ASD-STE100 Simplified Technical
+English (STE).
+
+Acceptance criteria, guardrails and constants stay short lists. Intent,
+the opening of each feature and the reasons in *Decisions* are prose. In
+prose, walk the reader from the problem to the answer.
+
+`spore.yaml` is for verify and the builder. These rules do not apply to it.
+
 ## Commands
 
 ```

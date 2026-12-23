@@ -168,7 +168,19 @@ the next person or agent cannot tell a deliberate constraint from an
 accident, and either preserves an accident forever or undoes a decision
 that was made for a reason they could not see.
 
-### 8. Feature IDs are stable
+### 8. spore.md reads for its reader
+
+Read each changed passage of `spore.md` as the person who designs and
+maintains the app would read it. Their knowledge of code can vary. Check
+the passage against *Writing spore.md* in `.sporecaster/README.md`: is it
+Simplified Technical English, written to teach, with each complex concept
+introduced before it is used? Give the rewrite with the finding.
+
+*Why:* this person is the only reader who can tell whether the intent is
+right. A passage they cannot follow is a passage nobody reviews, and
+intent nobody reviews is a guess that later changes build on.
+
+### 9. Feature IDs are stable
 
 If a feature ID changed in `spore.md`, check that it changed everywhere
 it is referenced: `feature:` fields in `spore.yaml`, tests that name it, and
@@ -200,7 +212,8 @@ Severity:
 - **Blocking** — verify fails; behaviour changed without `spore.md`; a
   feature contradicts the code; a guardrail broken or loosened without a
   decision.
-- **Should fix** — shape change with no `spore.md` change; a fact in
+- **Should fix** — a passage of `spore.md` its reader cannot follow;
+  shape change with no `spore.md` change; a fact in
   the wrong half or duplicated; a feature without acceptance criteria;
   an unrecorded decision.
 - **Consider** — the component mix may want revisiting; wording that will

@@ -123,13 +123,16 @@ the issues under each failure.
 - Given a feature with a `**Superseded by**` line, zoom 0 fails unless the
   line names, in backticks, a declared feature — in any file of the spore
   — that is not the feature itself and is not superseded too.
-- Given a `spore.md` file with `Status: **seed**` between its title and its
-  first section, its placeholders — and the app's `description`'s, for a
-  seed root — are listed as left open under the placeholder check, which
-  passes; verify ends with `spore verified: all checks passed, N left open
-  (listed above)` and exits 0. A seed with no placeholder left, or a status
-  other than seed, fails zoom 0 naming the line. A seed excuses only its
-  own placeholders: another file's still fail.
+- Given a file marked as a seed, verify does not fail on its
+  placeholders. It lists them as open questions and exits 0.
+- The last line of a run counts them: `spore verified: all checks passed,
+  3 left open (listed above)`.
+- A file is a seed when `Status: **seed**` stands under its title. A seed
+  root also covers the placeholder in the app's `description`.
+- Given a seed with no placeholder left, zoom 0 fails. The file is
+  finished, and the Status line must go.
+- Given a status other than seed, zoom 0 fails and names the line.
+- A seed excuses only its own placeholders. Another file's still fail.
 - Given `error_handling.terminates_at`, zoom 2 fails for each place another
   package ends the process through the standard library — `os.Exit`,
   `syscall.Exit`, `log.Fatal` and its kin, `flag.Parse`,

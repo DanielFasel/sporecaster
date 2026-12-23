@@ -1,7 +1,8 @@
 # my-app
 
 <!--
-The intent half of the spore, written for a human reviewer. The format, and
+The intent half of the spore, written for the person who designs and maintains
+the app: see "Writing spore.md" in .sporecaster/README.md. The format, and
 what verify checks in it, are in .sporecaster/reference.md. Replace every
 {{…}}: verify fails while one is left. Delete this comment when done.
 -->

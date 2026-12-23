@@ -136,6 +136,21 @@ the same intent drift, and an agent cannot tell which one is current.
 
 A component is complete when all three hold.
 
+## Who spore.md is written for
+
+The person who can tell whether the intent is right is the person who
+designs and maintains the app. Their knowledge of code can vary. If they
+cannot follow
+`spore.md`, they cannot review it. Then the top of the top-down check is
+missing, and every level below rests on text nobody checked.
+
+Agents write densely by default. They pack a sentence with clauses,
+dashes and identifiers, because that is short and complete. It is also
+very hard to review. A reviewer has to unpack every sentence before they
+can judge it, and after the tenth such change they stop judging. So
+`spore.md` is written to teach, in Simplified Technical English. It is
+longer, and each sentence can be checked on its own.
+
 ## Why spore.md is shaped as it is
 
 Features are the backbone, not pages, because every kind of software has

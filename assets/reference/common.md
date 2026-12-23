@@ -12,8 +12,9 @@ calculator whose first loop is typing `calc eval "1 + 1"` and seeing `2`.
 
 ## spore.md
 
-Written for a human reviewer first; it should read top to bottom in one
-sitting. Five sections, in this order:
+Written for the person who designs and maintains the app, whose
+knowledge of code can vary; it should read top to bottom in one sitting. *Writing spore.md* in
+`README.md` gives the rules. Five sections, in this order:
 
 1. **`## Intent`** — what the app is for, who uses it, and what it
    deliberately does not do: its **Non-goals**.
