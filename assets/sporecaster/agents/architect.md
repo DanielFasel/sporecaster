@@ -115,6 +115,8 @@ Before any parts, write the top of `spore.md`, replacing the template's
 placeholders as you go:
 
 - **Intent** — what the app is for, who uses it, and its non-goals.
+- **Terminology** — when the user's words for things are overloaded, or
+  differ from the code's, define them before they are used.
 - **Features** — one heading per capability the user described, each with
   a sentence of description. Mark which one is the first loop. Acceptance
   criteria can wait until the feature is reached.

@@ -163,6 +163,12 @@ spore makes a silent change to it visible in review. Naming an incidental
 one gives the next reader permission. Admitting an unvalidated one turns a
 value everyone was afraid to touch into a question someone can answer.
 
+Terminology is optional and goes first when it exists, because an
+overloaded word misleads silently: a reader who brings their own meaning
+of *trip* or *account* to a feature reads every sentence correctly and
+understands it wrongly. Agents are especially prone to this, since they
+bring the most common meaning of every word.
+
 Decisions get a section of their own because code records *what* was chosen
 and never *why*, and the why disappears fastest when agents make the
 changes. Without it, the next person or agent cannot tell a deliberate

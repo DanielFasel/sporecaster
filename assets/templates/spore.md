@@ -12,6 +12,8 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 
 **Non-goals.** {{What it deliberately does not do, so nobody, person or agent, builds it by accident.}}
 
+<!-- When the domain's words are overloaded, add "## Terminology" here: each word, what it means in this app, and what it does not. -->
+
 ## Components
 
 {{How the app is put together, as prose. Name each part in backticks where you describe it, and say for each part whether spore.yaml covers it or this file alone does.}}

@@ -40,6 +40,14 @@ sitting. Five sections, in this order:
 A heading may say more than its first word: `## Features and flows` is the
 features section.
 
+**`## Terminology`**, between Intent and Components, is optional: add it
+when the domain's words are overloaded — an *order* that is a purchase in
+one place and a sort in another, a *trip* that the users and the code
+count differently. One entry per word: what it means here, and what it
+does not. Read it first; every other section uses the words as it defines
+them. In a split spore, words every area uses are defined in the root, and
+an area defines only its own.
+
 ```markdown
 ## Features
 

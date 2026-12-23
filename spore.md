@@ -109,6 +109,11 @@ tags make it the wire format for the visualiser as well.
   Taken from Marfle's living-spec practice ("why it exists is not in the
   code"). Decided by Daniel, 2026-12-23. Rejected: requiring attribution
   on every existing entry at once — entries gain it when next edited.
+- **An optional Terminology section, read first.** Between Intent and
+  Components, for words the domain overloads; shared words in the root,
+  an area's own in the area. Not checked by verify. Taken from Marfle's
+  living specs, where the section has earned a place in a quarter of
+  them. Decided by Daniel, 2026-12-23.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A
