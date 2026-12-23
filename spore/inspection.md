@@ -2,57 +2,80 @@
 
 ## Intent
 
-Shows a person exploring a project its spore as a graph — the packages,
-their connections and flows — coloured by the latest verification
-results.
+A spore is text. A person who explores a project often understands it
+faster as a drawing. The inspection page draws the spore as a graph. Each
+package is a box, and each line between two boxes is a connection. The
+page also shows the results of the latest checks, with a colour for each
+package.
 
-**Non-goals.** It does not edit the spore, and it serves nobody but this
-machine.
+**Non-goals.** The page does not change the spore. Only the computer that
+runs it can open it.
 
 ## Components
 
-`visualizer` and `visualizer/server` serve a local web page that draws
-the packages, their imports, exports and flows, coloured by the latest
-verification results.
+`visualizer` and `visualizer/server` make the page. They serve it on the
+developer's own computer. The page draws the packages, their connections,
+what each package offers, and the flows. A flow is the path that one
+command takes through the packages. Each package has the colour of its
+latest check results.
 
 ## Features
 
 ### inspect-project: Explore the spore visually
 
-**Flow.** `sporecaster inspect [path]` loads `spore.yaml`, runs the same
-checks as verify, and serves a page at `http://127.0.0.1:7171` showing the
-package graph. Selecting a package shows its exports and verification
-issues; selecting an area shows what its file declares; selecting a flow
-highlights its packages in order.
+**Flow.** The developer types `sporecaster inspect [path]`. Sporecaster
+reads `spore.yaml` and does the same checks as verify. Then it serves the
+page at `http://127.0.0.1:7171`. The page shows the graph of packages.
+The developer can select items on the page:
+
+- a package, to see what it offers and the problems the checks found;
+- an area, to see what its file declares;
+- a flow, to see its packages in order.
 
 **Acceptance criteria.**
-- The page loads with every package drawn, coloured pass or fail from the
-  current verification results.
-- A failing verification does not prevent the page from being served.
-- The page's summary counts every check, and lists the failing ones that
-  belong to no package — `spore.md`, the module, undeclared packages — so
-  it never reads "all checks passing" while verify fails.
-- The page marks the packages `terminates_at` covers as verify decides it,
-  draws a channel's edges only to the packages the spore names for it, and
-  draws one node per goroutine, by the package that starts it.
-- A split spore's packages are drawn inside a box per area, the root's
-  own packages outside them, and no two areas' boxes overlap. Selecting
-  an area lists the packages, commands and flows its file declares; a
-  flow's highlight keeps its steps fully visible inside their boxes.
-- The page is served on the loopback interface only: other machines on
-  the network cannot reach it, and inspect refuses to start on any other
-  address.
-- Requests addressed to any host but this machine's loopback name or
-  address are refused, so a web page cannot read the project through the
-  browser by re-pointing its own name at 127.0.0.1.
-- The command blocks until interrupted.
+- The page shows every package. Each package has a colour for "pass" or
+  "fail", from the current check results.
+- The page opens even when a check fails.
+- The page shows a summary that counts every check. It also lists each
+  failed check that does not belong to a package, for example a problem
+  in `spore.md`. So the summary never says "all checks passing" while
+  verify fails.
+- Verify reports problems that a passing check leaves open, such as the
+  placeholders of a seed. The summary lists them, and they do not make it
+  fail.
+- `terminates_at` in `spore.yaml` names the packages that may stop the
+  program. The page marks the same packages that verify uses.
+- The page draws the lines of a command channel only to the packages
+  that the spore names for that channel.
+- A goroutine is a task that runs at the same time as the rest of the
+  program. The page draws one box for each goroutine, beside the package
+  that starts it.
+- In a spore with areas, the page draws one frame for each area, around
+  that area's packages. The packages of the root files stay outside the
+  frames. No two frames overlap.
+- When the developer selects an area, the page lists the packages,
+  commands and flows that its file declares.
+- When the developer selects a flow, its packages stay fully visible
+  inside their frames.
+- The page is available only on the loopback interface, the network
+  address that only this computer can reach. Other computers on the
+  network cannot open it. If the page cannot use that address, inspect
+  does not start.
+- The page refuses a request for any host name other than this
+  computer's loopback name or address. This stops an attack in which a
+  web page changes its own name to point at 127.0.0.1 and reads the
+  project through the browser.
+- The command runs until the developer stops it.
 
 ## Decisions
 
-- **`inspect` listens on loopback only, and answers only requests
-  addressed to it.** The page shows a project's whole structure. It
-  listens on the address `127.0.0.1`, not the name `localhost`, so the
-  address it prints is the one it bound. Rejected: listening on every
-  interface, which published the structure to anyone on the network; and
-  listening on loopback alone, which still let a DNS-rebound web page
-  read it through the browser.
+- **`inspect` uses only the loopback address, and answers only requests
+  sent to it.** The page shows the complete structure of a project. It
+  uses the address `127.0.0.1` and not the name `localhost`. So the
+  address that it prints is the address that it uses.
+  Rejected:
+  - All network interfaces. Then anyone on the network could see the
+    structure of the project.
+  - The loopback address without the check of the host name. Then a web
+    page could still read the project through the browser, by a trick
+    called DNS rebinding.
