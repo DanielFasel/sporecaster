@@ -156,7 +156,12 @@ same way an unverified spore is.
 If the change involved a real choice — a component split or merged, a
 dependency direction reversed, an approach tried and abandoned, a
 feature narrowed — check for an entry under *Decisions*: what was decided,
-why, and what was rejected.
+why, what was rejected, and who decided it, when. A reason the change
+states about the code — "X is only called from Y", "this is never
+empty" — is checked against the code: a wrong reason is a finding even
+when the behaviour is right. A Non-goal or Decision written from what the
+code lacks, with no person named, is a finding too: an absence is a gap
+until someone calls it a choice.
 
 *Why:* code records what was chosen and never why. Without the reason,
 the next person or agent cannot tell a deliberate constraint from an

@@ -64,6 +64,15 @@ sentence `init` printed and what stays. Agent workflows that overlap
 folded into the spore and the project's tests, or deleted, so an agent
 follows one workflow. Ask before deleting a file someone else maintains.
 
+## Reading intent off the code
+
+The code shows what it does, never whether a gap in it was meant. A
+check, field or case the code lacks is a question for the user — a
+placeholder in the seed, or an open question in `progress.md` — never a
+Non-goal or a Decision you infer. A reason you find stated somewhere — a
+commit message, a pull request, a comment — goes into the spore with
+where you found it, and is checked against the code first.
+
 ## The zoom-level workflow
 
 Work through the levels lowest first, as the README says, and keep the two

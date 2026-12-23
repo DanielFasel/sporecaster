@@ -80,7 +80,7 @@ tags make it the wire format for the visualiser as well.
   the status is decided by the placeholders, so a seed with none left
   fails until the line goes, and seed is the only status. Taken from the
   living-spec practice at Marfle, where seed specs let intent accumulate
-  without a guess standing in for it; decided 2026-12-23. Rejected:
+  without a guess standing in for it. Decided by Daniel, 2026-12-23. Rejected:
   failing on every placeholder, which leaves a converted spore red until
   its owner answers, or tempts a guess; a `current` status alongside
   seed, which a file could keep claiming after it stopped being true;
@@ -90,17 +90,25 @@ tags make it the wire format for the visualiser as well.
   its tolerance, naming the authoritative side of a comparison — and the
   app or an area may carry its own under *Intent*. Not checked by verify;
   tested where it can be, by tests that name the feature. Taken from the
-  regression guardrails of Marfle's living specs; decided 2026-12-23.
+  regression guardrails of Marfle's living specs. Decided by Daniel,
+  2026-12-23.
   Rejected: folding them into acceptance criteria, where a change reads
   only the criteria it is changing.
 - **Constants grouped by how safe they are to change.** A
   `**Constants.**` paragraph lists the numbers a feature or part depends
   on as load-bearing (value written, a change is a spore change),
   incidental (no value, any would do) or unvalidated (value, and what
-  would settle it). Taken from Marfle's living-spec template; decided
-  2026-12-23. Rejected: grouping by where they are defined, which says
+  would settle it). Taken from Marfle's living-spec template. Decided by
+  Daniel, 2026-12-23. Rejected: grouping by where they are defined, which says
   nothing about whether one may change; leaving them to the code, where a
   load-bearing value and a round number look the same.
+- **Intent says where it came from.** A decision names who made it and
+  when, and where it was argued; a seed says what it was drafted from. A
+  stated reason is checked against the code before it is written, and an
+  absence read off the code is a question, not a Non-goal or a Decision.
+  Taken from Marfle's living-spec practice ("why it exists is not in the
+  code"). Decided by Daniel, 2026-12-23. Rejected: requiring attribution
+  on every existing entry at once — entries gain it when next edited.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

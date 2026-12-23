@@ -43,6 +43,6 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 
 ## Decisions
 
-<!-- What was decided, why, and what was rejected. Add an entry whenever a change to the spore involved a real choice. -->
+<!-- What was decided, why, what was rejected, and who decided it, when. Add an entry whenever a change to the spore involved a real choice. -->
 
-- {{The decision. Why. Rejected: the alternative, and why not.}}
+- {{The decision. Why. Rejected: the alternative, and why not. Decided by …, on ….}}

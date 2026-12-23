@@ -33,7 +33,9 @@ sitting. Five sections, in this order:
    tool — is listed too, in plain words without backticks: it is part of
    the intent, but nothing checks it.
 5. **`## Decisions`** — one entry per real choice: what was decided, why,
-   and what was rejected.
+   what was rejected, and who decided it, when — and where it was argued,
+   if anywhere: an issue, a pull request, a conversation. An entry written
+   before this rule gets its attribution when it is next edited.
 
 A heading may say more than its first word: `## Features and flows` is the
 features section.

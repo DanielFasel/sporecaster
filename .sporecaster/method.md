@@ -189,6 +189,29 @@ quietly become finished, and a finished file cannot stay a seed. The
 sentence after the status says where the content came from, so the next
 reader knows how far to trust it.
 
+## Where intent comes from
+
+The code says what the system does. Why it does it — who asked, what they
+were trying to achieve, what was tried first — lives in the issue that
+asked, the pull request that argued it, the conversation that settled it,
+or with the person who built it. So the spore says where its intent came
+from: a decision names who made it and when, and a seed's status line says
+what its content was drafted from. A reader can then tell a reason someone
+gave from a reason someone inferred.
+
+**A stated reason is checked like code.** A wrong reason on correct
+behaviour does lasting harm, because the next reader trusts it instead of
+working it out again. Before writing why something is so, read the code,
+run it or measure it; where the reason is a choice rather than a fact,
+say whose.
+
+**An absence is a gap until a person calls it a choice.** Reading intent
+off existing code, every missing check, field or case looks deliberate,
+because the code cannot say otherwise. Writing one up as a Non-goal or a
+Decision turns an accident into policy. Write it as a question instead —
+a placeholder in a seed, or an open question in `progress.md` — and let
+the person who knows decide.
+
 ## Flows
 
 A flow's behaviour lives in `spore.md`, under its feature: the trigger,

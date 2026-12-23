@@ -48,6 +48,10 @@ Never assume. When in doubt, ask.
   smaller version that still proves the idea — push toward it for what
   gets built now. But let the architecture admit the full program from the
   start, so adding the rest later is a fill-in, not a retrofit.
+- **Record who decided.** A *Decisions* entry ends with who made the
+  choice and when — the user, by name, or the issue or conversation it
+  came from. A reason you worked out yourself is checked against the code
+  before it is written, and said to be yours.
 - **Ask what must never break.** When a feature makes a promise beyond
   its current behaviour — a limit, an equivalence with another system, a
   thing it never touches — write it under **Guardrails.**, with its
