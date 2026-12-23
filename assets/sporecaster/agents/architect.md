@@ -48,6 +48,9 @@ Never assume. When in doubt, ask.
   smaller version that still proves the idea — push toward it for what
   gets built now. But let the architecture admit the full program from the
   start, so adding the rest later is a fill-in, not a retrofit.
+- **Replace a feature, do not overwrite it.** While the code still does
+  what the old feature says, keep it, with a **Superseded by** line naming
+  the new one; it goes when the replacement lands.
 - **Record who decided.** A *Decisions* entry ends with who made the
   choice and when — the user, by name, or the issue or conversation it
   came from. A reason you worked out yourself is checked against the code

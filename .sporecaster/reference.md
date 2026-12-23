@@ -107,6 +107,21 @@ change. Group them by that, never by where they are defined:
   expression in the test suite would settle it.
 ```
 
+**Superseded features.** A feature being replaced stays, still describing
+what the code does, until its replacement lands; a line under its heading
+names the replacement and says why:
+
+```markdown
+### evaluate: Evaluate an expression
+
+**Superseded by** `evaluate-exact` — results in exact rationals, not floats.
+```
+
+Zoom 0 checks that the line names, in backticks, a declared feature that
+is not this one and is not superseded itself. When the replacement lands,
+the old feature goes, with its entry points' `feature:` links and its
+tests' `feature:` comments.
+
 **Feature ids** are lower-case kebab-case and unique in the file.
 `spore.yaml` and the tests refer to a feature by its id, so renaming a title
 is free, and renaming an id is a change to the spore: every `feature:` and
@@ -156,6 +171,8 @@ other check runs on a seed as on any file.
   Components;
 - every command and flow in `spore.yaml` names, with `feature:`, a
   feature declared here;
+- every **Superseded by** line names a declared feature, not its own,
+  that is not superseded too;
 - no placeholder is left, here or in the app's `description`, outside a
   seed; a seed has at least one, and no other status is declared.
 

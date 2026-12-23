@@ -45,6 +45,7 @@ Keep the sections, even empty ones.
 **Agents and docs**
 - Shipped: `.sporecaster/README.md` (rules and words, read by every agent), `method.md` (reasons), `reference.md` (formats: a shared part plus the language's), five agents that add only what their role needs, written for every language — they say *part*, and each language's reference part says what a part is and what to fill in at each zoom level; templates for spore.md, spore.yaml and progress.md
 - The templates leave `{{placeholders}}` that zoom 0 reports, so an unwritten spore never passes
+- Superseded features: a `**Superseded by**` line names the replacing feature, checked at zoom 0 (declared, not itself, not superseded too)
 - Seeds: a `spore.md` file marked `Status: **seed**` keeps its placeholders as open questions — listed under the check, in the verdict's count and on the inspect page — and passes; the status follows the placeholders (a seed with none fails); the convert agent drafts as a seed
 - Tests keep the reference honest: every spore.yaml field appears in it, and every example in it decodes strictly
 - Project layout: the project owns spore.md, spore.yaml, progress.md and its agent files; sporecaster owns `.sporecaster/`, refreshed by `init --update`; init prints the sentence that points agents to it, and never writes an agent file
@@ -69,3 +70,7 @@ Keep the sections, even empty ones.
 - Routes drawn in a loop need one Serves entry each
 - `inspect` loads Cytoscape from unpkg.com, so it does not work offline
 - The page's tests need node; where it is not installed they are skipped, and say so
+
+## Lessons
+
+- Kept in `lessons.md`; this section is for a project's own, carried there.

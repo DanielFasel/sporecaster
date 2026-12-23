@@ -114,6 +114,11 @@ tags make it the wire format for the visualiser as well.
   an area's own in the area. Not checked by verify. Taken from Marfle's
   living specs, where the section has earned a place in a quarter of
   them. Decided by Daniel, 2026-12-23.
+- **A feature being replaced is marked, not deleted.** A `**Superseded
+  by**` line names its replacement, checked at zoom 0, and the feature
+  stays until the replacement lands. Taken from Marfle's "deprecate over
+  delete". Decided by Daniel, 2026-12-23. Rejected: a status per feature
+  (deprecated, planned), which describes a delivery rather than intent.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

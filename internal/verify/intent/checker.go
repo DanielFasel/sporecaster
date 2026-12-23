@@ -154,6 +154,7 @@ func (c Checker) Run(s *spore.Spore, root string) []spore.Result {
 	}
 	results = append(results,
 		checkFeatureIDs(name, sp),
+		checkSuperseded(name, sp),
 		checkComponents(name, s, sp),
 		checkEntryPoints(name, s, sp),
 		checkFlows(name, s, sp),
@@ -170,7 +171,7 @@ func (c Checker) Describe(zoom int) string {
 	if zoom != zoomLevel {
 		return ""
 	}
-	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, and that no template placeholder is left outside a file marked as a seed — and, in a spore split into areas, that the areas listed are the area files, each describing its own parts and features."
+	return "Checking that spore.md exists, has its required sections, names every package in spore.yaml as a component, that every command and flow belongs to a documented feature, that a superseded feature names the one replacing it, and that no template placeholder is left outside a file marked as a seed — and, in a spore split into areas, that the areas listed are the area files, each describing its own parts and features."
 }
 
 // checkSections: the root needs Intent, Components and Features — or, once
@@ -251,6 +252,44 @@ func checkFeatureIDs(name string, sp spec) spore.Result {
 		issues = append(issues, "no features declared under \"## Features\"")
 	}
 	return result(name+" — feature ids are unique and well-formed", issues)
+}
+
+// checkSuperseded: a feature on its way out names, on its **Superseded by**
+// line, the feature that replaces it — one that is declared, is not itself,
+// and is not on its way out too — so the replacement is always findable and
+// the old feature is removed once it lands.
+func checkSuperseded(name string, sp spec) spore.Result {
+	var issues []string
+	superseded := map[string]bool{}
+	for _, p := range sp.parts {
+		for _, f := range p.doc.features {
+			if f.Superseded {
+				superseded[f.ID] = true
+			}
+		}
+	}
+	for _, p := range sp.parts {
+		for _, f := range p.doc.features {
+			by := f.SupersededBy
+			switch {
+			case !f.Superseded:
+			case by == "":
+				issues = append(issues, fmt.Sprintf("%sfeature %q: its **Superseded by** line names no feature in backticks", p.prefix(), f.ID))
+			case by == f.ID:
+				issues = append(issues, fmt.Sprintf("%sfeature %q is superseded by itself", p.prefix(), f.ID))
+			case !featureDeclared(sp, by):
+				issues = append(issues, fmt.Sprintf("%sfeature %q is superseded by %q, which is not declared under \"## Features\"", p.prefix(), f.ID, by))
+			case superseded[by]:
+				issues = append(issues, fmt.Sprintf("%sfeature %q is superseded by %q, which is superseded too: name the feature that stays", p.prefix(), f.ID, by))
+			}
+		}
+	}
+	return result(name+" — every superseded feature names its replacement", issues)
+}
+
+func featureDeclared(sp spec, id string) bool {
+	_, ok := sp.featureArea(id)
+	return ok
 }
 
 // checkComponents requires every package in the spore to be named in

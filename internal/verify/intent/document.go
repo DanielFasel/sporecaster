@@ -35,6 +35,11 @@ type feature struct {
 	// Serves lists the `code spans` on the feature's **Serves.** line: the
 	// entry points a language's checker links to it, in order.
 	Serves []string
+	// SupersededBy is the feature named on a **Superseded by** line: the
+	// one that replaces this feature once it lands. Superseded is true
+	// when the line is there, even if it names nothing.
+	Superseded   bool
+	SupersededBy string
 }
 
 var (
@@ -47,6 +52,9 @@ var (
 
 // servesMark opens the paragraph that lists what a feature serves.
 const servesMark = "**Serves.**"
+
+// supersededMark opens the line naming the feature that replaces this one.
+const supersededMark = "**Superseded by**"
 
 func parse(text string) document {
 	doc := document{sections: map[string]string{}}
@@ -114,6 +122,13 @@ func parse(text string) document {
 				doc.features = append(doc.features, feature{ID: m[1], Title: m[2]})
 			} else {
 				doc.badHeadings = append(doc.badHeadings, trimmed)
+			}
+		}
+		if current == "features" && len(doc.features) > 0 && strings.HasPrefix(trimmed, supersededMark) {
+			f := &doc.features[len(doc.features)-1]
+			f.Superseded = true
+			if m := codeSpan.FindStringSubmatch(trimmed); m != nil {
+				f.SupersededBy = strings.TrimSpace(m[1])
 			}
 		}
 		if current == "features" && len(doc.features) > 0 && strings.HasPrefix(trimmed, servesMark) {

@@ -27,3 +27,7 @@ Keep the sections, even empty ones.
 ## Known gaps
 
 <!-- Problems found and not yet fixed. -->
+
+## Lessons
+
+<!-- What working with the spore taught that .sporecaster/ does not say yet: a rule that was missing, one that misled, a section that never earned its place. Date each, say what happened, and carry it to sporecaster, where it is folded into the shipped guidance; then delete it here. -->

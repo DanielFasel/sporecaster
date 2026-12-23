@@ -41,6 +41,9 @@ gem install bundler
   decodes. Add it to the `spore.yaml` template only if every new project
   needs it. A removed or renamed field also gets an entry in the loader's
   `retired` table, so an old spore fails with directions to the new form.
+- `lessons.md` is the log of episodes the guidance learned from; when a
+  change to `assets/` comes from one, add or update its entry and say
+  where it was folded in.
 - Each piece of shipped guidance has one home: rules and words in
   `assets/sporecaster/README.md`, reasons in `method.md`, formats in the
   reference, the progress sections in `assets/templates/progress.md`. An

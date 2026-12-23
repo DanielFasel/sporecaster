@@ -80,6 +80,19 @@ association is one Rails can resolve, and that each `belongs_to`'s foreign
 key is a column of its table — Rails checks neither until the association
 is used.
 
+A column something outside the app's own code reads — a report, an
+export, another service querying the database — is named under its
+model's component with that reader. The schema shows that a column
+exists, never who depends on it, and a reader outside the app is what
+makes dropping a column look safe when it is not. A column you cannot find
+a reader for is a question for the people who would know, not a column
+to drop.
+
+```markdown
+`Loan` records who has which book; `loans.due_on` is also read by the
+library's nightly overdue export to the city system.
+```
+
 An app that keeps `db/structure.sql` instead of `db/schema.rb`, or uses
 several databases, is told that verify does not read it yet.
 

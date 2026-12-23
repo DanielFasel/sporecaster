@@ -207,6 +207,27 @@ func TestSeedStatusMatchesThePlaceholders(t *testing.T) {
 	}
 }
 
+// A feature on its way out names the feature replacing it: declared, not
+// itself, and not on its way out too.
+func TestSupersededNamesItsReplacement(t *testing.T) {
+	ok := strings.Replace(goodDoc, "### doc-only: Exists only in the document",
+		"### doc-only: Exists only in the document\n\n**Superseded by** `load-file` — loading covers it.", 1)
+	if failed := run(t, ok, baseSpore()); len(failed) > 0 {
+		t.Fatalf("a feature superseded by a declared one must pass: %v", failed)
+	}
+	for by, want := range map[string]string{
+		"**Superseded by** `nowhere`.":  `feature "doc-only" is superseded by "nowhere", which is not declared`,
+		"**Superseded by** `doc-only`.": `feature "doc-only" is superseded by itself`,
+		"**Superseded by** the loader.": `feature "doc-only": its **Superseded by** line names no feature in backticks`,
+	} {
+		doc := strings.Replace(goodDoc, "### doc-only: Exists only in the document", "### doc-only: Exists only in the document\n\n"+by, 1)
+		assertIssue(t, run(t, doc, baseSpore()), want)
+	}
+	chain := strings.Replace(goodDoc, "### load-file: Load a file\n", "### load-file: Load a file\n\n**Superseded by** `doc-only`.\n", 1)
+	chain = strings.Replace(chain, "### doc-only: Exists only in the document", "### doc-only: Exists only in the document\n\n**Superseded by** `load-file`.", 1)
+	assertIssue(t, run(t, chain, baseSpore()), `superseded by "load-file", which is superseded too`)
+}
+
 func TestPlaceholdersInCommentsAndFencesAreIgnored(t *testing.T) {
 	doc := strings.Replace(goodDoc, "### commented-out: Must not count as a feature", "{{in a comment}}", 1)
 	doc = strings.Replace(doc, "### fenced: Must not count either", "{{in a fence}}", 1)

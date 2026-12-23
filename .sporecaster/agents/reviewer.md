@@ -175,6 +175,11 @@ it is referenced: `feature:` fields in `spore.yaml`, tests that name it, and
 any links. Renaming a feature's title is free; renaming its ID is a spore
 change and should be called out as one.
 
+A feature with a **Superseded by** line whose replacement has landed in
+this change should be gone, with its entry points' links and its tests'
+`feature:` comments; one whose replacement has not landed should still
+describe what the code does.
+
 *Why:* the ID is the join between `spore.md`, `spore.yaml` and the
 tests. Verify catches a `spore.yaml` reference or a test's `feature:`
 comment naming a missing ID, but not a test whose comment still names the

@@ -169,6 +169,12 @@ of *trip* or *account* to a feature reads every sentence correctly and
 understands it wrongly. Agents are especially prone to this, since they
 bring the most common meaning of every word.
 
+A feature being replaced is marked, not deleted, because the code still
+does what it says until the replacement lands. Deleting it early leaves
+behaviour the spore no longer describes; keeping it unmarked leaves two
+features that seem to promise opposite things, with nothing to say which
+one is on its way out.
+
 Decisions get a section of their own because code records *what* was chosen
 and never *why*, and the why disappears fastest when agents make the
 changes. Without it, the next person or agent cannot tell a deliberate
@@ -259,10 +265,17 @@ lists what to check on every change and why.
 
 ## Evolving the format
 
-Neither file's format is a fixed standard. Hold the principles tightly and
-the format loosely: when a new kind of fact matters — state machines,
-schedules, configuration schemas — add a section; when a section is only
-ever filled with placeholders, remove it. The test stays the same: does the
+Neither file's format is a fixed standard, and neither is this method.
+When working with a spore teaches something general — a rule that was
+missing, one that misled — note it under *Lessons* in `progress.md`, with
+what happened. Lessons are carried to sporecaster and folded into the
+guidance every project receives; the episode, not just the rule, is what
+lets the next person judge whether the rule fits.
+
+Within a project, hold the principles tightly and the format loosely: when
+a new kind of fact matters — state machines, schedules, configuration
+schemas — add a section; when a section is only ever filled with
+placeholders, remove it. The test stays the same: does the
 spore let an agent or a new contributor change the system safely, does
 regenerating from it give essentially the code that exists, and does verify
 catch it when they diverge?

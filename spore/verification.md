@@ -120,6 +120,9 @@ the issues under each failure.
   package that imports it.
 - Given a template placeholder (`{{…}}`) left in `spore.md` outside code,
   or in the app's `description`, zoom 0 fails listing each one.
+- Given a feature with a `**Superseded by**` line, zoom 0 fails unless the
+  line names, in backticks, a declared feature — in any file of the spore
+  — that is not the feature itself and is not superseded too.
 - Given a `spore.md` file with `Status: **seed**` between its title and its
   first section, its placeholders — and the app's `description`'s, for a
   seed root — are listed as left open under the placeholder check, which
