@@ -85,6 +85,14 @@ tags make it the wire format for the visualiser as well.
   its owner answers, or tempts a guess; a `current` status alongside
   seed, which a file could keep claiming after it stopped being true;
   excusing more than placeholders, which would let a seed's shape drift.
+- **Guardrails beside acceptance criteria.** A feature may carry a
+  `**Guardrails.**` paragraph — what no later change may break, each with
+  its tolerance, naming the authoritative side of a comparison — and the
+  app or an area may carry its own under *Intent*. Not checked by verify;
+  tested where it can be, by tests that name the feature. Taken from the
+  regression guardrails of Marfle's living specs; decided 2026-12-23.
+  Rejected: folding them into acceptance criteria, where a change reads
+  only the criteria it is changing.
 - **Dependencies are intent, listed in `spore.md`.** Every library the app
   depends on directly is named under *Dependencies*, with why it is there,
   and a Rails app's list is checked against its `Gemfile`, both ways. A

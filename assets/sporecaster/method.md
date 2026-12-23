@@ -145,6 +145,16 @@ by page inside the features section.
 Non-goals stop scope creep as well as goals do: they are what stops an agent
 from building, helpfully, the thing nobody wanted.
 
+Guardrails sit beside the acceptance criteria because the two answer
+different questions. Acceptance criteria describe what the feature does
+today, and change when the feature does. A guardrail is what must survive
+every change — the next refactor, a port to another store, an optimisation
+— and an agent making that change reads the criteria it is changing, not
+the ones it is not. Written as an absolute, a guardrail fails the first
+time the design meets reality and gets deleted, so it carries a tolerance.
+Written as a comparison without saying which side is right, it turns a
+reviewer into a defender of whatever existed first.
+
 Decisions get a section of their own because code records *what* was chosen
 and never *why*, and the why disappears fastest when agents make the
 changes. Without it, the next person or agent cannot tell a deliberate

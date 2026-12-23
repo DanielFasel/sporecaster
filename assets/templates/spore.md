@@ -31,6 +31,8 @@ what verify checks in it, are in .sporecaster/reference.md. Replace every
 **Acceptance criteria.**
 - {{Given …, when …, then ….}}
 
+<!-- When a later change must not break something here — a limit, an equivalence, a promise to another system — add a **Guardrails.** paragraph: each invariant with its tolerance, naming the authoritative side where two things are compared. -->
+
 <!-- Each test that checks this feature names it in a comment: "// feature: first-loop" in Go, "# feature: first-loop" in Ruby. -->
 
 ## Dependencies

@@ -82,7 +82,10 @@ Walk the code diff. Look for changes a user would notice: new or removed
 options, different output, different errors, a new page, a changed rule,
 a different default.
 
-For each, find the feature in `spore.md` that describes it. Either
+For each, find the feature in `spore.md` that describes it, and read its
+**Guardrails.** and those under *Intent* as well as its criteria: a change
+that breaks a guardrail, or widens its tolerance without a *Decisions*
+entry, is blocking even when every test passes. Either
 the feature was updated in this change, or the change is a bug fix that
 brings the code *back* to what the feature already said.
 
@@ -181,7 +184,8 @@ Report findings ranked by severity, each with:
 Severity:
 
 - **Blocking** — verify fails; behaviour changed without `spore.md`; a
-  feature contradicts the code.
+  feature contradicts the code; a guardrail broken or loosened without a
+  decision.
 - **Should fix** — shape change with no `spore.md` change; a fact in
   the wrong half or duplicated; a feature without acceptance criteria;
   an unrecorded decision.

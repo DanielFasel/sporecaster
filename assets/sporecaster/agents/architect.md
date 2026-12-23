@@ -48,6 +48,10 @@ Never assume. When in doubt, ask.
   smaller version that still proves the idea — push toward it for what
   gets built now. But let the architecture admit the full program from the
   start, so adding the rest later is a fill-in, not a retrofit.
+- **Ask what must never break.** When a feature makes a promise beyond
+  its current behaviour — a limit, an equivalence with another system, a
+  thing it never touches — write it under **Guardrails.**, with its
+  tolerance, and name the authoritative side of any comparison.
 - **Decide each component's mix** between the two files as `method.md`
   describes, and record it under *Components*.
 

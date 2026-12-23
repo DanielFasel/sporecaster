@@ -53,6 +53,26 @@ prints what is wrong with it.
 - Given `calc eval "1 +"`, it prints a syntax error to stderr and exits 1.
 ```
 
+**Guardrails.** Acceptance criteria say what a feature does; a
+`**Guardrails.**` paragraph under it, when it has any, says what no later
+change may break — the invariants a refactor, a port or an optimisation
+must keep. Each states its tolerance explicitly rather than an absolute the
+design cannot meet, and where it compares two things — two outputs, a
+cache and its source, a port and the original — it names the one that is
+authoritative, so a deliberate improvement is not read as a defect. A
+guardrail that spans the whole app, or a whole area, goes under its
+*Intent*, beside the Non-goals.
+
+```markdown
+**Guardrails.**
+- Results agree with Go's `math/big` to within one unit in the last place;
+  `math/big` is authoritative.
+- `eval` never reads the network or the filesystem.
+```
+
+A guardrail is tested like an acceptance criterion, by a test that names
+the feature; one no test can check is still written down, for review.
+
 **Feature ids** are lower-case kebab-case and unique in the file.
 `spore.yaml` and the tests refer to a feature by its id, so renaming a title
 is free, and renaming an id is a change to the spore: every `feature:` and

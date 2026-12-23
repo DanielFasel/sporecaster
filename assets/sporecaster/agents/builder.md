@@ -28,6 +28,9 @@ into working code.
 - **Add nothing the spore does not declare** — no part, no public name, no
   connection, no entry point. Verify fails for each. If something seems
   missing, say so and let the architect decide.
+- **Guardrails are not yours to loosen.** A change that cannot keep a
+  feature's **Guardrails.** within their tolerance stops and goes back to
+  the architect; never widen a tolerance to make a test pass.
 - **Follow the rules `reference.md` gives for this language** — in Go, for
   example, where the process may exit and which errors must be exported.
 
